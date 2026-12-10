@@ -1,0 +1,85 @@
+name: Docs CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: docs-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-docs:
+    name: Verify Runnable Documentation Examples
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout docs
+        uses: actions/checkout@v4
+        with:
+          path: docs
+
+      - name: Checkout tess
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/tess
+          path: tess
+
+      - name: Checkout stage0 seed
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/stage0
+          path: stage0
+
+      - name: Bootstrap tess core compiler
+        shell: bash
+        working-directory: tess
+        run: |
+          mkdir -p tess-out/bin
+          xz -dc ../stage0/tess0.c.xz | ${CC:-cc} -std=c11 -O1 -x c - -lm -o tess-out/bin/tess-stage0
+          ./tess-out/bin/tess-stage0 build min -Dmode=release-safe
+
+      - name: Verify runnable Tess blocks in walkthrough.md & reference.md
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile, sys
+
+          tess_bin = str(pathlib.Path("tess/tess-out/bin/tess-min").resolve())
+          std_dir = str(pathlib.Path("tess/std").resolve())
+          checked = 0
+          failed = 0
+
+          with tempfile.TemporaryDirectory() as tmp:
+              for md_name in ("docs/walkthrough.md", "docs/reference.md"):
+                  text = pathlib.Path(md_name).read_text(encoding="utf-8")
+                  for idx, m in enumerate(re.finditer(r"```tess\n(.*?)```", text, re.S), 1):
+                      code = m.group(1)
+                      if "public main" not in code:
+                          continue
+                      if "..." in code or "<" in code and ">" in code and "//" in code:
+                          continue
+                      f = pathlib.Path(tmp) / f"{pathlib.Path(md_name).stem}_{idx}.tess"
+                      f.write_text(code, encoding="utf-8")
+                      res = subprocess.run(
+                          [tess_bin, "check", "--stdlib-root", std_dir, str(f)],
+                          capture_output=True, text=True
+                      )
+                      checked += 1
+                      if res.returncode != 0:
+                          print(f"FAIL {md_name} block #{idx}:\n{res.stderr}", file=sys.stderr)
+                          failed += 1
+          print(f"Verified {checked} runnable documentation blocks ({failed} failed).")
+          if checked == 0 or failed > 0:
+              sys.exit(1)
+          PY
+
+      - name: Verify docs/std/ matches tess doc --stdlib
+        shell: bash
+        run: |
+          tmp_std="$(mktemp -d)"
+          trap 'rm -rf "$tmp_std"' EXIT
+          ./tess/tess-out/bin/tess-min doc --stdlib --stdlib-root tess/std -o "$tmp_std"
+          diff -ruN docs/std "$tmp_std"
