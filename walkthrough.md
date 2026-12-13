@@ -473,6 +473,23 @@ test tail_resumptive_effect = fun () -> () with [/ctrl/Err].
     /testing/expectEqual (U32 6) total
 ```
 
+Annotating a tail-resumptive `effect` with `[/attr/abi "ns.cap"]` lets `public` Wasm exports leave the effect uncaught so the compiler lowers its operations directly to typed Wasm imports (`("ns.cap", "op")`, specializing non-default memories as `op$memN`) and embeds a Schema v2 capability manifest in the `tess.abi` custom section—while remaining metadata-only for zero-cost `where` handlers on native:
+
+```tess
+AppLog = effect [/attr/abi "app.log"].
+    info : fun msg: ptr $R slice U8 -> () with [/mem/Read R]
+
+test boundary_effect_local_handler = fun () -> () with [/ctrl/Err].
+    total = local USize 0
+    buf = local [U8 'o', U8 'k']
+    do
+        AppLog.info "boot"
+        AppLog.info (@buf)[0 ..< 2]
+    where
+        AppLog.info msg => total <- total + msg.len
+    /testing/expectEqual (USize 6) total
+```
+
 ### Tier 4: One-Shot Delimited Continuations (`/ctrl/Cont`)
 
 Operations declared with a trailing `/ctrl/Cont Reply $R -> R` parameter (like `/ctrl/Yield T` in the standard library) suspend the computation and hand a directly callable, one-shot continuation `k : /ctrl/Cont Reply Result` to the enclosing `where` handler. Dropping `k` cleanly runs all suspended `defer` blocks:

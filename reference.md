@@ -217,6 +217,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 | `/attr/bitpacked` | `struct` | Zero-padding bit-packed layout (`<= 256` bits) |
 | `/attr/tagged` / `/attr/tag E` | `union` | Synthesized or explicit `enum` discriminant tag |
 | `/attr/backing B` | `enum` | Underlying `bit_int` representation (required for explicit discriminants) |
+| `/attr/abi name` | `effect` | Compiler-lowered Wasm/host boundary capability namespace (`effect [/attr/abi "ns.cap"].`) |
 
 ### Value Construction & 3-Tier Conversions
 
@@ -332,7 +333,7 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
 
 1. **Zero-cost capability effects** (`/mem/Read R`, `/mem/Write R`, `/mem/EndRegion R`, `/host/Interop`, `/unsafe/Transmute`): statically verified, completely erased before runtime. `/unsafe/Transmute` is **not** in `/ctrl/BuiltinEffects` and must be explicitly propagated (`with [/unsafe/Transmute]`) or discharged via `/unsafe/eraseAction`; it is required by invariant-crossing `/refl/bitCast`, untagged `union` field reads/writes/`@u.v`/`/refl/field`/`/refl/fieldPtr`, and unchecked `buffer[i]` / `buffer[lo ..< hi]` indexing/slicing.
 2. **Abort / exception effects (`-> Never`)** (`/ctrl/Unwind E`, `/ctrl/Reject`, `/ctrl/Err`, or `effect` ops returning `Never`): lowered directly to native Wasm EH (`try_table`/`throw`) on `wasm32`, status-return unwinding with a cold thread-local payload sideband on native (`qbe`/`c`), or caught-only `Private`-state unwinding on SPIR-V (`spirv32`/`spirv64`; entry points must catch all unwinds). Unwind and abort payload types are statically bounded to `<= 256` bytes across all targets (pass larger payloads via pointer/box).
-3. **Tail-resumptive effects** (`effect` ops returning a non-`Never` type): called like normal functions (`Counter.next ()`), lowered via direct evidence-passing with zero stack switching.
+3. **Tail-resumptive effects** (`effect` ops returning a non-`Never` type): called like normal functions (`Counter.next ()`), lowered via direct evidence-passing with zero stack switching. Annotating an `effect` header with `[/attr/abi "ns.cap"]` (`effect [/attr/abi "app.log"].`) opts it into compiler-lowered Wasm boundary imports (tail-resumptive FFI-safe ops only; region-polymorphic `$R` ops specialize per Wasm memory index as `op` for default memory and `op$memN` for non-default memories, recorded in `.tess-abi.json` Schema v2 and embedded in the `tess.abi` Wasm custom section; metadata-only on native).
 4. **One-shot (affine) delimited continuations** (`effect` ops ending in `k: /ctrl/Cont Reply $R -> R`): invoked directly (`(Yield T).emit v`), handled with an unannotated, directly callable affine continuation `k : /ctrl/Cont Reply Result` (`k reply`), lowered directly to WasmFX stack switching (or native fibers). Suspend payloads, reply types, body results, and bound frames are statically bounded to `<= 256` bytes across all targets.
 
 ### Handling (`where`, `catch`) & Scope Exit (`defer`)
@@ -410,7 +411,7 @@ Browse the full generated API documentation in the **[Standard Library API Refer
 |---|---|
 | **`/instr/*`** | Explicit-type low-level ops (`add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`mulAdd`, `*Checked`, `*Wrap`, `*Sat`, `min`/`max`/`floor`/`round`/`ceil`/`trunc`/`sin`/`cos`/`tan`, `bitAnd`/`bitOr`/`bitXor`/`bitNot`/`rotl`/`rotr`/`clz`/`ctz`/`popcnt`, `shl`/`shr`/`*Checked`/`*Wrap`, `castWrap`/`castChecked`/`castSat`/`intToFloat`/`floatToInt*`, Wasm `wasmHeapBase`/`wasmMemorySize`/`wasmMemoryGrow`) |
 | **`/refl/*`** | `sizeOf`, `bitSizeOf`, `alignOf`, `offsetOf`, `bitOffsetOf`, `strify`, `convert`, `convertChecked`, `bitCast`, `defaults`, `TypeInfo`/`FieldInfo`/`VariantInfo`, `typeInfo`, `typeName`, `fields`, `variants`, `underlying`, `implements`, `mapRow`, `packLen`, `packGet`, `field`, `fieldPtr`, `asVariant`, `makeVariant`, `tagName`, `fieldCount`, `variantCount`, `hasField`, `fieldConstraints`, `variantConstraints` |
-| **`/attr/*`** | `align`, `bitSize`, `host`, `sentinel`, `bitpacked`, `tagged`, `tag`, `backing`, `std140`, `std430`, `stage`, `workgroupSize`, `location`, `binding`, `builtin`, `pushConstant`, `flat`, `noPerspective`, `importMemory` |
+| **`/attr/*`** | `align`, `bitSize`, `host`, `sentinel`, `bitpacked`, `tagged`, `tag`, `backing`, `std140`, `std430`, `stage`, `workgroupSize`, `location`, `binding`, `builtin`, `pushConstant`, `flat`, `noPerspective`, `minPages`, `maxPages`, `abi` |
 | **`/ops/*`** | Operator interfaces (`Add`..`Index`) and pure-Tess derivers (`Eq.derive`/`deriveEq`, `Ord.derive`/`deriveOrd`) |
 | **`/unsafe/*`, `/comptime/*`** | `/unsafe/Transmute`, `/unsafe/eraseAction`, `/comptime/bitInt`, `/comptime/bitFloat`, `/comptime/rangeInt`, `/comptime/rangeFloat`, `/comptime/embedFile` |
 | **`/ctrl/*`** | `Unwind`, `Return`, `Cont`, `Error`, `Reject`, `Err` (`Unwind Error`), `Failure`, `BuiltinEffects`, `fail`, `assert`, `branchHint`, `Result E T`, `try`, `Some` (`patt`), `State T`, `Fail E`, `Yield T` |

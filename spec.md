@@ -811,7 +811,7 @@ Notes:
 | `fun` / `patt` | `(fun \| patt) <header-args(,)> [-> <expr@header>] [with <expr@header>] [. <dot-body(;)> [where <arms>]]` |
 | `newtype` | `newtype <expr@all> [with <block-body(;)>]` |
 | `interface` | `interface [<header-args(,)>] [with <expr@header>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
-| `effect` | `effect [<header-args(,)>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
+| `effect` | `effect [<header-args(,)>] [<attr-row>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
 | `instance` | `instance [<header-args(,)>] [with <expr@header>] . <dot-body(;)> [where <arms>]` |
 | `external` | `external <expr@inline_prefix> <expr@all>` (imports: `external "env"/"console_log" fun ...`; exports: `external "c"/"sym" fun ... . body`, `external "sym" shared ...`) |
 
@@ -2082,6 +2082,28 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      continuation slab bottom on WasmFX). Because every call preserves
      `tess_ev_heads`, `mem_opt` forwards and CSEs `ev_slot` loads across calls
      and preserves closure devirtualization through inlining.
+   - **Boundary effects (`effect [/attr/abi "ns.cap"].`):** An `effect` header may
+     carry an optional attribute row containing `/attr/abi "ns.cap"` (non-empty
+     compile-time string). Boundary effects are restricted to tail-resumptive
+     operations (forbidding `/ctrl/Cont` and `-> Never` abort ops) whose
+     specialized runtime parameter and return types are FFI-safe (scalars,
+     `enum`, `struct`, `union`, `array`, `vec`, `opt` of FFI-safe, `ptr R T`,
+     `ptr R slice T`, `ptr R buffer T`, `ptr R Opaque`; rejecting `Place`,
+     runtime closures, `Interface`, `Effect`, and `/ctrl/Cont`). Op-level
+     compile-time parameters must have kind `Region` (`$R`). On `wasm32`,
+     `public` exports may leave `[/attr/abi ...]` effects uncaught in their
+     `with [...]` row (unannotated uncaught effects on `public` Wasm exports
+     remain compile errors): MIR lowering synthesizes external imports
+     `(module = "ns.cap", symbol = op)` (or `op$memN` for non-default memory
+     `N`), binds evidence slots at export entry trampolines when unset (preserving
+     any enclosing local `where` handler and restoring on return/unwind), records
+     `MirCapability` metadata in `.tess-abi.json` Schema v2 (`"capabilities"`
+     and standardized `"lifecycle"` `{ on_load, on_unload, on_reload,
+     export_state, import_state, on_init }`), and embeds the minified manifest in
+     a `tess.abi` WebAssembly custom section (`EmitOptions.embed_abi_section =
+     true`, readable via pure-Tess `readCustomSection`). On native targets
+     (`qbe`/`c`), `/attr/abi` is metadata-only so ordinary `where` handlers run
+     with zero overhead.
 4. **One-shot (affine) delimited resumptive effects (`/ctrl/Cont`, Koka
    `ctl`):**
    - User-defined `effect` operations declared with a trailing continuation
@@ -3145,6 +3167,7 @@ for the complete applicability matrix and validation rules.
 | `/attr/tag` | `fun (E: Type) -> Attr` | Explicit `enum` tag type on `union`. |
 | `/attr/backing` | `fun (B: Type) -> Attr` | Underlying integer backing type on `enum`. |
 | `/attr/minPages`, `/attr/maxPages` | `fun (n: Nat) -> Attr` | Wasm multi-memory initial/maximum page bounds on region declarations. |
+| `/attr/abi` | `fun (name: ptr 'Constant slice U8) -> Attr` | Wasm/host boundary capability namespace on an `effect` header. |
 | `/attr/stage`, `/attr/workgroupSize`, `/attr/binding`, `/attr/location`, `/attr/builtin`, `/attr/std140`, `/attr/std430`, `/attr/scalar` | GPU shader attributes | SPIR-V entry-point stages, compute dimensions, descriptor bindings, stage I/O locations, builtins, and buffer layout rules. |
 
 #### `/ops/*` — Operator Interfaces & String Helpers
@@ -4834,8 +4857,9 @@ to a WebAssembly `.wasm` binary (default), a SPIR-V `.spv` shader
   - `--spirv-opt[=<level>]` (`none`, `O`, `Os`) / `--no-spirv-opt`
   - `--validate` — validate emitted Wasm in-process via `wasmparser` (or SPIR-V
     via `spirv-val`)
-  - `--emit-abi[=<path>]` — also write a `.tess-abi.json` ABI manifest alongside
-    the output
+  - `--emit-abi[=<path>]` — also write a Schema v2 `.tess-abi.json` ABI manifest
+    alongside the output (note: `.wasm` outputs also embed the minified Schema v2
+    manifest in a `tess.abi` custom section by default)
   - `--emit-spv-manifest[=<path>]` / `--no-spv-manifest` — write or suppress the
     `.tess-spv.json` SPIR-V reflection manifest
   - `--emit-qbe[=<path>]` — keep the intermediate generated `.ssa` QBE IL file
