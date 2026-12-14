@@ -700,6 +700,63 @@ Within `src/`, modules resolve package-local paths via `~/...` and sibling/paren
 
 > **Custom Build Scripts (`build.tess`):** For native cached DAG build steps (`/build/*`), multi-file build packages, vendored C/C++/Cargo dependencies, deterministic code generation, and `--sandbox` Wasmtime builds, see the **[Build System Guide (`std/build`)](build-guide.md)**.
 
+### Inline Shaders & Declarative Assets
+
+Use the `shader.` keyword (default `.spirv32`; opt in to `shader [/attr/target .spirv64].` for `'Device` pointers) to compile SPIR-V 1.6 shaders inline inside CPU or Wasm32 modules, sharing `std140`/`std430` structs and pure helper functions directly with host or guest code. An inline shader evaluates at compile time to a typed `/gpu/Shader` descriptor that coerces implicitly to runtime `/gpu/ShaderBlob` (and embeds into the `tess.shaders` Wasm custom section):
+
+```tess
+WaveParams = struct [/attr/std140] {
+    .scale: F32
+    .bias: F32
+}
+
+scaleWave = fun x: F32, s: F32, b: F32 -> F32.
+    x * s + b
+
+wave_compute = shader.
+    params = shared 'Uniform [/attr/binding 0 0] WaveParams
+    out_buf = shared 'Storage [/attr/binding 0 1] (buffer F32)
+    gid = shared 'Input [/attr/builtin .globalInvocationId] (vec 3 U32)
+
+    public compMain = fun () -> () with [
+        /attr/stage .compute
+        /attr/workgroupSize 8 1 1
+        /mem/Read 'Uniform
+        /mem/Read 'Input
+        /mem/ReadWrite 'Storage
+        /unsafe/Transmute
+    ].
+        p: WaveParams = params
+        idx = USize (gid[0])
+        out_buf[idx] <- scaleWave (/refl/convert F32 (gid[0])) p.scale p.bias
+
+test inline_shader_reflection = fun () -> () with [/ctrl/Err].
+    ;; Comptime reflection queries on `/gpu/Shader`
+    /testing/expect. wave_compute.hasStage .compute
+    /testing/expect. wave_compute.hasBinding 0 0
+    /testing/expectEqual (/refl/sizeOf WaveParams) (/refl/sizeOf (wave_compute.bindingType 0 0))
+
+    ;; Implicit coercion to runtime `/gpu/ShaderBlob` with embedded SPIR-V words
+    blob : /gpu/ShaderBlob = wave_compute
+    /testing/expect. blob.spirv.len > 5
+    /testing/expectEqual (U32 0x07230203) blob.spirv[0]
+```
+
+Pure-Tess declarative data files (`*.data.tess` / `*.asset.tess`) share the same compiler and LSP, using optional leading `=` imports/constants followed by a single typed root expression with target-neutral 8-byte `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T`:
+
+```tess noplay
+;; palette.asset.tess — checked against `Palette` with full `tess fmt` and `tess lsp` support
+schema = ~/palette_schema
+
+schema/Palette{
+    .title = "Orbital Wave"
+    .tags = ["sci-fi", "neon"]
+    .shader = "res://shaders/wave.spv"
+}
+```
+
+Compile data files and raw binary assets into zero-copy `.tesspack` bundles with `tess pack` (or `/build/Builder.addAssetPack`) and open them with `/asset/PackView.open` + `getTyped`, or embed them directly into `'Constant` memory with `/comptime/embedAsset "palette.asset.tess"`.
+
 ### Targets, Build Modes & C FFI
 
 Tess compiles the same language across three target families:

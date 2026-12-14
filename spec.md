@@ -132,6 +132,10 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [`/ctrl/*` — Control Flow, Errors & Standard Effects](#ctrl--control-flow-errors--standard-effects)
   - [`/mem/*` — Memory, Slices, Alignment & Containers](#mem--memory-slices-alignment--containers)
   - [`/math/*` — Math Constants, Float Ops & Integer Helpers](#math--math-constants-float-ops--integer-helpers)
+  - [`/c/*` — C ABI Interop & Allocator](#c--c-abi-interop--allocator)
+  - [`/asset/*` — Pure-Tess Declarative Data Files, Zero-Copy Relative Types & `.tesspack`](#asset--pure-tess-declarative-data-files-zero-copy-relative-types--tesspack)
+  - [`/gpu/*` — SPIR-V Barriers, Sampling, Inline Shader Reflection & Math Aliases](#gpu--spir-v-barriers-sampling-inline-shader-reflection--math-aliases)
+  - [`/unicode/*` — Unicode 18.0.0 Encoding, Properties, Width, Graphemes & Normalization](#unicode--unicode-1800-encoding-properties-width-graphemes--normalization)
   - [`/str/*` — Strings, ASCII & Numeric Parsing/Formatting](#str--strings-ascii--numeric-parsingformatting)
   - [`/io/*` — Algebraic Byte-Stream Effects (`In` / `Out`) & Value Formatting](#io--algebraic-byte-stream-effects-in--out--value-formatting)
   - [`/fs/*` — Split Effect-First Filesystem (`FsRead` / `FsWrite`)](#fs--split-effect-first-filesystem-fsread--fswrite)
@@ -140,8 +144,9 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [`/thread/*` — Multi-Threading, Atomics, Sync Primitives & Thread Affinity](#thread--multi-threading-atomics-sync-primitives--thread-affinity)
   - [`/async/*` — Colorless Async I/O & Structured Concurrency](#async--colorless-async-io--structured-concurrency)
   - [`/json/*` — Streaming Scanner, Flat DOM & Writer](#json--streaming-scanner-flat-dom--writer)
+  - [`/ext/*` — Extension ABI Manifests, Capability Policies & Hook Chains](#ext--extension-abi-manifests-capability-policies--hook-chains)
   - [`/testing/*` — Test Assertions](#testing--test-assertions)
-  - [`/host/*` — Host Runtime & Capability-Gated I/O](#host--host-runtime--capability-gated-io)
+  - [`/host/*` — Host Runtime, Dynamic Loading & Capability-Gated I/O](#host--host-runtime-dynamic-loading--capability-gated-io)
   - [`/build/*` — Tier 2 Build Script API](#build--tier-2-build-script-api)
 - [**Backend, MIR Optimizer & Codegen**](#backend-mir-optimizer--codegen)
   - [Backend Pipeline Overview](#backend-pipeline-overview)
@@ -161,10 +166,12 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [Shadow Stack, Wasm EH & WasmFX](#shadow-stack-wasm-eh--wasmfx)
     - [Native SIMD128 (`v128`) Lowering](#native-simd128-v128-lowering)
     - [Emitter-Level Optimizations (`EmitOptions.optimize`)](#emitter-level-optimizations-emitoptionsoptimize)
+    - [Embedded Custom Sections (`tess.abi`, `tess.shaders`, `tess.mod`) & Schema v2 ABI](#embedded-custom-sections-tessabi-tessshaders-tessmod--schema-v2-abi)
   - [SPIR-V Code Generation](#spir-v-code-generation)
     - [Targets, Storage Classes & Shader Attributes](#targets-storage-classes--shader-attributes)
     - [GPU Optimization & Legality Verification](#gpu-optimization--legality-verification)
     - [Binary Layout, Type Lowering & Control Flow](#binary-layout-type-lowering--control-flow)
+    - [Inline Shaders (`shader [attrs].`)](#inline-shaders-shader-attrs)
     - [Disassembly, Validation & CLI / Playground Integration](#disassembly-validation--cli--playground-integration)
   - [Native QBE 1.3 Code Generation](#native-qbe-13-code-generation)
     - [Type & Aggregate Lowering, SysV AMD64 & AAPCS64 ABI](#type--aggregate-lowering-sysv-amd64--aapcs64-abi)
@@ -201,6 +208,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [`tess test`](#tess-test)
     - [`tess dump`](#tess-dump)
     - [`tess fmt`](#tess-fmt)
+    - [`tess pack`](#tess-pack)
     - [`tess doc`](#tess-doc)
     - [`tess repl`](#tess-repl)
     - [`tess watch`](#tess-watch)
@@ -521,7 +529,7 @@ Prefixing any non-trivia lexeme with `\` (e.g., `\fun`, `\if`, `\1`, `\+`) sets
   ```text
   name ::= (Unicode XID_Start | '_') (Unicode XID_Continue)*
   ```
-- **Reserved keywords (`Token.Keyword` — 65 keywords):** Matched via exact trie
+- **Reserved keywords (`Token.Keyword` — 66 keywords):** Matched via exact trie
   lookup (`Token.kw_trie`) over scanned names:
 
 | Category | Keywords |
@@ -530,7 +538,7 @@ Prefixing any non-trivia lexeme with `\` (e.g., `\fun`, `\if`, `\1`, `\+`) sets
 | **Visibility & headers** | `public`, `private`, `protected`, `test`, `use`, `infer`, `erase` |
 | **Storage & patterns** | `local`, `shared`, `val` |
 | **Type & value constructors** | `newtype`, `struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `select` |
-| **Callables & abstraction** | `fun`, `patt`, `interface`, `effect`, `instance`, `impl`, `external` |
+| **Callables, modules & abstraction** | `fun`, `patt`, `interface`, `effect`, `instance`, `impl`, `external`, `shader` |
 | **Control flow & effects** | `do`, `if`, `else`, `when`, `unless`, `match`, `while`, `loop`, `until`, `break`, `continue`, `return`, `unwind`, `defer`, `catch`, `orelse` |
 | **Clauses, logical & bitwise ops** | `with`, `where`, `in`, `not`, `and`, `or`, `bnot`, `band`, `bor`, `bxor`, `bshl`, `bshr`, `is` |
 
@@ -813,6 +821,7 @@ Notes:
 | `interface` | `interface [<header-args(,)>] [with <expr@header>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
 | `effect` | `effect [<header-args(,)>] [<attr-row>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
 | `instance` | `instance [<header-args(,)>] [with <expr@header>] . <dot-body(;)> [where <arms>]` |
+| `shader` | `shader [<attr-row>] . <dot-body(;)>` (inline SPIR-V compilation unit; `shader` degrades to a name after `.`, `'`, or `/`) |
 | `external` | `external <expr@inline_prefix> <expr@all>` (imports: `external "env"/"console_log" fun ...`; exports: `external "c"/"sym" fun ... . body`, `external "sym" shared ...`) |
 
 > **Note:** `<expr@header>` uses `prec_header = 13` (strictly above `prec_block_dot = 12`) so `->` and `with` clauses never swallow the trailing body dot `.`.
@@ -1569,6 +1578,10 @@ first-class `Attr` element (usable inside attribute `Row`s `[...]`):
 | `/attr/tagged` | comptime value | `Attr` | `tag` (`.auto`) |
 | `/attr/tag` | comptime fn | `fun E: Type -> Attr` | `tag` |
 | `/attr/backing` | comptime fn | `fun B: Type -> Attr` | `backing` |
+| `/attr/abi` | comptime fn | `fun name: ptr 'Constant slice U8 -> Attr` | `abi` |
+| `/attr/target` | comptime fn | `fun t: .spirv32 \| .spirv64 -> Attr` | `target` |
+
+> Additional domain-specific attributes live in `/attr/*` for Wasm imported regions (`/attr/minPages`, `/attr/maxPages`) and SPIR-V shaders (`/attr/std140`, `/attr/std430`, `/attr/scalar`, `/attr/stage`, `/attr/workgroupSize`, `/attr/binding`, `/attr/location`, `/attr/builtin`, `/attr/pushConstant`, `/attr/flat`, `/attr/noPerspective`); see [`/attr/*`](#attr--type-pointer-memory--shader-attributes) and [SPIR-V Code Generation](#spir-v-code-generation).
 
 #### Surface Syntax & Positional Grammar
 
@@ -1662,6 +1675,13 @@ first-class functions with their fully expanded signatures.
      and all concrete enum discriminants must fit within its representable
      range. Explicit enum discriminants (`= <val>`) require `/attr/backing`, and
      duplicate discriminant values are rejected.
+   - **`abi`:** Valid only on an `effect` header (`effect [/attr/abi "ns.cap"].`).
+     Requires a non-empty compile-time UTF-8 string naming the capability
+     namespace; enforces tail-resumptive FFI-safe operation signatures and
+     `Region`-kinded op-level comptime parameters.
+   - **`target`:** Valid only on an inline `shader` block header
+     (`shader [/attr/target .spirv32 | .spirv64].`). Defaults to `.spirv32` when
+     omitted.
 
 #### Canonical Core IR Representation
 
@@ -3554,6 +3574,15 @@ Defined in `std/json.tess`:
   (plus direct `ArrayList` helpers `writeNullBuf`, `writeBoolBuf`, `writeIntBuf`,
   `writeUIntBuf`, and `writeStringBuf`).
 
+### `/ext/*` — Extension ABI Manifests, Capability Policies & Hook Chains
+
+Defined in `std/ext.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
+
+- **Wasm custom section readers:** `readCustomSection` (pure-Tess LEB128 Wasm binary parser), `readAbiSection` (`"tess.abi"`), `readShadersSection` (`"tess.shaders"`), `readModSection` (`"tess.mod"`), `ShaderSectionEntry`, `decodeShadersSection`, and `extractShadersFromWasm` (zero-copy decoding of `TSSH` v1 inline shaders).
+- **Schema v1/v2 ABI manifest (`AbiManifest R`):** `parse`, `parseFromWasm`, `parseFromWasmOrJson`, `findExport`, `findImport`, `findCapability`, `findMemory`, `findShader`, `hasLifecycle`. Captures `"capabilities"`, `"memories"`, `"exports"`, `"imports"`, `"shaders"`, composite `layout_hash`, and standardized `"lifecycle"` hooks (`on_load`, `on_unload`, `on_reload`, `export_state`, `import_state`, compat `on_init`).
+- **Declarative capability policy validation:** `CapPolicy` (`.allow`, `.deny`, `.mock`, `.attenuate`), `MemoryPolicy` (`.allow`, `.deny`, `.read_only`), `PolicySpec R` (per-capability policies, default policy, per-memory policies, expected `layout_hash`es), `ValidationReport R`, `validateManifest`, and `validateReload`.
+- **Deterministic cross-boundary Hook Chains:** `HookPhase` (`.before`, `.around`, `.after`), `HookOrder` (`(dep_rank, priority, reg_seq)`), `HookPoint In Out`, `HookRegistry R` (`registerBefore`, `registerAround`, `registerAfter`, `removeOwner`, `invoke`), `HookNext = effect [/attr/abi "tess.hook"].` (`next`), `callNext`, and `GuestHookDispatch R` for re-entrant cross-Wasm `around` chains.
+
 ### `/testing/*` — Test Assertions
 
 Combines compiler intrinsics (`expect`, `expectEqual`) with
@@ -3570,7 +3599,7 @@ failure.
 | `expectEqualStrings` | `fun expected: ptr $R1 slice U8, actual: ptr $R2 slice U8 -> ()` | `[/mem/Read R1, /mem/Read R2, /ctrl/Err]` |
 | `expectUnwind` | `fun f: (fun ...I -> $O with [/ctrl/Unwind $U, ...$Rest]), ...args: I -> ()` | `[/ctrl/Err, ...Rest]` |
 
-### `/host/*` — Host Runtime & Capability-Gated I/O
+### `/host/*` — Host Runtime, Dynamic Loading & Capability-Gated I/O
 
 Combines compiler intrinsic `Interop : Effect` with
 `/host` (`std/host.tess`). See
@@ -3585,11 +3614,21 @@ for host ABI and capability flags.
 | `argv0` | `fun () -> ptr 'Constant slice U8` | `[/host/Interop]` | Always allowed (native `argv[0]`) |
 | `os` | `fun () -> HostOs` | `[/host/Interop]` | Always allowed (`.linux`, `.macos`, `.windows`, `.unknown`) |
 | `arch` | `fun () -> HostArch` | `[/host/Interop]` | Always allowed (`.x86_64`, `.aarch64`, `.riscv64`, `.unknown`) |
+| `cpuCount` | `fun () -> USize` | `[/host/Interop]` | Always allowed (logical hardware threads, `>= 1`) |
 | `exit` | `fun code: I32 -> ()` | `[/host/Interop]` | Always allowed (`code & 0xFF`) |
-| `clockNow` | `fun () -> I64` | `[/host/Interop]` | Always allowed (monotonic ns) |
+| `clockNow` / `clockNow128` | `fun () -> I64` / `I128` | `[/host/Interop]` | Always allowed (monotonic ns) |
+| `clockWallNs` / `clockWallNs128` | `fun () -> I64` / `I128` | `[/host/Interop]` | Always allowed (Unix epoch UTC ns) |
+| `sleepMs` | `fun ms: U64 -> ()` | `[/host/Interop]` | Always allowed |
+| `isTty` | `fun fd: I32 -> Bool` | `[/host/Interop]` | Always allowed (`0` stdin, `1` stdout, `2` stderr) |
+| `sandboxCanRead` / `Write` / `Env` / `Run` | `fun ... -> Bool` | `[/mem/Read R, /host/Interop]` | Query active native/Wasm capability policy |
 | `envGet` | `fun key: ptr $R slice U8 -> ptr 'Constant slice U8` | `[/mem/Read R, /host/Interop, /ctrl/Err]` | `--allow-env`; unwinds `'PermissionDenied` or `'NotFound` |
 | `readFile` | `fun path: ptr $R slice U8 -> ptr 'Constant slice U8` | `[/mem/Read R, /host/Interop, /ctrl/Err]` | `--allow-read`; unwinds `'PermissionDenied` or `'IoError` |
 | `writeFile` | `fun path: ptr $R1 slice U8, data: ptr $R2 slice U8 -> ()` | `[/mem/Read R1, /mem/Read R2, /host/Interop, /ctrl/Err]` | `--allow-write`; unwinds `'PermissionDenied` or `'IoError` |
+| `DynLibHandle` | `opt ptr 'C Opaque` | — | Opaque native dynamic library handle (`null` on load failure or `wasm32`) |
+| `dlOpen` | `fun path: ptr $R slice U8 -> DynLibHandle` | `[/mem/Read R, /host/Interop]` | Native POSIX `dlopen(RTLD_NOW \| RTLD_LOCAL)` / Windows `LoadLibraryA`; returns `null` on `wasm32` |
+| `dlSym` | `fun handle: DynLibHandle, symbol: ptr $R slice U8 -> opt ptr 'C Opaque` | `[/mem/Read R, /host/Interop]` | Native `dlsym` / `GetProcAddress`; returns `null` on `wasm32` or missing symbol |
+| `dlClose` | `fun handle: DynLibHandle -> Bool` | `[/host/Interop]` | Native `dlclose` / `FreeLibrary`; returns `false` on `wasm32` or `null` handle |
+| `dlError` | `fun dst: ptr $R slice U8 -> USize` | `[/mem/Write R, /host/Interop]` | Copy last platform loader error (`dlerror` / `FormatMessageA`) into `dst`; returns byte count |
 
 ### `/build/*` — Tier 2 Build Script API
 
@@ -3604,7 +3643,7 @@ build API** (`--sandbox` or `.build_sandbox = true` in `package.tess`).
   - Entrypoint signature:
     `public build = fun b: ptr $R (/build/Builder R) -> () with (/build/NativeBuildEffects R).`
   - `NativeBuildEffects : Region -> Row` — `[/mem/ReadWrite R, /mem/Alloc R, /fs/FsRead R, /fs/FsWrite R, /process/Process R, /host/Interop, /ctrl/Err]`.
-  - `Builder R` — `.step`, `.addTask`, `.addNamedTask`, `.dependOn`, `.aliasStep`,
+  - `Builder R` — `.step`, `.addTask`, `.addNamedTask`, `.addAssetPack`, `.dependOn`, `.aliasStep`,
     `.ctx`, `.printSteps`, `.execute` (topological DFS with 3-color cycle
     detection raising `'BuildCycle`).
   - `BuildCtx R` — `.rootDir`, `.outDir`, `.cacheDir`, `.compiler`, `.stdlibRoot`,
@@ -3612,7 +3651,8 @@ build API** (`--sandbox` or `.build_sandbox = true` in `package.tess`).
     `.resolveCc`, `.resolveCxx`, `.resolveAr`, `.option`, `.optionOr`,
     `.optionBool`, `.passthroughCount`, `.passthroughArg`, `.path`, `.outPath`,
     `.log`, `.isStaleOne`, `.writeFileIfChanged`, `.hasTool`, `.tessCmd`,
-    `.addStdlibFlag`, `.runChecked`, `.buildCargoRelease`, `.collectFilesWithExt`.
+    `.addStdlibFlag`, `.runChecked`, `.buildCargoRelease`, `.collectFilesWithExt`,
+    `.packAssets`.
 - **Sandboxed Wasmtime API (`--sandbox` / `.build_sandbox = true` / legacy 0-arg `build`):**
   - **`Build`** — capability effect token (alias for `/host/Interop`).
   - **`BuildEffects : Row`** — `[Build, /ctrl/Unwind /ctrl/Error]`.
@@ -4017,6 +4057,52 @@ Enabled automatically for `--release` and `--release-fast` (disabled under
      `func_ref`) rematerialize directly onto the Wasm operand stack at each
      consumer.
 
+#### Embedded Custom Sections (`tess.abi`, `tess.shaders`, `tess.mod`) & Schema v2 ABI
+
+Wasm32 binaries carry self-describing metadata in standard WebAssembly custom
+sections (section ID `0`) so native (`libtess` / `/tess/embed`) and browser
+(`tess/host/js/tess-runtime.mjs`) hosts can validate capabilities, load inline
+shaders, and resolve mod dependencies directly from a single `.wasm` file
+without mandatory sidecar JSON files:
+
+1. **`tess.abi` (Schema v2 JSON ABI manifest):**
+   - Emitted by default (`EmitOptions.embed_abi_section = true`) as minified
+     JSON matching `--emit-abi`'s `.tess-abi.json` Schema v2 (`schema_version =
+     2`).
+   - Records `"memories"` (default and imported multi-memory regions with
+     `read` / `write` / `read_write` access and page bounds), `"exports"`,
+     `"imports"`, `"capabilities"` (boundary `effect [/attr/abi "ns.cap"]`
+     namespaces, ops, Wasm/Tess signatures, and memory specialization),
+     `"lifecycle"` (`on_load`, `on_unload`, `on_reload`, `export_state`,
+     `import_state`, compat `on_init`), `"shaders"` summaries, and composite
+     `layout_hash`es.
+2. **`tess.shaders` (`TSSH` v1 binary shader table):**
+   - Emitted whenever a module contains one or more public/named inline
+     `shader [attrs].` units (`EmitOptions.embed_shaders_section = true`).
+   - Little-endian binary wire format:
+     - 4-byte ASCII magic `"TSSH"`, `u32 version = 1`, `u32 shader_count`.
+     - Per shader entry: `u32 name_len`, `name` (UTF-8), `u32 target` (`0 =
+       spirv32`, `1 = spirv64`), `u64 spv_hash`, `u32 manifest_len`,
+       `manifest_json` (UTF-8), `u32 spv_len`, `spv_bytes` (raw SPIR-V 1.6
+       bytes).
+   - Decoded with zero copies via `/ext/decodeShadersSection` /
+     `/ext/extractShadersFromWasm` or `tess-runtime.mjs` `extractShaders`.
+3. **`tess.mod` (Mod manifest JSON):**
+   - Emitted when `package.tess` specifies `.mod = "mod.data.tess"` or an inline
+     `.mod = { ... }` table (`EmitOptions.mod_manifest_json`), encoding the
+     canonical JSON mod manifest (`id`, `version`, `deps`, `provides`,
+     `requested_caps`, `assets`) readable via `/ext/readModSection`.
+4. **Native (`/tess/embed`) & JS (`tess-runtime.mjs`) Host Embedding:**
+   - `/tess/embed` exposes `Compiler R` (`compileWasm`, `compileDataFile`,
+     `compileDataSource`, `compileAssetPack`), `WasmRuntime`, `EnvBuilder R`
+     (`provide`, `provideFunc`, `provideMemory`, `provideGuestForwarding`,
+     `deny`, `mock`, `attenuate`, `validateManifest`, `instantiate`, `reload`),
+     `WasmMarshal`, `WasmGuest R`, `HookHostBridge`, and `readCustomSection`.
+   - `tess/host/js/tess-runtime.mjs` mirrors `readCustomSection`, Schema v2
+     validation, `EnvBuilder`, cross-guest capability forwarding, `HookRegistry`
+     (with re-entrant `tess.hook/next`), and `extractShaders` for browser and
+     Node.js hosts.
+
 ### SPIR-V Code Generation
 
 #### Targets, Storage Classes & Shader Attributes
@@ -4152,6 +4238,54 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
     `abs`, `min`, `max`, `pow`) to `GLSL.std.450` `OpExtInst`, and compute
     barriers to `OpControlBarrier` (`workgroupBarrier`) and `OpMemoryBarrier`
     (`storageBarrier`).
+
+#### Inline Shaders (`shader [attrs].`)
+
+CPU and Wasm32 modules may declare inline multi-target SPIR-V compilation units
+directly alongside host or guest code using the hard keyword `shader`:
+
+```tess noplay
+Uniforms = struct [/attr/std140] {
+    .time: F32
+    .resolution: vec 2 F32
+}
+
+wave_shader = shader.
+    uniforms = shared 'Uniform [/attr/binding 0 0] Uniforms
+    pixels = shared 'Storage [/attr/binding 0 1] (buffer (vec 4 F32))
+    gid = shared 'Input [/attr/builtin .globalInvocationId] (vec 3 U32)
+
+    public compMain = fun () -> () with [
+        /attr/stage .compute
+        /attr/workgroupSize 8 8 1
+        /mem/Read 'Uniform, /mem/Read 'Input, /mem/ReadWrite 'Storage
+    ].
+        ...
+```
+
+- **Lexical child scope & isolation:** An inline `shader` block inherits enclosing
+  pure bindings, type declarations (`std140`/`std430`/`scalar` structs, enums,
+  constants), and pure helper functions from the enclosing module while
+  isolating GPU storage globals (`'Uniform`, `'Storage`, `'PushConstant`,
+  `'Input`, `'Output`, `'Workgroup`) and statically rejecting captures of
+  CPU/Wasm runtime locals or mutable globals.
+- **Target selection:** Defaults to `.spirv32` (portable across Vulkan 1.3 and
+  WebGPU); pass `shader [/attr/target .spirv64].` to opt into 64-bit pointers
+  and `'Device` Buffer Device Addresses.
+- **Compilation & constant materialization:** Lowers through the standard GPU
+  pipeline (`optimizeForGpu` → `verifyGpuModule` → `spv/emitter` →
+  `spv/manifest`) preserving original source spans for diagnostics. Materializes
+  4-byte-aligned SPIR-V words (`ptr 'Constant slice U32`), stage/binding/push-constant
+  reflection tables, JSON manifest, and deterministic `spv_hash` directly into
+  the enclosing module's `'Constant` data segment.
+- **Comptime-typed `/gpu/Shader` & runtime `/gpu/ShaderBlob` erasure:**
+  Evaluates at compile time to a typed `/gpu/Shader` descriptor exposing
+  comptime queries (`PushConstant`, `bindingType set bind`, `hasBinding set
+  bind`, `hasStage stage`) and `.blob`, with implicit subtyping
+  `Shader <: ShaderBlob` so heterogeneous shaders pass uniformly into runtime
+  graphics loaders. On Wasm32, public/named inline shaders are also embedded
+  into the `tess.shaders` (`TSSH` v1) custom section and summarized in
+  `.tess-abi.json`'s `"shaders"` array.
 
 #### Disassembly, Validation & CLI / Playground Integration
 
@@ -5057,6 +5191,29 @@ Formats Tess source files using the lossless CST formatter (see
   - `--stdin` (or `-`) — read source from stdin and write formatted output to
     stdout
 
+#### `tess pack`
+
+```text
+tess pack [options] -o <out.tesspack> <input | vpath=path>...
+```
+
+Compiles pure-Tess declarative data files (`*.data.tess` / `*.asset.tess`) and
+raw binary asset files into a target-neutral, zero-copy `.tesspack` v1 bundle
+loadable on `x86_64`, `aarch64`, and `wasm32` via `/asset/PackView.open`.
+
+- **Inputs:** Each positional argument is either a file/directory `<path>`
+  (mapped to a normalized virtual path relative to `--root`) or an explicit
+  `<vpath>=<path>` mapping. Pure-Tess `*.data.tess` / `*.asset.tess` files are
+  typechecked via `elaborateDataFile` and packed as `.typed_data` entries with
+  `/refl/layoutHash` and alignment metadata; other files are stored as `.raw_bytes`
+  entries.
+- **Options:**
+  - `-o`, `--output <file.tesspack>` — output bundle path (required)
+  - `--root <dir>` — virtual path root for relative input paths
+  - `--manifest <path>` — explicit `package.tess` for resolving `~/` and
+    `/<dep>/` schema imports inside data files
+  - `--stdlib-root <dir>` — override standard library root
+
 #### `tess repl`
 
 ```text
@@ -5676,9 +5833,16 @@ On `didOpen`, `didChange`, `didSave`, `workspace/didChangeWatchedFiles`,
      and `DiagList` for multi-error recovery, then finalize the semantic index
      (zonking metavariables) and cache the resulting `IrModule` back into
      `CompilerDb`.
-   - Manifest and bindgen files (`package.tess`, `*.bindgen.tess`, and
-     single-root table files) run `evaluateComptimeExprIndexed` and skip MIR
-     lowering.
+   - Manifest, bindgen, and declarative data files (`package.tess`,
+     `*.bindgen.tess`, `*.data.tess`, `*.asset.tess`, and single-root table
+     files) run `elaborateDataFile` / `evaluateComptimeExprIndexed` (enforcing
+     strict data purity on typed data files and checking `"..."` / `[...]` /
+     `"res://..."` against `/asset/RelStr` / `/asset/RelSlice T` /
+     `/asset/Handle T`) and skip MIR lowering.
+   - Inline `shader [attrs].` blocks inside standard `.tess` modules run the
+     inline GPU elaboration and legality diagnostics during frontend analysis,
+     providing semantic highlighting, hover, go-to-definition, and completion
+     across both enclosing CPU/Wasm definitions and GPU storage globals.
 4. **MIR Lowering on Save:** When elaboration succeeds with zero errors,
    `--frontend-only` / `tess.lsp.frontendOnly` is false, and the trigger is
    `didSave` (when `snap.mir_checked_version != doc.version`), the server runs
@@ -5707,8 +5871,9 @@ phases:
    - Effect checking, region/lifetime escape, mutability, and affine resume
      rules.
    - Pattern exhaustiveness and interface/instance resolution.
-   - Compile-time evaluation errors (including `package.tess` and
-     `*.bindgen.tess`).
+   - Compile-time evaluation errors (including `package.tess`,
+     `*.bindgen.tess`, `*.data.tess`, `*.asset.tess`, and inline `shader` GPU
+     legality diagnostics).
    - Full-fidelity hover, go-to-definition, references, rename, completion,
      signature help, inlay hints, and semantic tokens (none of these depend on
      MIR).
@@ -5800,9 +5965,11 @@ Hover, navigation, and workspace refactoring features:
     modules/exports.
   - **Leading-dot & member completion (`.`, `receiver.`, `p.*.`, `x.?.`, `Type.`):**
     Completes leading-dot struct fields and enum/union variants from expected
-    types, steps through pointer dereference (`p.*.`) and optional unwrap
-    (`x.?.`), filters static constructors off value receivers, and completes
-    static methods on generic type constructors (`ArrayList.`).
+    types (including multi-line struct/table literals in `*.data.tess`,
+    `*.asset.tess`, and `package.tess` manifest keys such as `.mod`), steps
+    through pointer dereference (`p.*.`) and optional unwrap (`x.?.`), filters
+    static constructors off value receivers, and completes static methods on
+    generic type constructors (`ArrayList.`).
   - **Lexical completion:** Completes in-scope `SemanticIndex` definitions
     (respecting shadowing and forward visibility), built-in prelude symbols
     (with types and docs), and language keywords, ordered with tiered `sortText`.

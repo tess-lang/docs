@@ -10,7 +10,7 @@ Tess separates **declarative package metadata** from **imperative build orchestr
 
 | File | Role | When to use |
 |---|---|---|
-| **`package.tess`** | Package name, version, source root (`src`), dependencies, default targets (`native`, `wasm32`, `spv`), link flags, and optional `build = "build.tess"` | Always present at the project root |
+| **`package.tess`** | Package name, version, source root (`src`), dependencies, default targets (`native`, `wasm32`, `spv`), link flags, optional `.mod` manifest (for `tess.mod` Wasm embedding), and optional `build = "build.tess"` | Always present at the project root |
 | **`build.tess`** | Single-file native cached DAG build script exporting `public build = fun b: ptr $R (/build/Builder R) -> () with (/build/NativeBuildEffects R)` | Custom steps, vendored C/C++/Cargo libs, shaders, codegen, multi-artifact builds |
 | **`build/package.tess` + `build/main.tess`** | Multi-file build package with `~/` module imports (e.g. `build/runtime.tess`, `build/publish.tess`) | Large projects (such as the Tess compiler itself) |
 
@@ -137,6 +137,7 @@ Every `~/` module inside `build/` is tracked automatically by the Level 1 SHA-25
 | **`step`** | `fun self, name, desc -> StepId` | Declare or look up a named top-level CLI step shown by `--list-steps` (grouping/umbrella step) |
 | **`addTask`** | `fun self, name, erase fn_cb: TaskFn R -> StepId` | Register an internal task (hidden from `--list-steps`) backed by a `TaskFn R` |
 | **`addNamedTask`** | `fun self, name, desc, erase fn_cb: TaskFn R -> StepId` | Register a top-level named CLI step backed directly by a `TaskFn R` |
+| **`addAssetPack`** | `fun self, name, desc, out_rel, root_rel, inputs -> StepId` | Register a cached named CLI step that packs `*.data.tess` / `*.asset.tess` and raw files into a zero-copy `.tesspack` bundle via `tess pack` |
 | **`dependOn`** | `fun self, parent: StepId, child: StepId -> ()` | Declare `parent` depends on `child` (`child` executes before `parent`; duplicates ignored) |
 | **`aliasStep`** | `fun self, name, desc, target: StepId -> StepId` | Register a named CLI alias step that depends on `target` |
 | **`printSteps`** | `fun self -> ()` | Print all named top-level steps and descriptions to stdout |
@@ -221,6 +222,7 @@ Because `TaskFn R` callbacks are wrapped automatically with `/c/cAllocator R`, `
 | **`tessCmd ()`** | Create a `/process/Command R` pre-initialized to `ctx.compiler ()` |
 | **`addStdlibFlag @cmd`** | Append `--stdlib-root <path>` when `ctx.stdlibRoot ()` is non-empty |
 | **`runChecked @cmd label`** | Execute `cmd` inheriting stdio and unwind `'BuildStepFailed` if exit status is non-zero |
+| **`packAssets out_path asset_root inputs watch_dirs`** | Run `tess pack` incrementally (skipping rebuild when `out_path` is newer than all inputs, watched schema `.tess` files, and `package.tess`) |
 | **`buildCargoRelease ...`** | Run `cargo build --release` only when `out_artifact` is stale relative to `watch_inputs` |
 
 ---
@@ -228,6 +230,8 @@ Because `TaskFn R` callbacks are wrapped automatically with `/c/cAllocator R`, `
 ## Recipes
 
 ### 1. Compiling Native, Wasm32, and SPIR-V Targets
+
+*(Tip: for shaders shared directly with CPU/Wasm code, prefer inline `shader.` / `shader [/attr/target .spirv64].` blocks inside `.tess` modules—they compile automatically with the enclosing binary or `.wasm` module and embed SPIR-V + reflection into `'Constant` data and `tess.shaders`. Use standalone `.shader.tess` build steps when emitting separate `.spv` files on disk.)*
 
 ```tess noplay
 private buildShader = fun ctx: ptr $R (/build/BuildCtx R) -> () with (/build/NativeBuildEffects R).
@@ -329,7 +333,27 @@ private genVersion = fun ctx: ptr $R (/build/BuildCtx R) -> () with (/build/Nati
         ctx.log "Updated src/gen_version.tess"
 ```
 
-### 4. Cross-Compilation & Release Distribution
+### 4. Packing Declarative Assets into `.tesspack` Bundles (`addAssetPack` / `packAssets`)
+
+Compile pure-Tess declarative data files (`*.data.tess` / `*.asset.tess`) and raw binary assets into a target-neutral, zero-copy `.tesspack` bundle directly from `build.tess`:
+
+```tess noplay
+public build = fun b: ptr $R (/build/Builder R) -> () with (/build/NativeBuildEffects R).
+    inputs = local ["assets"]
+    s_assets = b.addAssetPack
+        "assets"
+        "Compile declarative assets into tess-out/game.tesspack"
+        "game.tesspack"
+        "assets"
+        inputs[0 ..< 1]
+    _ = b.aliasStep "default" "Build assets" s_assets
+```
+
+For custom freshness tracking (e.g. watching additional schema source directories alongside `package.tess`), call `ctx.packAssets` directly inside a task callback.
+
+For Wasm32 mod packages, add `.mod = "mod.data.tess"` (or an inline `.mod = { ... }` table) to `package.tess` so `tess build --target=wasm32` automatically embeds the canonical mod manifest into the `tess.mod` Wasm custom section.
+
+### 5. Cross-Compilation & Release Distribution
 
 Pass `--target=<triple>` (or read `-Dtarget=...` / `-Dmode=...`) and emit portable C11 or native binaries into `out_dir/dist/`:
 
