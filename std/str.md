@@ -72,11 +72,11 @@ concat : fun
 -> ptr R slice U8
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read R1
         /mem/Read R
+        /mem/Write R
         /mem/Read R2
         Alloc R
+        /mem/Read R1
     ]
 ```
 
@@ -128,7 +128,7 @@ Returns `true` if `a` and `b` have identical byte contents.
 
 ```tess
 formatF64 : fun $R: Region, buf: ptr R slice U8, val_in: F64 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats an IEEE-754 `F64` into `buf` (`%g`-style, 6 significant digits) and returns the written sub-slice
@@ -137,7 +137,7 @@ formats an IEEE-754 `F64` into `buf` (`%g`-style, 6 significant digits) and retu
 
 ```tess
 formatHex : fun $R: Region, buf: ptr R slice U8, val_in: U64 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats an unsigned 64-bit integer into `buf` in lowercase base 16 and returns the written sub-slice
@@ -146,7 +146,7 @@ formats an unsigned 64-bit integer into `buf` in lowercase base 16 and returns t
 
 ```tess
 formatI256 : fun $R: Region, buf: ptr R slice U8, val_in: I256 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats a signed 256-bit integer into `buf` in base 10 and returns the written sub-slice
@@ -155,7 +155,7 @@ formats a signed 256-bit integer into `buf` in base 10 and returns the written s
 
 ```tess
 formatInt : fun $R: Region, buf: ptr R slice U8, val_in: I64 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats a signed 64-bit integer into `buf` in base 10 and returns the written sub-slice
@@ -164,7 +164,7 @@ formats a signed 64-bit integer into `buf` in base 10 and returns the written su
 
 ```tess
 formatU256 : fun $R: Region, buf: ptr R slice U8, val_in: U256 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats an unsigned 256-bit integer into `buf` in base 10 and returns the written sub-slice
@@ -173,7 +173,7 @@ formats an unsigned 256-bit integer into `buf` in base 10 and returns the writte
 
 ```tess
 formatUInt : fun $R: Region, buf: ptr R slice U8, val_in: U64 -> ptr R slice U8
-    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+    with [/ctrl/Reject, /mem/Read R, /mem/Write R]
 ```
 
 formats an unsigned 64-bit integer into `buf` in base 10 and returns the written sub-slice

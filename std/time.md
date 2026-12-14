@@ -206,8 +206,8 @@ Deterministic advancing monotonic clock handler for tests and replays.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun start_ns: I128, step_ns: I128 -> StepClock` | Create a `StepClock` starting at `start_ns` and advancing by `step_ns` per query. |
-| `advance` | `fun $R: Region, self: ptr R StepClock, delta_ns: I128 -> () with [/mem/Write R, /mem/Read R]` | Advance the current clock reading by `delta_ns` nanoseconds. |
-| `run` | `fun $R: Region, self: ptr R StepClock, $O: Type, $Rest: Row, body: (fun () -> O with [Clock, ...Rest]) -> O with [/mem/Write R, /mem/Read R, ...Rest]` | Execute `body` with `Clock` advancing by `self.step_ns` on every query. |
+| `advance` | `fun $R: Region, self: ptr R StepClock, delta_ns: I128 -> () with [/mem/Read R, /mem/Write R]` | Advance the current clock reading by `delta_ns` nanoseconds. |
+| `run` | `fun $R: Region, self: ptr R StepClock, $O: Type, $Rest: Row, body: (fun () -> O with [Clock, ...Rest]) -> O with [/mem/Read R, /mem/Write R, ...Rest]` | Execute `body` with `Clock` advancing by `self.step_ns` on every query. |
 
 ### `Timestamp`
 

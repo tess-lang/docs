@@ -181,7 +181,7 @@ Iterator yielding UAX #29 extended grapheme cluster slices from a UTF-8 string.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `next` | `fun $Rs: Region, self: ptr Rs (GraphemeIter R) -> opt ptr R slice U8 with [/mem/Write Rs, /mem/Read Rs, /mem/Read R]` | Return the next extended grapheme cluster slice, or `null` at end of input. |
+| `next` | `fun $Rs: Region, self: ptr Rs (GraphemeIter R) -> opt ptr R slice U8 with [/mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Return the next extended grapheme cluster slice, or `null` at end of input. |
 
 ### `Utf8Iter`
 
@@ -202,8 +202,8 @@ Streaming UTF-8 codepoint iterator over a borrowed byte slice.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `next` | `fun $Rs: Region, self: ptr Rs (Utf8Iter R) -> opt U32 with [/mem/Write Rs, /mem/Read Rs, /mem/Read R]` | Decode the next scalar value, replacing any invalid byte with `U+FFFD`. |
-| `nextStrict` | `fun $Rs: Region, self: ptr Rs (Utf8Iter R) -> opt DecodedCp with [/mem/Write Rs, /mem/Read Rs, /mem/Read R]` | Decode the next valid UTF-8 codepoint and its byte length, returning `null` at EOF or on invalid UTF-8. |
+| `next` | `fun $Rs: Region, self: ptr Rs (Utf8Iter R) -> opt U32 with [/mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Decode the next scalar value, replacing any invalid byte with `U+FFFD`. |
+| `nextStrict` | `fun $Rs: Region, self: ptr Rs (Utf8Iter R) -> opt DecodedCp with [/mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Decode the next valid UTF-8 codepoint and its byte length, returning `null` at EOF or on invalid UTF-8. |
 
 ## Constants
 
@@ -244,10 +244,10 @@ appendUtf8 : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
+        /mem/Read Ro
         /mem/Write Ro
         /mem/Read R
-        /mem/Read Ro
+        /mem/Write R
         Alloc R
     ]
 ```
@@ -593,7 +593,7 @@ Return `true` when `cp` has the Unicode `XID_Start` identifier start property.
 
 ```tess
 normalizeNfc : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read Rs, /mem/Read R, Alloc R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read Rs]
 ```
 
 Normalize UTF-8 string `s` to Unicode Canonical Composition form (NFC).
@@ -602,7 +602,7 @@ Normalize UTF-8 string `s` to Unicode Canonical Composition form (NFC).
 
 ```tess
 normalizeNfd : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read Rs, /mem/Read R, Alloc R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read Rs]
 ```
 
 Normalize UTF-8 string `s` to Unicode Canonical Decomposition form (NFD).

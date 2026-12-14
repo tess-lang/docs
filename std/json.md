@@ -62,22 +62,22 @@ Flat, single-deinit parsed JSON DOM allocated in region `R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `Document R` | Empty unparsed document with no heap allocations. |
-| `deinit` | `fun $R2: Region, self: ptr R2 (Document R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Free all internal buffers owned by this document. |
+| `deinit` | `fun $R2: Region, self: ptr R2 (Document R) -> () with [/mem/Read R2, /mem/Write R2, Alloc R]` | Free all internal buffers owned by this document. |
 | `root` | `fun $R2: Region, self: ptr R2 (Document R) -> NodeId with [/mem/Read R2]` | Return the `NodeId` of the document's root value. |
-| `getNode` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Node with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the `Node` at `id`, unwinding `/ctrl/Err` if out of range. |
-| `kind` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> NodeKind with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the `NodeKind` of node `id`. |
-| `isNull` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Bool with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return `true` if node `id` is JSON `null`. |
-| `asBool` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Bool with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the `Bool` value of node `id`, unwinding `/ctrl/Err` on type mismatch. |
-| `asI64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> I64 with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the signed `I64` value of node `id`, unwinding `/ctrl/Err` on type mismatch or overflow. |
-| `asU64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> U64 with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the unsigned `U64` value of node `id`, unwinding `/ctrl/Err` on type mismatch or negative value. |
-| `asF64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> F64 with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the `F64` numeric value of node `id` (converting integers), unwinding `/ctrl/Err` on type mismatch. |
-| `asStr` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> ptr R slice U8 with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the unescaped UTF-8 string slice of node `id`, unwinding `/ctrl/Err` on type mismatch. |
-| `arrayLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the number of elements in array node `id`. |
-| `arrayGet` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> NodeId with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the child `NodeId` at `index` in array node `id`. |
-| `objectLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the number of key/value entries in object node `id`. |
-| `entryKey` | `fun $R2: Region, self: ptr R2 (Document R), entry: ObjectEntry -> ptr R slice U8 with [/mem/Read R2, /mem/Read R]` | Return the unescaped UTF-8 key slice for an `ObjectEntry`. |
-| `objectEntry` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> ObjectEntry with [/ctrl/Err, /mem/Read R2, /mem/Read R]` | Return the `ObjectEntry` at `index` in object node `id`. |
-| `getField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8 -> opt NodeId with [/ctrl/Err, /mem/Read R2, /mem/Read R, /mem/Read RK]` | Look up `key` in object node `obj_id` and return its value `NodeId`, or `null` if absent. |
+| `getNode` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Node with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `Node` at `id`, unwinding `/ctrl/Err` if out of range. |
+| `kind` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> NodeKind with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `NodeKind` of node `id`. |
+| `isNull` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return `true` if node `id` is JSON `null`. |
+| `asBool` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `Bool` value of node `id`, unwinding `/ctrl/Err` on type mismatch. |
+| `asI64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> I64 with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the signed `I64` value of node `id`, unwinding `/ctrl/Err` on type mismatch or overflow. |
+| `asU64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> U64 with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the unsigned `U64` value of node `id`, unwinding `/ctrl/Err` on type mismatch or negative value. |
+| `asF64` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> F64 with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `F64` numeric value of node `id` (converting integers), unwinding `/ctrl/Err` on type mismatch. |
+| `asStr` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> ptr R slice U8 with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the unescaped UTF-8 string slice of node `id`, unwinding `/ctrl/Err` on type mismatch. |
+| `arrayLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the number of elements in array node `id`. |
+| `arrayGet` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> NodeId with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the child `NodeId` at `index` in array node `id`. |
+| `objectLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the number of key/value entries in object node `id`. |
+| `entryKey` | `fun $R2: Region, self: ptr R2 (Document R), entry: ObjectEntry -> ptr R slice U8 with [/mem/Read R, /mem/Read R2]` | Return the unescaped UTF-8 key slice for an `ObjectEntry`. |
+| `objectEntry` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> ObjectEntry with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `ObjectEntry` at `index` in object node `id`. |
+| `getField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8 -> opt NodeId with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up `key` in object node `obj_id` and return its value `NodeId`, or `null` if absent. |
 
 ### `Node`
 
@@ -164,10 +164,10 @@ Zero-allocation streaming RFC 8259 JSON tokenizer over `ptr R slice U8`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun src: ptr R slice U8 -> Scanner R` | Construct a scanner positioned at the start of `src`. |
-| `skipWs` | `fun $R2: Region, self: ptr R2 (Scanner R) -> () with [/mem/Write R2, /mem/Read R2, /mem/Read R]` | Advance past any leading RFC 8259 whitespace bytes. |
-| `peekByte` | `fun $R2: Region, self: ptr R2 (Scanner R) -> opt U8 with [/mem/Write R2, /mem/Read R2, /mem/Read R]` | Skip leading whitespace and return the next input byte, or `null` at end of input. |
-| `next` | `fun $R2: Region, self: ptr R2 (Scanner R) -> struct { .kind: TokenKind = .eof, .raw: ptr R slice U8, .has_escapes: Bool = false, .is_float: Bool = false } with [/ctrl/Err, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Scan and return the next lexical JSON token. |
-| `skipValue` | `fun $R2: Region, self: ptr R2 (Scanner R) -> () with [/ctrl/Err, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Skip one complete JSON value iteratively without allocating. |
+| `skipWs` | `fun $R2: Region, self: ptr R2 (Scanner R) -> () with [/mem/Read R, /mem/Read R2, /mem/Write R2]` | Advance past any leading RFC 8259 whitespace bytes. |
+| `peekByte` | `fun $R2: Region, self: ptr R2 (Scanner R) -> opt U8 with [/mem/Read R, /mem/Read R2, /mem/Write R2]` | Skip leading whitespace and return the next input byte, or `null` at end of input. |
+| `next` | `fun $R2: Region, self: ptr R2 (Scanner R) -> struct { .kind: TokenKind = .eof, .raw: ptr R slice U8, .has_escapes: Bool = false, .is_float: Bool = false } with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R2]` | Scan and return the next lexical JSON token. |
+| `skipValue` | `fun $R2: Region, self: ptr R2 (Scanner R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R2]` | Skip one complete JSON value iteratively without allocating. |
 
 ### `Token`
 
@@ -217,7 +217,7 @@ RFC 8259 JSON lexical token discriminant.
 
 ```tess
 parse : fun R: Region, $RS: Region, src: ptr RS slice U8 -> Document R
-    with [/ctrl/Err, /mem/Write R, /mem/Read RS, /mem/Read R, Alloc R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read RS]
 ```
 
 Parse a complete JSON document iteratively into a flat `Document R` allocated via ambient `/mem/Alloc R`.
@@ -245,12 +245,12 @@ unescapeInto : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write ROut
-        /mem/Read RS
         /mem/Read ROut
-        /mem/Write RO
+        /mem/Write ROut
         /mem/Read RO
         Alloc ROut
+        /mem/Read RS
+        /mem/Write RO
     ]
 ```
 
@@ -275,10 +275,10 @@ writeBoolBuf : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
+        /mem/Read Ro
         /mem/Write Ro
         /mem/Read R
-        /mem/Read Ro
+        /mem/Write R
         Alloc R
     ]
 ```
@@ -304,10 +304,10 @@ writeIntBuf : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
+        /mem/Read Ro
         /mem/Write Ro
         /mem/Read R
-        /mem/Read Ro
+        /mem/Write R
         Alloc R
     ]
 ```
@@ -328,10 +328,10 @@ Write JSON `null` literal to ambient `/io/Out Tag`.
 writeNullBuf : fun $Ro: Region, $R: Region, out: ptr Ro (ArrayList R U8) -> ()
     with [
         /ctrl/Err
-        /mem/Write R
+        /mem/Read Ro
         /mem/Write Ro
         /mem/Read R
-        /mem/Read Ro
+        /mem/Write R
         Alloc R
     ]
 ```
@@ -359,11 +359,11 @@ writeStringBuf : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Write Ro
-        /mem/Read R
         /mem/Read Ro
+        /mem/Write Ro
         /mem/Read Rs
+        /mem/Read R
+        /mem/Write R
         Alloc R
     ]
 ```
@@ -389,10 +389,10 @@ writeUIntBuf : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
+        /mem/Read Ro
         /mem/Write Ro
         /mem/Read R
-        /mem/Read Ro
+        /mem/Write R
         Alloc R
     ]
 ```

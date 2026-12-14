@@ -64,13 +64,13 @@ Streaming FIPS 180-4 SHA-256 cryptographic hasher.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun () -> Sha256` | Create a new SHA-256 hasher initialized to the FIPS 180-4 IV. |
-| `updateByte` | `fun $R: Region, self: ptr R Sha256, b: U8 -> () with [/mem/Write R, /mem/Read R]` | Absorb a single byte `b` into the SHA-256 state. |
-| `update` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb all bytes from `data` into the SHA-256 state. |
-| `updateU32Le` | `fun $R: Region, self: ptr R Sha256, v: U32 -> () with [/mem/Write R, /mem/Read R]` | Absorb a 32-bit unsigned integer in little-endian byte order. |
-| `updateField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb a length-prefixed byte slice field (`u32le(len) \|\| data`) to prevent boundary collisions. |
-| `updateOptField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, opt_data: opt ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb an optional length-prefixed byte slice field (tagged with `1` for present or `0` for `null`). |
-| `final` | `fun $R: Region, self: ptr R Sha256 -> Sha256Digest with [/mem/Write R, /mem/Read R]` | Finalize padding and return the raw 32-byte SHA-256 digest. |
-| `finalHex` | `fun $R: Region, self: ptr R Sha256 -> Sha256Hex with [/mem/Write R, /mem/Read R]` | Finalize padding and return the 64-byte lowercase hexadecimal SHA-256 digest. |
+| `updateByte` | `fun $R: Region, self: ptr R Sha256, b: U8 -> () with [/mem/Read R, /mem/Write R]` | Absorb a single byte `b` into the SHA-256 state. |
+| `update` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rd]` | Absorb all bytes from `data` into the SHA-256 state. |
+| `updateU32Le` | `fun $R: Region, self: ptr R Sha256, v: U32 -> () with [/mem/Read R, /mem/Write R]` | Absorb a 32-bit unsigned integer in little-endian byte order. |
+| `updateField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rd]` | Absorb a length-prefixed byte slice field (`u32le(len) \|\| data`) to prevent boundary collisions. |
+| `updateOptField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, opt_data: opt ptr Rd slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rd]` | Absorb an optional length-prefixed byte slice field (tagged with `1` for present or `0` for `null`). |
+| `final` | `fun $R: Region, self: ptr R Sha256 -> Sha256Digest with [/mem/Read R, /mem/Write R]` | Finalize padding and return the raw 32-byte SHA-256 digest. |
+| `finalHex` | `fun $R: Region, self: ptr R Sha256 -> Sha256Hex with [/mem/Read R, /mem/Write R]` | Finalize padding and return the 64-byte lowercase hexadecimal SHA-256 digest. |
 
 ### `Sha256Digest`
 

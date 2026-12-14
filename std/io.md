@@ -137,20 +137,20 @@ Growable byte writer appending into a caller-owned `/mem/ArrayList RList U8`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun list: ptr RPtr (ArrayList RList U8) -> ArrayListWriter RList RPtr` | Construct an `ArrayListWriter` targeting `list`. |
-| `write` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read Rs, /mem/Read RList, Alloc RList]` | Append `bytes` to the underlying list and return `bytes.len`. |
-| `writeAll` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read Rs, /mem/Read RList, Alloc RList]` | Append all bytes in `bytes` to the underlying list. |
-| `writeByte` | `fun self: ArrayListWriter RList RPtr, b: U8 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append a single byte `b` to the underlying list. |
-| `writeInt` | `fun self: ArrayListWriter RList RPtr, v: I64 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append signed 64-bit integer `v` formatted in decimal to the underlying list. |
-| `writeUInt` | `fun self: ArrayListWriter RList RPtr, v: U64 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append unsigned 64-bit integer `v` formatted in decimal to the underlying list. |
-| `writeHex` | `fun self: ArrayListWriter RList RPtr, v: U64 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append unsigned 64-bit integer `v` formatted in lowercase hexadecimal to the underlying list. |
-| `writeF64` | `fun self: ArrayListWriter RList RPtr, v: F64 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append 64-bit floating-point value `v` to the underlying list. |
-| `writeRepeat` | `fun self: ArrayListWriter RList RPtr, b: U8, count: USize -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append byte `b` repeated `count` times to the underlying list. |
-| `writeSpaces` | `fun self: ArrayListWriter RList RPtr, count: USize -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList]` | Append `count` ASCII space bytes to the underlying list. |
-| `print` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read Rs, /mem/Read RList, Alloc RList]` | Append byte slice `s` to the underlying list. |
-| `println` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read Rs, /mem/Read RList, Alloc RList]` | Append byte slice `s` followed by `\n` to the underlying list. |
-| `printVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance and append the output to the underlying list. |
-| `printlnVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` and append the output to the underlying list. |
-| `runOut` | `fun self: ArrayListWriter RList RPtr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Write RPtr, /mem/Write RList, /mem/Read RPtr, /mem/Read RList, Alloc RList, ...Rest]` | Discharge ambient `Out Tag` by appending written chunks to the underlying list. |
+| `write` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append `bytes` to the underlying list and return `bytes.len`. |
+| `writeAll` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append all bytes in `bytes` to the underlying list. |
+| `writeByte` | `fun self: ArrayListWriter RList RPtr, b: U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append a single byte `b` to the underlying list. |
+| `writeInt` | `fun self: ArrayListWriter RList RPtr, v: I64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append signed 64-bit integer `v` formatted in decimal to the underlying list. |
+| `writeUInt` | `fun self: ArrayListWriter RList RPtr, v: U64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append unsigned 64-bit integer `v` formatted in decimal to the underlying list. |
+| `writeHex` | `fun self: ArrayListWriter RList RPtr, v: U64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append unsigned 64-bit integer `v` formatted in lowercase hexadecimal to the underlying list. |
+| `writeF64` | `fun self: ArrayListWriter RList RPtr, v: F64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append 64-bit floating-point value `v` to the underlying list. |
+| `writeRepeat` | `fun self: ArrayListWriter RList RPtr, b: U8, count: USize -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append byte `b` repeated `count` times to the underlying list. |
+| `writeSpaces` | `fun self: ArrayListWriter RList RPtr, count: USize -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append `count` ASCII space bytes to the underlying list. |
+| `print` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append byte slice `s` to the underlying list. |
+| `println` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append byte slice `s` followed by `\n` to the underlying list. |
+| `printVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance and append the output to the underlying list. |
+| `printlnVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` and append the output to the underlying list. |
+| `runOut` | `fun self: ArrayListWriter RList RPtr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, ...Rest]` | Discharge ambient `Out Tag` by appending written chunks to the underlying list. |
 
 ### `BufReader`
 
@@ -174,13 +174,13 @@ Buffered input adapter filling from ambient `In Tag` into a caller-provided slic
 | --- | --- | --- |
 | `init` | `fun buf: ptr RBuf slice U8 -> BufReader RBuf Tag` | Construct a `BufReader` backed by scratch slice `buf`. |
 | `buffered` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> USize with [/mem/Read R2]` | Return the number of unread bytes currently buffered. |
-| `fill` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> USize with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, In Tag]` | Refill the internal buffer from ambient `In Tag` when empty, returning available byte count. |
-| `read` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro, In Tag]` | Read up to `out_buf.len` bytes from the buffer or underlying `In Tag`, returning the count read. |
-| `readAll` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro, In Tag]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
-| `readNoEof` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro, In Tag]` | Read exactly `out_buf.len` bytes, unwinding `/ctrl/Reject` on premature EOF. |
-| `readByte` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> opt U8 with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, In Tag]` | Read a single byte from the buffered stream, returning `null` at EOF. |
-| `readLine` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $RDst: Region, dst: ptr RDst slice U8 -> opt ptr RDst slice U8 with [/ctrl/Reject, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write RDst, /mem/Read RDst, In Tag]` | Read one line (up to `\n`, stripping trailing `\n` and `\r\n`) into `dst`; returns `null` at clean EOF, or unwinds `/ctrl/Reject` if the line exceeds `dst.len`. |
-| `runIn` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In InnerTag, ...Rest]) -> O with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, In Tag, ...Rest]` | Discharge ambient `In InnerTag` by reading chunks through this buffered reader. |
+| `fill` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> USize with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, In Tag]` | Refill the internal buffer from ambient `In Tag` when empty, returning available byte count. |
+| `read` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Write Ro, In Tag]` | Read up to `out_buf.len` bytes from the buffer or underlying `In Tag`, returning the count read. |
+| `readAll` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Write Ro, In Tag]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
+| `readNoEof` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Write Ro, In Tag]` | Read exactly `out_buf.len` bytes, unwinding `/ctrl/Reject` on premature EOF. |
+| `readByte` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> opt U8 with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, In Tag]` | Read a single byte from the buffered stream, returning `null` at EOF. |
+| `readLine` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $RDst: Region, dst: ptr RDst slice U8 -> opt ptr RDst slice U8 with [/ctrl/Reject, /mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Read RDst, /mem/Write RDst, In Tag]` | Read one line (up to `\n`, stripping trailing `\n` and `\r\n`) into `dst`; returns `null` at clean EOF, or unwinds `/ctrl/Reject` if the line exceeds `dst.len`. |
+| `runIn` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, In Tag, ...Rest]` | Discharge ambient `In InnerTag` by reading chunks through this buffered reader. |
 
 ### `BufWriter`
 
@@ -204,9 +204,9 @@ before flushing to ambient `Out Tag`.
 | --- | --- | --- |
 | `init` | `fun buf: ptr RBuf slice U8 -> BufWriter RBuf Tag` | Construct a `BufWriter` backed by scratch slice `buf`. |
 | `buffered` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag) -> USize with [/mem/Read R2]` | Return the number of unflushed bytes currently buffered. |
-| `flush` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag) -> () with [/mem/Write R2, /mem/Read R2, /mem/Read RBuf, Out Tag]` | Flush all buffered bytes to ambient `Out Tag` and reset the buffer position. |
-| `writeAll` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Read Rs, Out Tag]` | Write all bytes in `bytes` through the buffer, flushing to ambient `Out Tag` as needed. |
-| `runOut` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out InnerTag, ...Rest]) -> O with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, Out Tag, ...Rest]` | Discharge ambient `Out InnerTag` through this buffered writer, flushing on exit. |
+| `flush` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag) -> () with [/mem/Read RBuf, /mem/Read R2, /mem/Write R2, Out Tag]` | Flush all buffered bytes to ambient `Out Tag` and reset the buffer position. |
+| `writeAll` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Read Rs, Out Tag]` | Write all bytes in `bytes` through the buffer, flushing to ambient `Out Tag` as needed. |
+| `runOut` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, Out Tag, ...Rest]` | Discharge ambient `Out InnerTag` through this buffered writer, flushing on exit. |
 
 ### `Chunk`
 
@@ -245,16 +245,16 @@ In-memory fixed buffer stream over `ptr RBuf slice U8`.
 | `init` | `fun buf: ptr RBuf slice U8 -> FixedBufferStream RBuf` | Construct a `FixedBufferStream` positioned at offset 0 of `buf`. |
 | `reset` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf) -> () with [/mem/Write R2]` | Reset the stream cursor back to offset 0. |
 | `getWritten` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf) -> ptr RBuf slice U8 with [/mem/Read R2]` | Return the prefix slice of bytes written so far (`buffer[0 ..< pos]`). |
-| `write` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read Rs]` | Copy as many bytes from `bytes` as fit in the remaining buffer, returning the count written. |
-| `writeAll` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read Rs]` | Write bytes from `bytes` up to remaining buffer capacity, silently truncating on overflow. |
-| `writeAllChecked` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read Rs]` | Write all bytes from `bytes`, failing with `'WriteZero` if the buffer fills before completion. |
-| `writeByte` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), b: U8 -> () with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2]` | Write a single byte `b` if buffer space remains. |
-| `read` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro]` | Read up to `out_buf.len` unread bytes from the buffer and return the count read. |
-| `readAll` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro]` | Read unread bytes into `out_buf` until full or buffer end, returning total bytes read. |
-| `readNoEof` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Write R2, /mem/Read R2, /mem/Read RBuf, /mem/Write Ro]` | Read exactly `out_buf.len` bytes from the buffer, unwinding `/ctrl/Reject` on premature end. |
-| `readByte` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf) -> opt U8 with [/mem/Write R2, /mem/Read R2, /mem/Read RBuf]` | Read the next byte from the buffer, returning `null` at end of buffer. |
-| `runOut` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge ambient `Out Tag` by appending chunks into this buffer stream. |
-| `runIn` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/mem/Write R2, /mem/Read R2, /mem/Read RBuf, ...Rest]` | Discharge ambient `In Tag` by reading chunks from this buffer stream. |
+| `write` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Read Rs]` | Copy as many bytes from `bytes` as fit in the remaining buffer, returning the count written. |
+| `writeAll` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Read Rs]` | Write bytes from `bytes` up to remaining buffer capacity, silently truncating on overflow. |
+| `writeAllChecked` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read R2, /mem/Write RBuf, /mem/Write R2, /mem/Read Rs]` | Write all bytes from `bytes`, failing with `'WriteZero` if the buffer fills before completion. |
+| `writeByte` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), b: U8 -> () with [/mem/Read R2, /mem/Write RBuf, /mem/Write R2]` | Write a single byte `b` if buffer space remains. |
+| `read` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Read RBuf, /mem/Read R2, /mem/Write R2, /mem/Write Ro]` | Read up to `out_buf.len` unread bytes from the buffer and return the count read. |
+| `readAll` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Read RBuf, /mem/Read R2, /mem/Write R2, /mem/Write Ro]` | Read unread bytes into `out_buf` until full or buffer end, returning total bytes read. |
+| `readNoEof` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Read RBuf, /mem/Read R2, /mem/Write R2, /mem/Write Ro]` | Read exactly `out_buf.len` bytes from the buffer, unwinding `/ctrl/Reject` on premature end. |
+| `readByte` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf) -> opt U8 with [/mem/Read RBuf, /mem/Read R2, /mem/Write R2]` | Read the next byte from the buffer, returning `null` at end of buffer. |
+| `runOut` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/mem/Read R2, /mem/Write RBuf, /mem/Write R2, ...Rest]` | Discharge ambient `Out Tag` by appending chunks into this buffer stream. |
+| `runIn` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Read R2, /mem/Write R2, ...Rest]` | Discharge ambient `In Tag` by reading chunks from this buffer stream. |
 
 ### `HostStderr`
 
@@ -335,8 +335,8 @@ Direct host standard input stream handle.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `read` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Write R, /mem/Read R]` | Read up to `buf.len` bytes directly from host `stdin` and return the count read. |
-| `readAll` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Write R, /mem/Read R]` | Read repeatedly from host `stdin` until `buf` is full or EOF, returning total bytes read. |
+| `read` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Read R, /mem/Write R]` | Read up to `buf.len` bytes directly from host `stdin` and return the count read. |
+| `readAll` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Read R, /mem/Write R]` | Read repeatedly from host `stdin` until `buf` is full or EOF, returning total bytes read. |
 | `readByte` | `fun self: Stdin -> opt U8 with [/host/Interop]` | Read a single byte directly from host `stdin`, returning `null` at EOF. |
 | `runIn` | `fun self: Stdin, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `In Tag` by reading chunks directly from host `stdin`. |
 
@@ -530,7 +530,7 @@ Read until `dst` is full or ambient `In Tag` reaches EOF; returns total bytes re
 
 ```tess
 readAllAlloc : fun R: Region, erase Tag: Symbol -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, In Tag]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, In Tag]
 ```
 
 Drain ambient `In Tag` to EOF into a newly allocated slice in region `R` via `/mem/Alloc R`.
@@ -558,8 +558,8 @@ Read exactly `dst.len` bytes from ambient `In Tag`, unwinding `/ctrl/Reject` on 
 toStringAlloc : fun R: Region, $T: Type, v: T -> ptr R slice U8
     with [
         /ctrl/Err
-        /mem/Write R
         /mem/Read R
+        /mem/Write R
         Alloc R
         Format T
         ...(Format T).Effects
@@ -582,10 +582,10 @@ withArrayListOut : fun
 -> O
     with [
         /ctrl/Err
-        /mem/Write RPtr
-        /mem/Read RPtr
-        /mem/Write RList
         /mem/Read RList
+        /mem/Read RPtr
+        /mem/Write RPtr
+        /mem/Write RList
         Alloc RList
         ...Rest
     ]

@@ -74,14 +74,14 @@ Lock-free atomic wrapper for 1-, 2-, 4-, or 8-byte scalar or thin-pointer types.
 | `init` | `fun v: T -> Atomic T` | Construct a new atomic value initialized to `v`. |
 | `load` | `fun $R: Region, self: ptr R (Atomic T), order: MemoryOrder -> T with [/host/Interop, /mem/Read R]` | Load the current value atomically with `order`. |
 | `store` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> () with [/host/Interop, /mem/Write R]` | Store `v` atomically with `order`. |
-| `swap` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically replace the stored value with `v` and return the previous value. |
-| `compareExchange` | `fun $R: Region, self: ptr R (Atomic T), expected: T, desired: T, success_order: MemoryOrder, failure_order: MemoryOrder -> union [Attr tag enum { .ok, .err }] { .ok: T, .err: T } with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically compare against `expected` and exchange with `desired`, returning `.ok prev` or `.err actual`. |
-| `tryCompareExchange` | `fun $R: Region, self: ptr R (Atomic T), expected: T, desired: T, success_order: MemoryOrder, failure_order: MemoryOrder -> Bool with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically compare against `expected` and exchange with `desired`, returning `true` on success. |
-| `fetchAdd` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically add `v` (wrapping) and return the previous value. |
-| `fetchSub` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically subtract `v` (wrapping) and return the previous value. |
-| `fetchAnd` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically bitwise-AND with `v` and return the previous value. |
-| `fetchOr` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically bitwise-OR with `v` and return the previous value. |
-| `fetchXor` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Write R, /mem/Read R]` | Atomically bitwise-XOR with `v` and return the previous value. |
+| `swap` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically replace the stored value with `v` and return the previous value. |
+| `compareExchange` | `fun $R: Region, self: ptr R (Atomic T), expected: T, desired: T, success_order: MemoryOrder, failure_order: MemoryOrder -> union [Attr tag enum { .ok, .err }] { .ok: T, .err: T } with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically compare against `expected` and exchange with `desired`, returning `.ok prev` or `.err actual`. |
+| `tryCompareExchange` | `fun $R: Region, self: ptr R (Atomic T), expected: T, desired: T, success_order: MemoryOrder, failure_order: MemoryOrder -> Bool with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically compare against `expected` and exchange with `desired`, returning `true` on success. |
+| `fetchAdd` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically add `v` (wrapping) and return the previous value. |
+| `fetchSub` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically subtract `v` (wrapping) and return the previous value. |
+| `fetchAnd` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically bitwise-AND with `v` and return the previous value. |
+| `fetchOr` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically bitwise-OR with `v` and return the previous value. |
+| `fetchXor` | `fun $R: Region, self: ptr R (Atomic T), v: T, order: MemoryOrder -> T with [/host/Interop, /mem/Read R, /mem/Write R]` | Atomically bitwise-XOR with `v` and return the previous value. |
 
 ### `Barrier`
 
@@ -96,7 +96,7 @@ Reusable thread barrier synchronizing a fixed number of threads at each phase.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun n: U32 -> Barrier` | Create a barrier that releases once `n` threads arrive (clamped to at least 1). |
-| `wait` | `fun $R: Region, self: ptr R Barrier -> Bool with [/host/Interop, /mem/Write R, /mem/Read R]` | Block until all `total` threads reach the barrier; returns `true` for the single leader thread. |
+| `wait` | `fun $R: Region, self: ptr R Barrier -> Bool with [/host/Interop, /mem/Read R, /mem/Write R]` | Block until all `total` threads reach the barrier; returns `true` for the single leader thread. |
 
 ### `CasResult`
 
@@ -125,14 +125,14 @@ Bounded multi-producer, multi-consumer (MPMC) blocking channel.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun capacity: USize -> Channel R T with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R]` | Allocate a bounded channel with `capacity` slots (clamped to at least 1). |
-| `deinit` | `fun $R2: Region, self: ptr R2 (Channel R T) -> () with [/host/Interop, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R, Alloc R]` | Free the channel's ring buffer storage; caller must ensure no concurrent waiters remain. |
-| `send` | `fun $R2: Region, self: ptr R2 (Channel R T), v: T -> Bool with [/host/Interop, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Send `v` into the channel, blocking while full; returns `false` if closed. |
-| `trySend` | `fun $R2: Region, self: ptr R2 (Channel R T), v: T -> SendStatus with [/host/Interop, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Try to send `v` without blocking. |
-| `recv` | `fun $R2: Region, self: ptr R2 (Channel R T) -> opt T with [/host/Interop, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Receive the next item, blocking while empty; returns `null` when closed and drained. |
-| `tryRecv` | `fun $R2: Region, self: ptr R2 (Channel R T) -> union [Attr tag enum { .item, .empty, .closed }] { .item: T, .empty: (), .closed: () } with [/host/Interop, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R]` | Try to receive an item without blocking. |
-| `close` | `fun $R2: Region, self: ptr R2 (Channel R T) -> () with [/host/Interop, /mem/Write R2, /mem/Read R2]` | Close the channel and wake all blocked senders and receivers. |
-| `isClosed` | `fun $R2: Region, self: ptr R2 (Channel R T) -> Bool with [/host/Interop, /mem/Write R2, /mem/Read R2]` | Return `true` if the channel has been closed. |
+| `init` | `fun capacity: USize -> Channel R T with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a bounded channel with `capacity` slots (clamped to at least 1). |
+| `deinit` | `fun $R2: Region, self: ptr R2 (Channel R T) -> () with [/host/Interop, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Free the channel's ring buffer storage; caller must ensure no concurrent waiters remain. |
+| `send` | `fun $R2: Region, self: ptr R2 (Channel R T), v: T -> Bool with [/host/Interop, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2]` | Send `v` into the channel, blocking while full; returns `false` if closed. |
+| `trySend` | `fun $R2: Region, self: ptr R2 (Channel R T), v: T -> SendStatus with [/host/Interop, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2]` | Try to send `v` without blocking. |
+| `recv` | `fun $R2: Region, self: ptr R2 (Channel R T) -> opt T with [/host/Interop, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2]` | Receive the next item, blocking while empty; returns `null` when closed and drained. |
+| `tryRecv` | `fun $R2: Region, self: ptr R2 (Channel R T) -> union [Attr tag enum { .item, .empty, .closed }] { .item: T, .empty: (), .closed: () } with [/host/Interop, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2]` | Try to receive an item without blocking. |
+| `close` | `fun $R2: Region, self: ptr R2 (Channel R T) -> () with [/host/Interop, /mem/Read R2, /mem/Write R2]` | Close the channel and wake all blocked senders and receivers. |
+| `isClosed` | `fun $R2: Region, self: ptr R2 (Channel R T) -> Bool with [/host/Interop, /mem/Read R2, /mem/Write R2]` | Return `true` if the channel has been closed. |
 
 ### `Condvar`
 
@@ -147,10 +147,10 @@ Futex-backed condition variable paired with a `Mutex`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun () -> Condvar` | Create a new condition variable. |
-| `wait` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T) -> () with [/host/Interop, /mem/Write Rc, /mem/Read Rc, /mem/Write Rm, /mem/Read Rm]` | Atomically release `mutex`, sleep until notified, and re-acquire `mutex` before returning. |
-| `waitTimeout` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T), timeout: Duration -> Bool with [/host/Interop, /mem/Write Rc, /mem/Read Rc, /mem/Write Rm, /mem/Read Rm]` | Atomically release `mutex` and wait up to `timeout`; returns `false` if the timeout expired. |
-| `notifyOne` | `fun $R: Region, self: ptr R Condvar -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Wake one thread waiting on this condition variable. |
-| `notifyAll` | `fun $R: Region, self: ptr R Condvar -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Wake all threads waiting on this condition variable. |
+| `wait` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T) -> () with [/host/Interop, /mem/Read Rc, /mem/Write Rc, /mem/Read Rm, /mem/Write Rm]` | Atomically release `mutex`, sleep until notified, and re-acquire `mutex` before returning. |
+| `waitTimeout` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T), timeout: Duration -> Bool with [/host/Interop, /mem/Read Rc, /mem/Write Rc, /mem/Read Rm, /mem/Write Rm]` | Atomically release `mutex` and wait up to `timeout`; returns `false` if the timeout expired. |
+| `notifyOne` | `fun $R: Region, self: ptr R Condvar -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Wake one thread waiting on this condition variable. |
+| `notifyAll` | `fun $R: Region, self: ptr R Condvar -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Wake all threads waiting on this condition variable. |
 
 ### `JoinHandle`
 
@@ -164,8 +164,8 @@ Handle to a spawned OS thread returning a value of type `Ret`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `join` | `fun $R: Region, self: ptr R (JoinHandle Ret) -> Ret with [/host/Interop, /ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Wait for the thread to finish, return its result, or propagate any `/ctrl/Error` it unwound. |
-| `detach` | `fun $R: Region, self: ptr R (JoinHandle Ret) -> () with [/host/Interop, /ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` | Detach the thread so its OS and packet resources are reclaimed when it exits. |
+| `join` | `fun $R: Region, self: ptr R (JoinHandle Ret) -> Ret with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Wait for the thread to finish, return its result, or propagate any `/ctrl/Error` it unwound. |
+| `detach` | `fun $R: Region, self: ptr R (JoinHandle Ret) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C]` | Detach the thread so its OS and packet resources are reclaimed when it exits. |
 
 ### `MemoryOrder`
 
@@ -198,12 +198,12 @@ Futex-backed mutual exclusion lock protecting an inner value of type `T`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun v: T -> Mutex T` | Create a new unlocked mutex protecting `v`. |
-| `lockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Acquire the mutex, blocking if currently held by another thread. |
-| `tryLockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> Bool with [/host/Interop, /mem/Write R, /mem/Read R]` | Attempt to acquire the mutex without blocking; returns `true` if acquired. |
-| `unlockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Release the mutex previously acquired via `lockRaw` or `tryLockRaw`. |
+| `lockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Acquire the mutex, blocking if currently held by another thread. |
+| `tryLockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> Bool with [/host/Interop, /mem/Read R, /mem/Write R]` | Attempt to acquire the mutex without blocking; returns `true` if acquired. |
+| `unlockRaw` | `fun $R: Region, self: ptr R (Mutex T) -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Release the mutex previously acquired via `lockRaw` or `tryLockRaw`. |
 | `valuePtrRaw` | `fun $R: Region, self: ptr R (Mutex T) -> ptr R T with [/mem/Read R]` | Return a pointer to the inner value; caller must hold the lock. |
-| `withLock` | `fun $R: Region, self: ptr R (Mutex T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Acquire the mutex, run `body` with a pointer to the inner value, and always unlock on exit or unwind. |
-| `tryWithLock` | `fun $R: Region, self: ptr R (Mutex T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> opt O with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Try to acquire the mutex without blocking; runs `body` and returns `val result` if acquired, or `null`. |
+| `withLock` | `fun $R: Region, self: ptr R (Mutex T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Read R, /mem/Write R, ...E]` | Acquire the mutex, run `body` with a pointer to the inner value, and always unlock on exit or unwind. |
+| `tryWithLock` | `fun $R: Region, self: ptr R (Mutex T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> opt O with [/host/Interop, /mem/Read R, /mem/Write R, ...E]` | Try to acquire the mutex without blocking; runs `body` and returns `val result` if acquired, or `null`. |
 
 ### `Once`
 
@@ -219,7 +219,7 @@ One-time thread-safe initialization primitive.
 | --- | --- | --- |
 | `init` | `fun () -> Once` | Create a new uninitialized `Once` cell. |
 | `isCompleted` | `fun $R: Region, self: ptr R Once -> Bool with [/host/Interop, /mem/Read R]` | Return `true` if initialization has already completed. |
-| `callOnce` | `fun $R: Region, self: ptr R Once, $E: Row, body: (fun () -> () with [...E]) -> () with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Run `body` at most once across all calling threads; concurrent callers wait until completion. |
+| `callOnce` | `fun $R: Region, self: ptr R Once, $E: Row, body: (fun () -> () with [...E]) -> () with [/host/Interop, /mem/Read R, /mem/Write R, ...E]` | Run `body` at most once across all calling threads; concurrent callers wait until completion. |
 
 ### `RecvStatus`
 
@@ -250,8 +250,8 @@ Futex-backed reader-writer lock allowing concurrent readers or a single exclusiv
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun v: T -> RwLock T` | Create a new unlocked reader-writer lock protecting `v`. |
-| `withRead` | `fun $R: Region, self: ptr R (RwLock T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Acquire shared read access, invoke `body`, and always release on exit or unwind. |
-| `withWrite` | `fun $R: Region, self: ptr R (RwLock T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Acquire exclusive write access, invoke `body`, and always release on exit or unwind. |
+| `withRead` | `fun $R: Region, self: ptr R (RwLock T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Read R, /mem/Write R, ...E]` | Acquire shared read access, invoke `body`, and always release on exit or unwind. |
+| `withWrite` | `fun $R: Region, self: ptr R (RwLock T), $O: Type, $E: Row, body: (fun ptr R T -> O with [...E]) -> O with [/host/Interop, /mem/Read R, /mem/Write R, ...E]` | Acquire exclusive write access, invoke `body`, and always release on exit or unwind. |
 
 ### `Scope`
 
@@ -265,7 +265,7 @@ Structured thread scope that borrows region `Borrow` safely and joins every spaw
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `spawn` | `fun $Rs: Region, self: ptr Rs (Scope R Borrow), $Arg: Type, arg: Arg, erase entry: (fun Arg -> () with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Write Borrow, /mem/Read Borrow, Clock, WallClock, /mem/Read 'C, /mem/Write 'C, Alloc 'C]) -> () with [/host/Interop, /ctrl/Err, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read R, Alloc R, /mem/Read 'C, /mem/Write 'C]` | Spawn a child thread inside this scope that may safely read and write region `Borrow`. |
+| `spawn` | `fun $Rs: Region, self: ptr Rs (Scope R Borrow), $Arg: Type, arg: Arg, erase entry: (fun Arg -> () with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read Borrow, /mem/Write Borrow, Clock, WallClock, /mem/Read 'C, /mem/Write 'C, Alloc 'C]) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read 'C, /mem/Write 'C]` | Spawn a child thread inside this scope that may safely read and write region `Borrow`. |
 
 ### `Semaphore`
 
@@ -280,9 +280,9 @@ Futex-backed counting semaphore.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun initial: U32 -> Semaphore` | Create a semaphore initialized with `initial` permits. |
-| `acquire` | `fun $R: Region, self: ptr R Semaphore -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Acquire one permit, blocking until one becomes available. |
-| `tryAcquire` | `fun $R: Region, self: ptr R Semaphore -> Bool with [/host/Interop, /mem/Write R, /mem/Read R]` | Try to acquire one permit without blocking; returns `true` on success. |
-| `release` | `fun $R: Region, self: ptr R Semaphore, count: U32 -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Release `count` permits and wake waiting threads. |
+| `acquire` | `fun $R: Region, self: ptr R Semaphore -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Acquire one permit, blocking until one becomes available. |
+| `tryAcquire` | `fun $R: Region, self: ptr R Semaphore -> Bool with [/host/Interop, /mem/Read R, /mem/Write R]` | Try to acquire one permit without blocking; returns `true` on success. |
+| `release` | `fun $R: Region, self: ptr R Semaphore, count: U32 -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Release `count` permits and wake waiting threads. |
 
 ### `SendStatus`
 
@@ -400,13 +400,13 @@ scope : fun
     Borrow: Region
     $O: Type
     $E: Row
-    body: (fun $R1: Region, ptr R1 (Scope R Borrow) -> O with [/mem/Write R1, /mem/Read R1, ...E])
+    body: (fun $R1: Region, ptr R1 (Scope R Borrow) -> O with [/mem/Read R1, /mem/Write R1, ...E])
 -> O
     with [
         /host/Interop
         /ctrl/Err
-        /mem/Write R
         /mem/Read R
+        /mem/Write R
         Alloc R
         /mem/Read 'C
         /mem/Write 'C

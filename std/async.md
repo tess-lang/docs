@@ -94,7 +94,7 @@ Structured concurrency scope managing concurrent `Async` child tasks with automa
 | --- | --- | --- |
 | `cancel` | `fun $Rs: Region, self: ptr Rs (Nursery R) -> () with [/host/Interop, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C]` | Request cancellation of all tasks running in this nursery. |
 | `isCancelled` | `fun $Rs: Region, self: ptr Rs (Nursery R) -> Bool with [/host/Interop, /mem/Read Rs, /mem/Read 'C]` | Return `true` if this nursery has been cancelled. |
-| `spawn` | `fun $Rs: Region, self: ptr Rs (Nursery R), $Arg: Type, arg: Arg, erase entry: (fun Arg -> () with AsyncEffects) -> () with [/host/Interop, /ctrl/Err, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read R, Alloc R, /mem/Read 'C, /mem/Write 'C]` | Spawn a concurrent `Async` child task inside this nursery. If the child unwinds with `/ctrl/Err`, all sibling tasks are cancelled immediately and their `unwind defer` blocks run. |
+| `spawn` | `fun $Rs: Region, self: ptr Rs (Nursery R), $Arg: Type, arg: Arg, erase entry: (fun Arg -> () with AsyncEffects) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read 'C, /mem/Write 'C]` | Spawn a concurrent `Async` child task inside this nursery. If the child unwinds with `/ctrl/Err`, all sibling tasks are cancelled immediately and their `unwind defer` blocks run. |
 
 ### `Pipe`
 
@@ -109,9 +109,9 @@ Non-blocking OS pipe with synchronous `try*` and cooperative `Async` read/write 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun () -> Pipe with [/host/Interop, /ctrl/Err]` | Create a new non-blocking OS pipe. |
-| `deinit` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close both ends of the pipe if still open. |
-| `closeRead` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the read end of the pipe. |
-| `closeWrite` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the write end of the pipe. |
+| `deinit` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Close both ends of the pipe if still open. |
+| `closeRead` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Close the read end of the pipe. |
+| `closeWrite` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Close the write end of the pipe. |
 | `readFd` | `fun $R: Region, self: ptr R Pipe -> I32 with [/mem/Read R]` | Return the underlying read file descriptor. |
 | `writeFd` | `fun $R: Region, self: ptr R Pipe -> I32 with [/mem/Read R]` | Return the underlying write file descriptor. |
 | `tryRead` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, dst: ptr Rb slice U8 -> opt USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Rb]` | Attempt a non-blocking read into `dst`; returns `null` if no bytes are currently available. |
@@ -148,7 +148,7 @@ OS readiness poller backed by `epoll` (Linux) or `kqueue` (macOS).
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun () -> Poller with [/host/Interop, /ctrl/Err]` | Create a new OS readiness poller instance. |
-| `deinit` | `fun $R: Region, self: ptr R Poller -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the underlying OS poller descriptor. |
+| `deinit` | `fun $R: Region, self: ptr R Poller -> () with [/host/Interop, /mem/Read R, /mem/Write R]` | Close the underlying OS poller descriptor. |
 | `add` | `fun $R: Region, self: ptr R Poller, fd: I32, events: U32, token: U64 -> () with [/host/Interop, /ctrl/Err, /mem/Read R]` | Register or update readiness interest `events` for `fd` with user `token`. |
 | `remove` | `fun $R: Region, self: ptr R Poller, fd: I32 -> () with [/host/Interop, /mem/Read R]` | Remove `fd` from this poller. |
 | `wait` | `fun $Rp: Region, self: ptr Rp Poller, $Ro: Region, out: ptr Ro slice PollEvent, timeout: opt Duration -> USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Ro]` | Block until events arrive or `timeout` expires, writing ready events into `out` and returning the count. |
@@ -197,9 +197,9 @@ Fixed-size OS thread pool backed by a bounded MPMC work channel.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun worker_count: USize, queue_cap: USize -> ThreadPool R with [/host/Interop, /ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Start a thread pool with `worker_count` OS worker threads (clamped to at least 1). |
+| `init` | `fun worker_count: USize, queue_cap: USize -> ThreadPool R with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Start a thread pool with `worker_count` OS worker threads (clamped to at least 1). |
 | `submit` | `fun $Rp: Region, self: ptr Rp (ThreadPool R), $Arg: Type, arg: Arg, erase entry: (fun Arg -> () with ThreadEffects) -> Bool with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Read 'C, /mem/Write 'C]` | Submit a job `entry arg` to the thread pool; returns `false` if the pool has been shut down. |
-| `deinit` | `fun $Rp: Region, self: ptr Rp (ThreadPool R) -> () with [/host/Interop, /mem/Write R, /mem/Write Rp, /mem/Read Rp, /mem/Read R, Alloc R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Close the work queue, wait for all queued jobs and worker threads to finish, and free pool resources. |
+| `deinit` | `fun $Rp: Region, self: ptr Rp (ThreadPool R) -> () with [/host/Interop, /mem/Read R, /mem/Read Rp, /mem/Write R, /mem/Write Rp, Alloc R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Close the work queue, wait for all queued jobs and worker threads to finish, and free pool resources. |
 
 ### `WakeResult`
 
@@ -283,13 +283,13 @@ nursery : fun
     R: Region
     $O: Type
     $E: Row
-    body: (fun $R1: Region, ptr R1 (Nursery R) -> O with [/mem/Write R1, /mem/Read R1, ...E])
+    body: (fun $R1: Region, ptr R1 (Nursery R) -> O with [/mem/Read R1, /mem/Write R1, ...E])
 -> O
     with [
         /host/Interop
         /ctrl/Err
-        /mem/Write R
         /mem/Read R
+        /mem/Write R
         Alloc R
         /mem/Read 'C
         /mem/Write 'C

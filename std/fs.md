@@ -129,7 +129,7 @@ Zero-allocation iterator over a NUL-delimited packed directory listing returned 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun packed: ptr R slice U8 -> DirIter R` | Construct a `DirIter` positioned at the start of `packed`. |
-| `next` | `fun $R2: Region, self: ptr R2 (DirIter R) -> opt ptr R slice U8 with [/mem/Write R2, /mem/Read R2, /mem/Read R]` | Return the next directory entry name slice, or `null` when exhausted. |
+| `next` | `fun $R2: Region, self: ptr R2 (DirIter R) -> opt ptr R slice U8 with [/mem/Read R, /mem/Read R2, /mem/Write R2]` | Return the next directory entry name slice, or `null` when exhausted. |
 
 ### `FileKind`
 
@@ -170,10 +170,10 @@ Streaming read-only file handle backed by ambient `FsRead R`.
 | `init` | `fun handle: Handle, buf: ptr R slice U8 -> FileReader R` | Construct a `FileReader` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileReader R -> () with [FsRead R]` | Close the underlying read file handle. |
 | `readInto` | `fun self: FileReader R, dst: ptr R slice U8 -> USize with [/ctrl/Err, /mem/Write R, FsRead R]` | Zero-copy read directly into a slice in region `R`. |
-| `read` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Write Ro, /mem/Write R, /mem/Read R, FsRead R]` | Read bytes into a slice in any region `Ro`. |
-| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Write Ro, /mem/Write R, /mem/Read R, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
-| `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Write R, /mem/Read R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
-| `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Write R, /mem/Read R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
+| `read` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
+| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
+| `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
+| `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
 
 ### `FileStat`
 
@@ -213,9 +213,9 @@ Streaming write-only file handle backed by ambient `FsWrite R`.
 | `init` | `fun handle: Handle, buf: ptr R slice U8 -> FileWriter R` | Construct a `FileWriter` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileWriter R -> () with [FsWrite R]` | Close the underlying write file handle. |
 | `writeFrom` | `fun self: FileWriter R, data: ptr R slice U8 -> USize with [/ctrl/Err, /mem/Read R, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
-| `write` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Write R, /mem/Read Rs, /mem/Read R, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
-| `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Write R, /mem/Read Rs, /mem/Read R, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
-| `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Write R, /mem/Read R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
+| `write` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
+| `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
+| `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
 
 ### `FsStatus`
 
@@ -292,12 +292,12 @@ In-memory virtual filesystem (`MemoryFs R`) providing separate read-only and wri
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `MemoryFs R` | Empty in-memory filesystem with no files. |
-| `deinit` | `fun $R2: Region, self: ptr R2 (MemoryFs R) -> () with [/mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R, Alloc R]` | Release all stored file buffers and entry metadata in region `R`. |
-| `findEntry` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8 -> opt USize with [/mem/Read R2, /mem/Read R, /mem/Read RP]` | Return the entry index for live file `path`, or `null` if not found. |
-| `putFile` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8, $RD: Region, data: ptr RD slice U8, mtime_ns: I128 -> () with [/ctrl/Err, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R, Alloc R, /mem/Read RP, /mem/Read RD]` | Insert or overwrite virtual file `path` with `data` and modification timestamp `mtime_ns`. |
-| `allocSlot` | `fun $R2: Region, self: ptr R2 (MemoryFs R), entry_idx: USize, is_write: Bool -> opt Handle with [/mem/Write R2, /mem/Read R2]` | Allocate a free open-handle slot for `entry_idx`, returning `null` if all 16 slots are in use. |
-| `runRead` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsRead R, ...Rest]) -> O with [/mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R, ...Rest]` | Discharge read-only `FsRead R` against this in-memory filesystem. |
-| `runWrite` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsWrite R, ...Rest]) -> O with [/mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R, Alloc R, ...Rest]` | Discharge write-only `FsWrite R` against this in-memory filesystem. |
+| `deinit` | `fun $R2: Region, self: ptr R2 (MemoryFs R) -> () with [/mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Release all stored file buffers and entry metadata in region `R`. |
+| `findEntry` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8 -> opt USize with [/mem/Read R, /mem/Read R2, /mem/Read RP]` | Return the entry index for live file `path`, or `null` if not found. |
+| `putFile` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8, $RD: Region, data: ptr RD slice U8, mtime_ns: I128 -> () with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R, /mem/Read RP, /mem/Read RD]` | Insert or overwrite virtual file `path` with `data` and modification timestamp `mtime_ns`. |
+| `allocSlot` | `fun $R2: Region, self: ptr R2 (MemoryFs R), entry_idx: USize, is_write: Bool -> opt Handle with [/mem/Read R2, /mem/Write R2]` | Allocate a free open-handle slot for `entry_idx`, returning `null` if all 16 slots are in use. |
+| `runRead` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsRead R, ...Rest]) -> O with [/mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, ...Rest]` | Discharge read-only `FsRead R` against this in-memory filesystem. |
+| `runWrite` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsWrite R, ...Rest]) -> O with [/mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R, ...Rest]` | Discharge write-only `FsWrite R` against this in-memory filesystem. |
 
 ### `OpenResult`
 
@@ -407,11 +407,11 @@ copyDirRecursive : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read RS
         /mem/Read R
+        /mem/Write R
         /mem/Read RD
         Alloc R
+        /mem/Read RS
         FsRead R
         FsWrite R
     ]
@@ -431,11 +431,11 @@ copyFile : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read RS
         /mem/Read R
+        /mem/Write R
         /mem/Read RD
         Alloc R
+        /mem/Read RS
         FsRead R
         FsWrite R
     ]
@@ -447,7 +447,7 @@ Copy a single file from `src` to `dst`, creating missing parent directories as n
 
 ```tess
 cwd : fun R: Region -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, FsRead R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R]
 ```
 
 Query the current working directory into an allocated slice in region `R` via ambient `FsRead R`.
@@ -587,11 +587,11 @@ pathJoin : fun
 -> ptr R slice U8
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read R1
         /mem/Read R
+        /mem/Write R
         /mem/Read R2
         Alloc R
+        /mem/Read R1
     ]
 ```
 
@@ -605,7 +605,7 @@ readDirPacked : fun
     $RP: Region
     path: ptr RP slice U8
 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read RP, /mem/Read R, Alloc R, FsRead R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read RP, FsRead R]
 ```
 
 Read directory entry names packed as NUL-terminated UTF-8 strings in region `R` via ambient `FsRead R`.
@@ -615,7 +615,7 @@ Iterate over the returned slice with `DirIter`.
 
 ```tess
 readFile : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read RP, /mem/Read R, Alloc R, FsRead R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read RP, FsRead R]
 ```
 
 Read an entire file into a newly allocated `ptr R slice U8` via ambient `/mem/Alloc R` and `FsRead R`.
@@ -625,7 +625,7 @@ The caller owns the returned slice and frees it via `/mem/free`.
 
 ```tess
 realpath : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read RP, /mem/Read R, Alloc R, FsRead R]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, /mem/Read RP, FsRead R]
 ```
 
 Resolve the canonical absolute path of `path` into an allocated slice in region `R` via ambient `FsRead R`.
@@ -645,10 +645,10 @@ Remove the file, symlink, or empty directory at `path` via ambient `FsWrite R`.
 removeTree : fun R: Region, $RP: Region, path: ptr RP slice U8 -> Bool
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read RP
         /mem/Read R
+        /mem/Write R
         Alloc R
+        /mem/Read RP
         FsRead R
         FsWrite R
     ]
@@ -666,7 +666,7 @@ rename : fun
     $R2: Region
     new_path: ptr R2 slice U8
 -> ()
-    with [/ctrl/Err, /mem/Read R1, /mem/Read R2, FsWrite R]
+    with [/ctrl/Err, /mem/Read R2, /mem/Read R1, FsWrite R]
 ```
 
 Atomically rename `old_path` to `new_path` via ambient `FsWrite R`.
@@ -749,11 +749,11 @@ writeBytes : fun
 -> ()
     with [
         /ctrl/Err
-        /mem/Write R
-        /mem/Read RP
         /mem/Read R
+        /mem/Write R
         /mem/Read RD
         Alloc R
+        /mem/Read RP
         FsWrite R
     ]
 ```

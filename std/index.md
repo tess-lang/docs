@@ -8,6 +8,7 @@ Generated with `tess doc --stdlib`.
 
 | Module | Description |
 | --- | --- |
+| [`/asset`](asset.md) | Target-neutral zero-copy asset types (`/asset/*`) and `.tesspack` binary bundle reader. |
 | [`/async`](async.md) | Colorless cooperative async I/O and structured concurrency built on one-shot `/ctrl/Cont` effects, OS readiness polling, non-blocking pipes, nurseries, and worker thread pools. |
 | [`/attr`](attr.md) | Compile-time type, layout, alignment, and representation attributes. |
 | [`/bits`](bits.md) | Polymorphic shift-wrapping, bit-rotation, bit-counting, and bitflag utilities (`/bits/*`). |
