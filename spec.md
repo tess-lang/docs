@@ -4762,6 +4762,7 @@ metadata from effectful build logic across two tiers:
         .json = "../tess-json",
         .geom = "./vendor/geom",
     },
+    .mod = "mod.data.tess",     ;; optional mod manifest path or inline `{ .id, .version, .deps, .provides, .requested_caps, .assets }` embedded into `tess.mod` Wasm custom section
 }
 ```
 
