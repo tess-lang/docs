@@ -3231,6 +3231,13 @@ for the complete applicability matrix and validation rules.
   `SourceLoader` and recording the dependency for incremental cache
   invalidation) as `ptr 'Constant (array N [/attr/sentinel 0] U8)`, which
   coerces to `ptr 'Constant slice U8` and `/c/CStr`.
+- `/comptime/embedAsset path` — compiles a pure declarative data file
+  (`*.data.tess` / `*.asset.tess`) at compile time via `elaborateDataFile` +
+  the canonical little-endian zero-copy packer and returns an aligned
+  `ptr 'Constant T` directly into the constant data segment; on a pre-built
+  `.tesspack` bundle, validates the bundle at compile time and returns a
+  zero-copy `/asset/PackView 'Constant`. Records embedded file and transitive
+  schema module dependencies for incremental caching.
 
 ### `/ctrl/*` — Control Flow, Errors & Standard Effects
 
@@ -3366,6 +3373,17 @@ Defined in `std/c.tess` for native C FFI (`external "c"`):
 - **Types & raw libc imports:** `CStr` (`opt ptr 'C buffer [/attr/sentinel 0] U8`), `malloc`, `calloc`, `realloc`, `free`, `memcpy`, `memset`, `memcmp`, `strlen`, `strcmp`, `puts`.
 - **Pointer & C-string helpers:** `asCPtr`, `asCOpaque`, `cStr`, `cStrToSlice`, `cStrEql`.
 - **Allocator:** `CAllocator R` (`.run` discharging `/mem/Alloc R`), `cAllocator R`, and default `c_allocator : CAllocator 'C`.
+
+### `/asset/*` — Pure-Tess Declarative Data Files, Zero-Copy Relative Types & `.tesspack`
+
+Defined in `std/asset.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
+
+- **Pure-Tess data files (`*.data.tess`, `*.asset.tess`, unifying `package.tess` and `*.bindgen.tess`):** Consist of zero or more leading pure `=` bindings (module aliases, constants, pure helpers) followed by a single root expression. Strict data purity forbids `external`, `shared`, escaping `local` places, runtime effects, and non-data root types (`ptr`, `slice`, `buffer`, `USize`/`ISize`, closures, untagged unions, comptime kinds, or untyped `Table` on typed asset files). String literals `"..."`, list literals `[...]`, and `"res://..."` URI literals check directly against `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T` (and single-level `opt` wrappers thereof). Supported natively by `tess check`, `tess fmt`, `tess pack`, `tess lsp` (hover, go-to-definition, multi-line field/tag completion, manifest key completion, and diagnostics), `/build/Builder.addAssetPack`, and `/tess/embed` (`compileDataFile`, `compileDataSource`, `compileAssetPack`).
+- **Target-neutral 8-byte types:**
+  - `AssetId` (`newtype U64`, align 8): deterministic FNV-1a 64-bit hash of normalized virtual paths (stripping optional `"res://"` and leading slashes, normalizing `\` → `/`; `0` reserved for `invalid`).
+  - `Handle T` (`newtype struct { .id: AssetId }`, 8 bytes, align 8): phantom-typed asset reference whose `/refl/layoutHash` discriminates nominal targets while remaining identical across `x86_64` and `wasm32`.
+  - `RelStr` (`newtype struct { .rel_off: I32, .len: U32 }`, 8 bytes, align 4) and `RelSlice T` (`newtype struct { .rel_off: I32, .len: U32 }`, 8 bytes, align 4): self-relative byte-offset pointers (`asSlice`, `asSliceChecked`, `get`) whose `/refl/layoutHash` discriminates element type `T`.
+- **`.tesspack` v1 binary format & `PackView R`:** Canonical little-endian bundle with a 32-byte header (`"TESSPACK"`, version `1`, flags `0`, `entry_count`, `dir_offset`, `total_size`, `max_align`), a 40-byte-per-entry directory sorted by `(path_hash, path)`, NUL-terminated path table, and `data_align`-aligned payloads. `PackView.open` validates the header and directory in place with zero allocations; `getTyped T path` and `getTypedByHandle T h` verify `kind == .typed_data`, `/refl/layoutHash T`, root size, and in-memory alignment before returning a zero-copy `ptr R T`.
 
 ### `/gpu/*` — SPIR-V Barriers, Sampling, Inline Shader Reflection & Math Aliases
 
