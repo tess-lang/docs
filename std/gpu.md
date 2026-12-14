@@ -10,6 +10,8 @@ live in `/math/*`.
 | --- | --- | --- |
 | [`BindingDesc`](#bindingdesc) | Type | Reflected metadata for one descriptor set/binding global. |
 | [`BindingKind`](#bindingkind) | Type | Descriptor binding classification reflected from a SPIR-V shader. |
+| [`DeviceBuf`](#devicebuf) | Type | Typed 64-bit GPU device pointer to an unsized storage/vertex/instance buffer of `T`. |
+| [`DevicePtr`](#deviceptr) | Type | Typed 64-bit GPU device pointer to a single value `T` (`PhysicalStorageBuffer64` on `.spirv64`). |
 | [`Image2D`](#image2d) | Type | Opaque 2D GPU sampled-image descriptor handle. |
 | [`PushConstantDesc`](#pushconstantdesc) | Type | Reflected metadata for a shader push-constant block (`'PushConstant`). |
 | [`Sampler`](#sampler) | Type | Opaque GPU texture sampler descriptor handle. |
@@ -105,6 +107,22 @@ Descriptor binding classification reflected from a SPIR-V shader.
 | `.sampler_array` | `5` | Unsized bindless sampler array (`'UniformConstant` `buffer Sampler`). |
 | `.uniform_constant` | `6` | Generic uniform constant descriptor. |
 | `.uniform_constant_array` | `7` | Generic unsized uniform constant array descriptor. |
+
+### `DeviceBuf`
+
+```tess
+DeviceBuf : fun T: Type -> Type
+```
+
+Typed 64-bit GPU device pointer to an unsized storage/vertex/instance buffer of `T`.
+
+### `DevicePtr`
+
+```tess
+DevicePtr : fun T: Type -> Type
+```
+
+Typed 64-bit GPU device pointer to a single value `T` (`PhysicalStorageBuffer64` on `.spirv64`).
 
 ### `Image2D`
 

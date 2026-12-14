@@ -31,6 +31,8 @@ collect = fun R: Region -> USize
 | [`ProtectFlags`](#protectflags) | Type | Virtual memory page protection flags (`read`, `write`, `exec`) for `/mem/Map.protect`. |
 | [`Read`](#read) | Effect | Memory read effect for region `R` (`/mem/Read R`). |
 | [`ReadWrite`](#readwrite) | Type | Convenience row constructor returning `[/mem/Read R, /mem/Write R]`. |
+| [`SlotHandle`](#slothandle) | Type | Generational handle returned by `SlotMap` identifying a slot index and ABA-protection generation. |
+| [`SlotMap`](#slotmap) | Type | Generational slot pool in region `R` storing values of type `T` with O(1) slot reuse and use-after-free detection. |
 | [`StringInterner`](#stringinterner) | Type | Contiguous arena-backed byte-slice interner with region-polymorphic lookup and O(1) ID resolution. |
 | [`VArena`](#varena) | Type | Virtual-memory backed bump arena mapped into region `R`. |
 | [`VArenaDefault`](#varenadefault) | Type | Default virtual-memory arena (64 MiB virtual reserve, 64 KiB initial commit). |
@@ -46,6 +48,7 @@ collect = fun R: Region -> USize
 | [`asBytes`](#asbytes) | Function | View a typed pointer `ptr R T` as a raw byte slice `ptr R slice U8`. |
 | [`copy`](#copy) | Function | Copy elements from `src` into `dst` (handling overlap); traps in `.safe` mode if `dst.len < src.len`. |
 | [`copyChecked`](#copychecked) | Function | Copy elements from `src` into `dst`, unwinding `/ctrl/Reject` if `dst.len < src.len`. |
+| [`copyFromBytes`](#copyfrombytes) | Function | Copy `/refl/sizeOf T` raw bytes from `src` into `dst`. |
 | [`create`](#create) | Function | Allocate a single value of type `T` in region `R` via `/mem/Alloc R`. |
 | [`createZeroed`](#createzeroed) | Function | Allocate a zero-initialized value of type `T` in region `R` via `/mem/Alloc R`. |
 | [`destroy`](#destroy) | Function | Free a single value previously allocated via `/mem/Alloc R`. |
@@ -182,6 +185,8 @@ Unmanaged heap-backed growable array in region `R` using ambient `/mem/Alloc R` 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `ArrayList R T` | Empty `ArrayList` with no heap allocation. |
+| `fromSlice` | `fun $R2: Region, items: ptr R2 slice T -> ArrayList R T with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, Alloc R]` | Construct a new `ArrayList` populated with a copy of `items`. |
+| `clone` | `fun $R2: Region, self: ptr R2 (ArrayList R T) -> ArrayList R T with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, Alloc R]` | Return a shallow copy of this list backed by a fresh allocation in region `R`. |
 | `len` | `fun $R2: Region, self: ptr R2 (ArrayList R T) -> USize with [/mem/Read R2]` | Return the current number of stored elements. |
 | `cap` | `fun $R2: Region, self: ptr R2 (ArrayList R T) -> USize with [/mem/Read R2]` | Return the current allocated element capacity. |
 | `isEmpty` | `fun $R2: Region, self: ptr R2 (ArrayList R T) -> Bool with [/mem/Read R2]` | Return `true` if the list contains no elements. |
@@ -440,6 +445,51 @@ ReadWrite : fun Region -> Row
 
 Convenience row constructor returning `[/mem/Read R, /mem/Write R]`.
 
+### `SlotHandle`
+
+```tess
+SlotHandle = SlotHandle
+```
+
+Generational handle returned by `SlotMap` identifying a slot index and ABA-protection generation.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.storage_index` | `U32` | Zero-based index inside the backing slot array. |
+| `.generation` | `U32` | Generation counter incremented on every removal to detect stale handles. |
+
+### `SlotMap`
+
+```tess
+SlotMap : fun R: Region, T: Type -> Type
+```
+
+Generational slot pool in region `R` storing values of type `T` with O(1) slot reuse and use-after-free detection.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.slots` | `ArrayList R struct { .generation: U32 = 0, .alive: Bool = false, .value: T = undefined }` | Contiguous backing array of generational slots. |
+| `.freelist` | `ArrayList R U32` | Stack of recycled slot indices available for O(1) reuse. |
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `init` | `fun () -> SlotMap R T` | Construct an empty `SlotMap` with no heap allocation. |
+| `len` | `fun $R2: Region, self: ptr R2 (SlotMap R T) -> U32 with [/mem/Read R2]` | Return the total number of backing slot entries (live and recycled). |
+| `deinit` | `fun $R2: Region, self: ptr R2 (SlotMap R T) -> () with [/mem/Read R2, /mem/Write R2, Alloc R]` | Release backing slot and freelist allocations via ambient `/mem/Alloc R`. |
+| `reserveSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), max_cap: opt U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Reserve an unused slot index (up to optional `max_cap`) without yet marking it live. |
+| `releaseUnusedSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32 -> () with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Return a previously reserved but uncommitted slot index back to the freelist. |
+| `commitSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, value: T -> SlotHandle with [/mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2]` | Populate a reserved slot `idx` with `value`, mark it live, and return its `SlotHandle`. |
+| `insert` | `fun $R2: Region, self: ptr R2 (SlotMap R T), value: T -> SlotHandle with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Insert `value` into a free or newly appended slot and return its `SlotHandle`. |
+| `getPtr` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, gen: U32 -> ptr R T with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Borrow a pointer to the live value at `(idx, gen)`, unwinding `'UseAfterFree` if stale. |
+| `get` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, gen: U32 -> T with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Read a copy of the live value at `(idx, gen)`, unwinding `'UseAfterFree` if stale. |
+| `remove` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, gen: U32 -> T with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, Alloc R]` | Remove and return the live value at `(idx, gen)`, incrementing its generation for ABA safety. |
+
 ### `StringInterner`
 
 ```tess
@@ -551,7 +601,7 @@ Virtual-memory backed dynamic array mapped into region `R` with maximum capacity
 ### `WasmAllocator`
 
 ```tess
-WasmAllocator = newtype struct { .heap: do word = (fun Type -> 0 ..= 4294967295. /op/size_of T) USize; min_block = 32; flag_used = 1; flag_prev_used = 2; size_mask = bnot /op/convert USize 15; num_bins = 16; readWord = fun addr_val: USize -> USize with [/mem/Read 'Shared]. do p = /op/bit_cast (ptr 'Shared USize) addr_val; p.*; writeWord = fun addr_val: USize, val_u: USize -> () with [/mem/Write 'Shared]. do p = /op/bit_cast (ptr 'Shared USize) addr_val; p.* <- val_u; binIndex = fun sz: USize -> USize. if sz <= 32. /op/convert USize 0 else if sz <= 48. /op/convert USize 1 else if sz <= 64. /op/convert USize 2 else if sz <= 96. /op/convert USize 3 else if sz <= 128. /op/convert USize 4 else if sz <= 256. /op/convert USize 5 else if sz <= 512. /op/convert USize 6 else if sz <= 1024. /op/convert USize 7 else if sz <= 2048. /op/convert USize 8 else if sz <= 4096. /op/convert USize 9 else if sz <= 8192. /op/convert USize 10 else if sz <= 16384. /op/convert USize 11 else if sz <= 32768. /op/convert USize 12 else if sz <= 65536. /op/convert USize 13 else if sz <= 262144. /op/convert USize 14 else /op/convert USize 15; FreeListAllocator 'Shared = FreeListAllocator 'Shared { .heap_start: 0, .heap_end: 0, .bin_bitmap: 0, .bins: array 16 USize [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
+WasmAllocator = newtype struct { .heap: FreeListAllocator 'Shared = FreeListAllocator 'Shared { .heap_start: 0, .heap_end: 0, .bin_bitmap: 0, .bins: array 16 USize [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
 ```
 
 Freestanding zero-import Wasm32 linear-memory allocator targeting `'Shared` (Memory 0).
@@ -562,7 +612,7 @@ Manages memory above `/instr/wasmHeapBase ()` and grows on demand via `/instr/wa
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.heap` | `do word = (fun Type -> 0 ..= 4294967295. /op/size_of T) USize; min_block = 32; flag_used = 1; flag_prev_used = 2; size_mask = bnot /op/convert USize 15; num_bins = 16; readWord = fun addr_val: USize -> USize with [/mem/Read 'Shared]. do p = /op/bit_cast (ptr 'Shared USize) addr_val; p.*; writeWord = fun addr_val: USize, val_u: USize -> () with [/mem/Write 'Shared]. do p = /op/bit_cast (ptr 'Shared USize) addr_val; p.* <- val_u; binIndex = fun sz: USize -> USize. if sz <= 32. /op/convert USize 0 else if sz <= 48. /op/convert USize 1 else if sz <= 64. /op/convert USize 2 else if sz <= 96. /op/convert USize 3 else if sz <= 128. /op/convert USize 4 else if sz <= 256. /op/convert USize 5 else if sz <= 512. /op/convert USize 6 else if sz <= 1024. /op/convert USize 7 else if sz <= 2048. /op/convert USize 8 else if sz <= 4096. /op/convert USize 9 else if sz <= 8192. /op/convert USize 10 else if sz <= 16384. /op/convert USize 11 else if sz <= 32768. /op/convert USize 12 else if sz <= 65536. /op/convert USize 13 else if sz <= 262144. /op/convert USize 14 else /op/convert USize 15; FreeListAllocator 'Shared` | Underlying coalescing free-list allocator managing `'Shared` linear memory. |
+| `.heap` | `FreeListAllocator 'Shared` | Underlying coalescing free-list allocator managing `'Shared` linear memory. |
 
 **Methods & Associates**
 
@@ -646,7 +696,7 @@ copy : fun
     $R_src: Region
     src: ptr R_src slice T
 -> ()
-    with [/mem/Write R_dst, /mem/Read R_src]
+    with [/mem/Read R_src, /mem/Write R_dst]
 ```
 
 Copy elements from `src` into `dst` (handling overlap); traps in `.safe` mode if `dst.len < src.len`.
@@ -661,10 +711,25 @@ copyChecked : fun
     $R_src: Region
     src: ptr R_src slice T
 -> ()
-    with [/ctrl/Reject, /mem/Write R_dst, /mem/Read R_src]
+    with [/ctrl/Reject, /mem/Read R_src, /mem/Write R_dst]
 ```
 
 Copy elements from `src` into `dst`, unwinding `/ctrl/Reject` if `dst.len < src.len`.
+
+### `copyFromBytes`
+
+```tess
+copyFromBytes : fun
+    $Rd: Region
+    $T: Type
+    dst: ptr Rd T
+    $Rs: Region
+    src: ptr Rs slice U8
+-> ()
+    with [/unsafe/Transmute, /ctrl/Err, /mem/Read Rs, /mem/Write Rd]
+```
+
+Copy `/refl/sizeOf T` raw bytes from `src` into `dst`.
 
 ### `create`
 

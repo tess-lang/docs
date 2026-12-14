@@ -78,6 +78,11 @@ Flat, single-deinit parsed JSON DOM allocated in region `R`.
 | `entryKey` | `fun $R2: Region, self: ptr R2 (Document R), entry: ObjectEntry -> ptr R slice U8 with [/mem/Read R, /mem/Read R2]` | Return the unescaped UTF-8 key slice for an `ObjectEntry`. |
 | `objectEntry` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> ObjectEntry with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `ObjectEntry` at `index` in object node `id`. |
 | `getField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8 -> opt NodeId with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up `key` in object node `obj_id` and return its value `NodeId`, or `null` if absent. |
+| `requireField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8, msg: ptr 'Constant slice U8 -> NodeId with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up required field `key` in object node `obj_id`, unwinding `'MissingField` with `msg` if absent. |
+| `requireStr` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8, msg: ptr 'Constant slice U8 -> ptr R slice U8 with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up required string field `key` in object node `obj_id`. |
+| `requireU64` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8, msg: ptr 'Constant slice U8 -> U64 with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up required unsigned 64-bit integer field `key` in object node `obj_id`. |
+| `requireU32` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8, msg: ptr 'Constant slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up required unsigned 32-bit integer field `key` in object node `obj_id`. |
+| `requireBool` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: ptr RK slice U8, msg: ptr 'Constant slice U8 -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RK]` | Look up required boolean field `key` in object node `obj_id`. |
 
 ### `Node`
 
@@ -225,10 +230,7 @@ Parse a complete JSON document iteratively into a flat `Document R` allocated vi
 ### `scanner`
 
 ```tess
-scanner : fun
-    $R: Region
-    src: ptr R slice U8
--> do Tok = struct { .kind: TokenKind = .eof, .raw: ptr R slice U8, .has_escapes: Bool = false, .is_float: Bool = false }; Scanner R
+scanner : fun $R: Region, src: ptr R slice U8 -> Scanner R
 ```
 
 Construct a `Scanner R` over JSON byte slice `src`.
@@ -246,8 +248,8 @@ unescapeInto : fun
     with [
         /ctrl/Err
         /mem/Read ROut
-        /mem/Write ROut
         /mem/Read RO
+        /mem/Write ROut
         Alloc ROut
         /mem/Read RS
         /mem/Write RO
@@ -360,8 +362,8 @@ writeStringBuf : fun
     with [
         /ctrl/Err
         /mem/Read Ro
-        /mem/Write Ro
         /mem/Read Rs
+        /mem/Write Ro
         /mem/Read R
         /mem/Write R
         Alloc R

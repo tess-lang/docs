@@ -33,6 +33,7 @@ parsed = /str/parseU64 trimmed catch 0
 | [`len`](#len) | Function | Byte length of `s`. |
 | [`parseF64`](#parsef64) | Function | parses a decimal floating-point number (`[+-]?digits(.digits)?([eE][+-]?digits)?`) into `F64` |
 | [`parseHexU64`](#parsehexu64) | Function | parses an unsigned hexadecimal integer (without `0x` prefix) into `U64` |
+| [`parseHexU64Prefixed`](#parsehexu64prefixed) | Function | Parse an unsigned hexadecimal integer with an optional `0x` or `0X` prefix into `U64`. |
 | [`parseI32`](#parsei32) | Function | Parse a base-10 signed 32-bit integer (optional leading `+`/`-`), unwinding `/ctrl/Reject` on error or overflow. |
 | [`parseI64`](#parsei64) | Function | Parse a base-10 signed 64-bit integer (optional leading `+`/`-`), unwinding `/ctrl/Reject` on error or overflow. |
 | [`parseU32`](#parseu32) | Function | Parse a base-10 unsigned 32-bit integer, unwinding `/ctrl/Reject` on invalid syntax or overflow. |
@@ -73,8 +74,8 @@ concat : fun
     with [
         /ctrl/Err
         /mem/Read R
-        /mem/Write R
         /mem/Read R2
+        /mem/Write R
         Alloc R
         /mem/Read R1
     ]
@@ -290,6 +291,15 @@ parseHexU64 : fun $R: Region, s: ptr R slice U8 -> U64
 ```
 
 parses an unsigned hexadecimal integer (without `0x` prefix) into `U64`
+
+### `parseHexU64Prefixed`
+
+```tess
+parseHexU64Prefixed : fun $R: Region, s: ptr R slice U8 -> U64
+    with [/ctrl/Reject, /mem/Read R]
+```
+
+Parse an unsigned hexadecimal integer with an optional `0x` or `0X` prefix into `U64`.
 
 ### `parseI32`
 

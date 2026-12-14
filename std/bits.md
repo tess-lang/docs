@@ -12,8 +12,14 @@ Polymorphic shift-wrapping, bit-rotation, bit-counting, and bitflag utilities (`
 | [`hasAllFlags`](#hasallflags) | Function | Returns `true` when every bit of `mask` is set in `flags`. |
 | [`hasFlag`](#hasflag) | Function | Returns `true` when any bit of `mask` is set in `flags`. |
 | [`popcnt`](#popcnt) | Function | Count the number of set (`1`) bits (population count) in `a`. |
+| [`readLeU16`](#readleu16) | Function | Read a little-endian unsigned 16-bit integer from `bytes` starting at byte index `off`. |
+| [`readLeU32`](#readleu32) | Function | Read a little-endian unsigned 32-bit integer from `bytes` starting at byte index `off`. |
+| [`readLeU64`](#readleu64) | Function | Read a little-endian unsigned 64-bit integer from `bytes` starting at byte index `off`. |
 | [`rotl`](#rotl) | Function | Rotate bits of `a` left by `b mod bit_width`. |
 | [`rotr`](#rotr) | Function | Rotate bits of `a` right by `b mod bit_width`. |
+| [`writeLeU16`](#writeleu16) | Function | Write a little-endian unsigned 16-bit integer `v` into `bytes` starting at byte index `off`. |
+| [`writeLeU32`](#writeleu32) | Function | Write a little-endian unsigned 32-bit integer `v` into `bytes` starting at byte index `off`. |
+| [`writeLeU64`](#writeleu64) | Function | Write a little-endian unsigned 64-bit integer `v` into `bytes` starting at byte index `off`. |
 
 ## Functions
 
@@ -81,6 +87,33 @@ popcnt : fun $T: Type, a: T -> T
 
 Count the number of set (`1`) bits (population count) in `a`.
 
+### `readLeU16`
+
+```tess
+readLeU16 : fun $R: Region, bytes: ptr R slice U8, off: USize -> U16
+    with [/mem/Read R]
+```
+
+Read a little-endian unsigned 16-bit integer from `bytes` starting at byte index `off`.
+
+### `readLeU32`
+
+```tess
+readLeU32 : fun $R: Region, bytes: ptr R slice U8, off: USize -> U32
+    with [/mem/Read R]
+```
+
+Read a little-endian unsigned 32-bit integer from `bytes` starting at byte index `off`.
+
+### `readLeU64`
+
+```tess
+readLeU64 : fun $R: Region, bytes: ptr R slice U8, off: USize -> U64
+    with [/mem/Read R]
+```
+
+Read a little-endian unsigned 64-bit integer from `bytes` starting at byte index `off`.
+
 ### `rotl`
 
 ```tess
@@ -96,4 +129,31 @@ rotr : fun $T: Type, a: T, b: T -> T
 ```
 
 Rotate bits of `a` right by `b mod bit_width`.
+
+### `writeLeU16`
+
+```tess
+writeLeU16 : fun $R: Region, bytes: ptr R slice U8, off: USize, v: U16 -> ()
+    with [/mem/Write R]
+```
+
+Write a little-endian unsigned 16-bit integer `v` into `bytes` starting at byte index `off`.
+
+### `writeLeU32`
+
+```tess
+writeLeU32 : fun $R: Region, bytes: ptr R slice U8, off: USize, v: U32 -> ()
+    with [/mem/Write R]
+```
+
+Write a little-endian unsigned 32-bit integer `v` into `bytes` starting at byte index `off`.
+
+### `writeLeU64`
+
+```tess
+writeLeU64 : fun $R: Region, bytes: ptr R slice U8, off: USize, v: U64 -> ()
+    with [/mem/Write R]
+```
+
+Write a little-endian unsigned 64-bit integer `v` into `bytes` starting at byte index `off`.
 

@@ -12,7 +12,9 @@ Canonical language documentation for the **Tess** programming language (`https:/
 
 ## Layer 2 App Kit
 
-- **[Tess Kit Documentation](https://github.com/tess-lang/kit/tree/main/docs)** — Architecture guide and API reference for the first-party portable Layer 2 App Kit (`/kit/ecs`, `/kit/asset`, `/kit/mod`, `/kit/app`, `/kit/reload`, `/kit/gfx`, `/kit/window`) across native desktops and WebGPU browsers.
+- **[Tess Kit Architecture & Developer Guide](kit/guide.md)** — Walkthrough of the first-party portable Layer 2 App Kit ([`tess-lang/kit`](https://github.com/tess-lang/kit)): Multi-World ECS, `AssetServer`, two-tier `ModOrchestrator`, `App` schedules & `KitTime`, unified hot reload (`GuestReloader`, `AssetReloader`, `NativeReloader`, `/refl` migration), portable `/kit/gfx`, vendored GLFW 3.4 `/kit/window`, and opt-in native `/kit/host`.
+- **[Tess Kit Quick Reference](kit/reference.md)** — Concise overview of all 8 `/kit/*` modules, compiler-lowered boundary effects (`"kit.ecs"`, `"kit.ecs.slab"`, `"kit.events"`, `"kit.time"`, `"kit.mod"`, `"kit.gfx"`, `"kit.window"`, `"kit.input"`), and `kit/build.tess` steps.
+- **[Tess Kit API Reference](kit/api/index.md)** — Generated Markdown API documentation for all 8 `/kit/*` modules (`/kit/app`, `/kit/asset`, `/kit/ecs`, `/kit/gfx`, `/kit/host`, `/kit/mod`, `/kit/reload`, `/kit/window`).
 
 ## License
 

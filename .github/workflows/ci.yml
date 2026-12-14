@@ -33,6 +33,12 @@ jobs:
           repository: tess-lang/stage0
           path: stage0
 
+      - name: Checkout kit
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/kit
+          path: kit
+
       - name: Bootstrap tess core compiler
         shell: bash
         working-directory: tess
@@ -83,3 +89,13 @@ jobs:
           trap 'rm -rf "$tmp_std"' EXIT
           ./tess/tess-out/bin/tess-min doc --stdlib --stdlib-root tess/std -o "$tmp_std"
           diff -ruN docs/std "$tmp_std"
+
+      - name: Verify docs/kit/api/ matches tess doc
+        shell: bash
+        run: |
+          tmp_kit="$(mktemp -d)"
+          trap 'rm -rf "$tmp_kit"' EXIT
+          ./tess/tess-out/bin/tess-min doc --manifest kit/package.tess --stdlib-root tess/std --title "Tess Kit API Reference" -o "$tmp_kit" \
+            kit/src/app.tess kit/src/asset.tess kit/src/ecs.tess kit/src/gfx.tess \
+            kit/src/host.tess kit/src/mod.tess kit/src/reload.tess kit/src/window.tess
+          diff -ruN docs/kit/api "$tmp_kit"
