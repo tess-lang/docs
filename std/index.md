@@ -15,6 +15,7 @@ Generated with `tess doc --stdlib`.
 | [`/c`](c.md) | Standard C FFI memory, string, and pointer interop utilities (`/c/*`). |
 | [`/comptime`](comptime.md) | Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`). |
 | [`/ctrl`](ctrl.md) | Standard control-flow, error-handling, pattern-extraction, and algebraic-effect utilities (`/ctrl/*`). |
+| [`/ext`](ext.md) | Layer 1 extension ABI manifest parser, declarative capability policy validator, and deterministic cross-boundary Hook Chains (`/ext/*`). |
 | [`/fs`](fs.md) | Split read-only (`FsRead`) and write-only (`FsWrite`) filesystem effects, streaming `FileReader`/`FileWriter` adapters discharging `/io/In` and `/io/Out`, metadata queries (`stat`/`mtimeNs`), and an in-memory `MemoryFs` virtual filesystem. |
 | [`/gpu`](gpu.md) | GPU shader barriers, texture sampling, and thin aliases to generic `/math/*` vector operations. |
 | [`/hash`](hash.md) | Standard hashing utilities (`/hash/*`), SHA-256, and the `/hash/Hash` interface. |

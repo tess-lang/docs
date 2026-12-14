@@ -2104,6 +2104,28 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      true`, readable via pure-Tess `readCustomSection`). On native targets
      (`qbe`/`c`), `/attr/abi` is metadata-only so ordinary `where` handlers run
      with zero overhead.
+   - **Host `EnvBuilder`, capability policies & generic Hook Chains (`/ext/*`,
+     `/tess/embed`, `tess/host/js/tess-runtime.mjs`):**
+     - Freestanding `/ext` parses Schema v1/v2 `AbiManifest R` from embedded
+       `tess.abi` custom sections or sidecar JSON, validates capability/memory
+       policies (`CapPolicy`: `.allow`, `.deny`, `.mock`, `.attenuate`) and
+       composite `layout_hash` expectations into `ValidationReport R`, and
+       provides deterministic `HookRegistry R` / `HookPoint In Out` chains
+       (`before` forward → nested `around` → `base` → `after` forward) ordered
+       by `(dep_rank, priority, reg_seq)` with owner-scoped `removeOwner`.
+     - Re-entrant cross-Wasm `around` chains use the built-in
+       `HookNext = effect [/attr/abi "tess.hook"].` (`next : fun chain_token: U32,
+       in_bytes: ptr $R slice U8, out_buf: ptr R slice U8 -> U32 with [/mem/ReadWrite R]`)
+       and ergonomic `/ext/callNext Out chain_token input` helper.
+     - Both native Wasmtime (`EnvBuilder R`, `WasmMarshal`, `WasmGuest R`,
+       `HookHostBridge` in `/tess/embed`) and browser/Node.js
+       (`EnvBuilder`, `HookRegistry`, `TessHostInstance` in
+       `tess/host/js/tess-runtime.mjs`) validate manifests, enforce policies
+       (including auto-generated zero-returning stubs for `.mock` capabilities
+       and read-only memory attenuation), wire re-entrant `"tess.hook"/"next"`
+       chains, and execute atomic reloads (`export_state` → `on_unload` →
+       owner hook cleanup → swap → `import_state` → `on_reload` / `on_load` /
+       compat `on_init`).
 4. **One-shot (affine) delimited resumptive effects (`/ctrl/Cont`, Koka
    `ctl`):**
    - User-defined `effect` operations declared with a trailing continuation
