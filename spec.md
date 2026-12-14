@@ -3190,7 +3190,7 @@ for the complete applicability matrix and validation rules.
 | `/attr/backing` | `fun (B: Type) -> Attr` | Underlying integer backing type on `enum`. |
 | `/attr/minPages`, `/attr/maxPages` | `fun (n: Nat) -> Attr` | Wasm multi-memory initial/maximum page bounds on region declarations. |
 | `/attr/abi` | `fun (name: ptr 'Constant slice U8) -> Attr` | Wasm/host boundary capability namespace on an `effect` header. |
-| `/attr/stage`, `/attr/workgroupSize`, `/attr/binding`, `/attr/location`, `/attr/builtin`, `/attr/std140`, `/attr/std430`, `/attr/scalar` | GPU shader attributes | SPIR-V entry-point stages, compute dimensions, descriptor bindings, stage I/O locations, builtins, and buffer layout rules. |
+| `/attr/stage`, `/attr/workgroupSize`, `/attr/binding`, `/attr/location`, `/attr/builtin`, `/attr/std140`, `/attr/std430`, `/attr/scalar`, `/attr/target` | GPU shader attributes | SPIR-V entry-point stages, compute dimensions, descriptor bindings, stage I/O locations, builtins, buffer layout rules, and inline `shader [/attr/target .spirv32 \| .spirv64].` target selection. |
 
 #### `/ops/*` — Operator Interfaces & String Helpers
 
@@ -3367,11 +3367,13 @@ Defined in `std/c.tess` for native C FFI (`external "c"`):
 - **Pointer & C-string helpers:** `asCPtr`, `asCOpaque`, `cStr`, `cStrToSlice`, `cStrEql`.
 - **Allocator:** `CAllocator R` (`.run` discharging `/mem/Alloc R`), `cAllocator R`, and default `c_allocator : CAllocator 'C`.
 
-### `/gpu/*` — SPIR-V Barriers, Sampling & Shader Math Aliases
+### `/gpu/*` — SPIR-V Barriers, Sampling, Inline Shader Reflection & Math Aliases
 
-Defined in `std/gpu.tess` for `spirv32` / `spirv64` shaders:
+Defined in `std/gpu.tess` for standalone and inline `spirv32` / `spirv64` shaders:
 
 - **Synchronization & textures:** `workgroupBarrier`, `storageBarrier`, `Image2D`, `Sampler`, `sample2d`.
+- **Inline shader reflection & erasure:** `ShaderTarget`, `ShaderStage`, `BindingKind`, `StageDesc`, `BindingDesc`, `PushConstantDesc`, runtime `ShaderBlob` (`name`, `target`, `spirv: ptr 'Constant slice U32`, `stages`, `bindings`, `push_constant`, `manifest_json`, `spv_hash`), and comptime-typed `Shader PC BindingTypeFn HasBindingFn HasStageFn` (`PushConstant`, `bindingType set bind`, `hasBinding set bind`, `hasStage stage`, `.blob`, plus implicit `Shader <: ShaderBlob`).
+- **Inline `shader [attrs].` units:** Hard keyword `shader` (auto-degrades after `.`, `'`, `/`) opens a lexical child scope inheriting enclosing pure structs/constants/helpers while rejecting CPU/Wasm runtime captures. Defaults to `.spirv32` (opt-in `[/attr/target .spirv64]`), lowers through the GPU pipeline (`optimizeForGpu` → `verify_gpu` → `spv/emitter` → `spv/manifest`) with original source spans, materializes 4-byte-aligned SPIR-V words and reflection tables as `'Constant` data segments, and registers public/named inline shaders in the `tess.shaders` (`TSSH` v1) Wasm custom section and `.tess-abi.json` `"shaders"` summary.
 - **Shader math aliases:** Thin compatibility re-exports (`vec2`..`uvec4`, `dot2`..`dot4`, `length2`..`length4`, `normalize2`..`normalize4`, `cross`, `mix3`, `reflect3`, `refract3`, `fract`, `step`, `smoothstep`) delegating directly to `/math/*`.
 
 ### `/unicode/*` — Unicode 18.0.0 Encoding, Properties, Width, Graphemes & Normalization

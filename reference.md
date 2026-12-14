@@ -218,6 +218,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 | `/attr/tagged` / `/attr/tag E` | `union` | Synthesized or explicit `enum` discriminant tag |
 | `/attr/backing B` | `enum` | Underlying `bit_int` representation (required for explicit discriminants) |
 | `/attr/abi name` | `effect` | Compiler-lowered Wasm/host boundary capability namespace (`effect [/attr/abi "ns.cap"].`) |
+| `/attr/target t` | `shader` | Inline shader SPIR-V target (`.spirv32` default, `.spirv64` opt-in for `'Device` BDA) |
 
 ### Value Construction & 3-Tier Conversions
 

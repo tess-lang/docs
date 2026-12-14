@@ -23,6 +23,7 @@ Compile-time type, layout, alignment, and representation attributes.
 | [`std430`](#std430) | Constant | Enforces Vulkan/GLSL `std430` storage buffer layout rules on a `struct`. |
 | [`tag`](#tag) | Function | Attaches an explicit enum tag type to a `union` type. |
 | [`tagged`](#tagged) | Constant | Attaches an automatically generated discriminant tag to a `union` type. |
+| [`target`](#target) | Function | Selects the SPIR-V compilation target (`.spirv32` or `.spirv64`) for an inline `shader` block. |
 | [`workgroupSize`](#workgroupsize) | Function | Specifies the compute shader workgroup dimensions `(X, Y, Z)`. |
 
 ## Constants
@@ -182,6 +183,14 @@ tag : fun Type -> Attr
 ```
 
 Attaches an explicit enum tag type to a `union` type.
+
+### `target`
+
+```tess
+target : fun erase .spirv32 | .spirv64 -> Attr
+```
+
+Selects the SPIR-V compilation target (`.spirv32` or `.spirv64`) for an inline `shader` block.
 
 ### `workgroupSize`
 

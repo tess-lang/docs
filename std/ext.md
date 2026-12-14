@@ -14,6 +14,7 @@ Freestanding standard library module supporting both native hosts and `wasm32` g
 | [`CapRule`](#caprule) | Type | Capability policy rule entry inside a `PolicySpec R`. |
 | [`CapabilityInfo`](#capabilityinfo) | Type | Describes one required boundary capability (`effect [/attr/abi "ns.cap"]`) in Schema v2. |
 | [`DefinedMemoryInfo`](#definedmemoryinfo) | Type | Metadata for a guest-defined Wasm linear memory declared in `.tess-abi.json`. |
+| [`EmbeddedShaderEntry`](#embeddedshaderentry) | Type | Zero-copy view of one inline shader entry decoded from a `tess.shaders` (`TSSH` v1) custom section. |
 | [`ExportFuncInfo`](#exportfuncinfo) | Type | Metadata for an exported Wasm function declared in `.tess-abi.json`. |
 | [`FuncSigSpec`](#funcsigspec) | Type | Expected WebAssembly function signature for a host-provided import `(module, symbol)`. |
 | [`GuestHookDispatch`](#guesthookdispatch) | Effect | Algebraic effect performed by `HookRegistry` when dispatching a guest-implemented hook entry (such as a Wasmtime guest export). Pure-Tess hosts with only native hooks discharge this automatically. |
@@ -46,9 +47,12 @@ Freestanding standard library module supporting both native hosts and `wasm32` g
 | [`memAccessIsSubsetOf`](#memaccessissubsetof) | Function | Return `true` when every permission in `a` is permitted by `limit`. |
 | [`memAccessName`](#memaccessname) | Function | Return the canonical JSON string name for a `MemAccess` mode. |
 | [`parseMemAccess`](#parsememaccess) | Function | Parse an access mode string (`"none"`, `"read"`, `"write"`, or `"read_write"`). |
+| [`parseShadersFromWasm`](#parseshadersfromwasm) | Function | Extract and decode all inline shaders embedded in a `.wasm` binary's `tess.shaders` custom section. |
+| [`parseShadersSection`](#parseshaderssection) | Function | Decode all inline shader entries from a `tess.shaders` (`TSSH` v1) custom section payload. |
 | [`parseValType`](#parsevaltype) | Function | Parse a WebAssembly value type name (`"i32"`, `"i64"`, `"f32"`, `"f64"`, `"v128"`, `"exnref"`). |
 | [`readAbiSection`](#readabisection) | Function | Locate and return the embedded `tess.abi` custom section JSON bytes inside a `.wasm` binary, or `null`. |
 | [`readCustomSection`](#readcustomsection) | Function | Locate a named WebAssembly custom section (section ID 0) inside a `.wasm` binary buffer, returning a zero-copy slice of its raw payload bytes (excluding the section name), or `null`. |
+| [`readShadersSection`](#readshaderssection) | Function | Locate and return the raw `tess.shaders` custom section bytes inside a `.wasm` binary, or `null`. |
 | [`valTypeFromWasmKindByte`](#valtypefromwasmkindbyte) | Function | Convert a `TessValKind` byte (`0=i32, 1=i64, 2=f32, 3=f64`) back into `ValType`. |
 | [`valTypeName`](#valtypename) | Function | Return the canonical ABI string name for a `ValType`. |
 | [`valTypeToWasmKindByte`](#valtypetowasmkindbyte) | Function | Convert scalar Wasm value types to their Wasmtime `TessValKind` byte (`0=i32, 1=i64, 2=f32, 3=f64`). |
@@ -253,6 +257,24 @@ Metadata for a guest-defined Wasm linear memory declared in `.tess-abi.json`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (DefinedMemoryInfo R) -> () with [/mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read R, Alloc R]` | Release all owned byte buffers in this descriptor. |
+
+### `EmbeddedShaderEntry`
+
+```tess
+EmbeddedShaderEntry : fun Rw: Region -> Type
+```
+
+Zero-copy view of one inline shader entry decoded from a `tess.shaders` (`TSSH` v1) custom section.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.name` | `ptr Rw slice U8` | Shader identifier name (UTF-8 slice referencing the Wasm binary). |
+| `.target` | `U32` | Target architecture code (`0` = `spirv32`, `1` = `spirv64`). |
+| `.spv_hash` | `U64` | Deterministic 64-bit reflection hash matching `.tess-spv.json`'s `spv_hash`. |
+| `.manifest_json` | `ptr Rw slice U8` | Compact `.tess-spv.json` reflection manifest slice referencing the Wasm binary. |
+| `.spv_bytes` | `ptr Rw slice U8` | Raw little-endian SPIR-V 1.6 bytes (length is a multiple of 4). |
 
 ### `ExportFuncInfo`
 
@@ -810,6 +832,32 @@ parseMemAccess : fun $Rs: Region, s: ptr Rs slice U8 -> MemAccess
 
 Parse an access mode string (`"none"`, `"read"`, `"write"`, or `"read_write"`).
 
+### `parseShadersFromWasm`
+
+```tess
+parseShadersFromWasm : fun
+    R: Region
+    $Rw: Region
+    wasm_bytes: ptr Rw slice U8
+-> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
+    with [/ctrl/Err, /mem/Write R, /mem/Read Rw, /mem/Read R, Alloc R]
+```
+
+Extract and decode all inline shaders embedded in a `.wasm` binary's `tess.shaders` custom section.
+
+### `parseShadersSection`
+
+```tess
+parseShadersSection : fun
+    R: Region
+    $Rw: Region
+    sec_bytes: ptr Rw slice U8
+-> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
+    with [/ctrl/Err, /mem/Write R, /mem/Read Rw, /mem/Read R, Alloc R]
+```
+
+Decode all inline shader entries from a `tess.shaders` (`TSSH` v1) custom section payload.
+
 ### `parseValType`
 
 ```tess
@@ -845,6 +893,18 @@ readCustomSection : fun
 
 Locate a named WebAssembly custom section (section ID 0) inside a `.wasm` binary buffer,
 returning a zero-copy slice of its raw payload bytes (excluding the section name), or `null`.
+
+### `readShadersSection`
+
+```tess
+readShadersSection : fun
+    $Rw: Region
+    wasm_bytes: ptr Rw slice U8
+-> opt ptr Rw slice U8
+    with [/mem/Read Rw]
+```
+
+Locate and return the raw `tess.shaders` custom section bytes inside a `.wasm` binary, or `null`.
 
 ### `valTypeFromWasmKindByte`
 

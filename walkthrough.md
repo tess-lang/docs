@@ -706,7 +706,7 @@ Tess compiles the same language across three target families:
 
 - **WebAssembly (`--target=wasm32`, default):** Direct binary emission with multi-memory (distinct named regions become isolated Wasm linear memories), Wasm EH, WasmFX continuations, and SIMD128.
 - **Native (`--target=native` / `x86_64` / `x86_64-windows` / `aarch64`):** Uses vendored **QBE 1.3** by default (`--backend=qbe`) or deterministic **C11** (`--backend=c`) with status-return unwinding and fiber support. Produce executables (default), static archives (`--emit=staticlib`), or shared libraries (`--emit=sharedlib`, or `.kind` in `package.tess`), optionally generating a matching C11 header with `--emit-header`.
-- **GPU Shaders (`--target=spirv32` / `spirv64`):** Direct SPIR-V 1.6 emission using `/gpu/*` with caught-only unwinding (`.?`, `catch`, `defer`, and checked ops inside shaders).
+- **GPU Shaders (`--target=spirv32` / `spirv64` & inline `shader [attrs].`):** Direct SPIR-V 1.6 emission using `/gpu/*` with caught-only unwinding (`.?`, `catch`, `defer`, and checked ops inside shaders). Use inline `shader.` (default `.spirv32`) or `shader [/attr/target .spirv64].` directly inside CPU/Wasm modules to share `std140`/`std430` structs and pure math helpers, yielding a comptime-typed `/gpu/Shader` that coerces implicitly to `/gpu/ShaderBlob` and embeds in `tess.shaders` on Wasm32.
 
 Foreign functions and globals are imported and exported directly with `external`:
 
