@@ -4,6 +4,7 @@ Compile-time type, layout, alignment, and representation attributes.
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`abi`](#abi) | Function | Declares an external Wasm/host boundary ABI capability namespace on an `effect`. |
 | [`align`](#align) | Function | Sets explicit byte alignment on a type, field, or pointer. |
 | [`backing`](#backing) | Function | Sets the underlying integer backing type for an `enum` or bitpacked `struct`. |
 | [`binding`](#binding) | Function | Assigns a SPIR-V descriptor `set` and `binding` index to a GPU buffer or uniform global. |
@@ -75,6 +76,14 @@ tagged : Attr
 Attaches an automatically generated discriminant tag to a `union` type.
 
 ## Functions
+
+### `abi`
+
+```tess
+abi : fun erase ptr 'Constant slice U8 -> Attr
+```
+
+Declares an external Wasm/host boundary ABI capability namespace on an `effect`.
 
 ### `align`
 
