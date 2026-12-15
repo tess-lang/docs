@@ -161,6 +161,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [Pass 6 — Trivial `try_table` & EH Simplification](#pass-6--trivial-try_table--eh-simplification)
     - [Pass 7 — Wasm32 SIMD128 Loop Auto-Vectorization](#pass-7--wasm32-simd128-loop-auto-vectorization)
     - [Pass 8 — Structural MirType Canonicalization & Bisimulation ICF](#pass-8--structural-mirtype-canonicalization--bisimulation-icf)
+    - [Pass 9 — Path-Sensitive Interval Narrowing & Relational Bounds-Check Elimination](#pass-9--path-sensitive-interval-narrowing--relational-bounds-check-elimination)
   - [Wasm32 Code Generation](#wasm32-code-generation)
     - [Multi-Memory Lowering](#multi-memory-lowering)
     - [Shadow Stack, Wasm EH & WasmFX](#shadow-stack-wasm-eh--wasmfx)
@@ -3730,9 +3731,11 @@ Runtime MIR is a closed, target-aware, structured 3-address IR:
     `Region`s (`insts`, `result: opt InstId`).
   - `LocalId`: non-addressable function parameters (`0..sig.params.len`) and
     body locals (`local_get` / `local_set`, plus EH/WasmFX catch/resume payload
-    slots).
+    slots), with optional `range_bounds: opt IntBounds` metadata preserving
+    `range_int` constraints without altering `MirTypeId` layout identity.
   - `StackSlotId`: addressable frame-allocated slots in `default_memory` (Memory
-    `0`) accessed via `slot_addr`.
+    `0`) accessed via `slot_addr`, also carrying optional `range_bounds` (plus
+    `ret_range_bounds` on `MirFunction`).
 - **Verifier:** `verifyModule` validates all handle bounds, type/memory
   agreement, lexical region/label scoping, and `exn_ref` non-escape.
 
@@ -3743,7 +3746,7 @@ Runtime MIR is a closed, target-aware, structured 3-address IR:
 | Level (`--mir-opt`) | Pipeline |
 |---|---|
 | `none` (`0`, `off`) | No-op (module untouched). |
-| `basic` (`1`) | Phantom-throws pruning → per-function local cleanup (`eh_opt` → `const_fold` → `sroa` → `mem_opt` → `dce` to fixpoint) + module-level dead-function `dce`. |
+| `basic` (`1`) | Phantom-throws pruning → per-function local cleanup (`eh_opt` → `const_fold` → `sroa` → `mem_opt` → `interval` → `dce` to fixpoint) + module-level dead-function `dce`. |
 | `full` (`2`) | Phantom-throws pruning → per-function local cleanup → structural `MirType` canonicalization + bisimulation ICF (`merge_funcs`) + `dce` → closure devirtualization & small-function inlining + post-inline local cleanup → Wasm32 SIMD128 loop auto-vectorization + post-vec local cleanup → post-inline `merge_funcs` → module-level dead-function `dce`. |
 
 - **Effect classification:** `instEffects` classifies every instruction into
@@ -3771,12 +3774,15 @@ The constant folder performs:
   and division/remainder divisors are non-zero (and not `min / -1`), preserving
   runtime traps and `Reject` throws.
 - **Algebraic identities:** `x + 0 → x`, `x - 0 → x`, `x * 1 → x`, `x * 0 → 0`,
-  `x & 0 → 0`, `x | 0 → x`, `x ^ 0 → x`, `!!x → x`,
-  `select(const_bool, b, c) → b/c`.
+  `x / 1 → x`, `x % 1 → 0`, `x & 0 → 0`, `x | 0 → x`, `x ^ 0 → x`, `!!x → x`,
+  integer-only comparison negation `!(a < b) → a >= b` (and duals `<=`/`>`/`==`/`!=`,
+  never applied to floating-point comparisons so IEEE-754 `NaN` semantics are
+  preserved), and `select(const_bool, b, c) → b/c`.
 - **Pointer arithmetic folding:** `ptr_offset(base, 0) → base`,
   `ptr_offset(ptr_offset(p, a), b) → ptr_offset(p, a + b)`, and
   `ptr_index(base, const_i, stride) → ptr_offset(base, const_i * stride)`.
 - **Aggregate & DST projections:** `extract_field(make_struct(...), i)`,
+  `extract_elem(make_array/make_vec(...), const_i)`,
   `slice_ptr`/`slice_len(make_slice(...))`,
   `opt_is_some`/`opt_unwrap_unchecked(opt_some/opt_none)`, and
   `union_tag(union_init(...))`.
@@ -3812,7 +3818,8 @@ analysis over `slot_addr` and `ptr_offset` chains:
 
 - **Scalar / pair promotion:** Any non-escaping `StackSlot` of scalar or pair
   type accessed solely by whole-slot `load`/`store` in `default_memory` is
-  promoted to a fresh mutable `LocalId`.
+  promoted to a fresh mutable `LocalId` (inheriting any `slot.range_bounds`
+  metadata).
 - **Struct SROA:** Any non-escaping `.standard` `struct_ty` `StackSlot` (with
   `1..8` scalar/pair byte-aligned fields) accessed by field-offset
   `load`/`store`, whole-slot `store(slot_addr, make_struct(...))`, or whole-slot
@@ -3888,7 +3895,7 @@ Enabled at `--mir-opt=full`:
     a caller are inlined before a single `compactBodyFull` pass, followed by
     second-order `devirtualizeFn` (and a follow-up inline pass if new direct
     closure calls appear) and immediate per-function local cleanup (`eh_opt` →
-    `const_fold` → `sroa` → `mem_opt` → `dce`) before updating the function's
+    `const_fold` → `sroa` → `mem_opt` → `interval` → `dce`) before updating the function's
     `CalleeSummary` for its callers.
 
 #### Pass 6 — Trivial `try_table` & EH Simplification
@@ -3919,11 +3926,15 @@ post-vectorization local cleanup:
   multi-memory isolation (`MemoryId`): writes to one `MemoryId` are statically
   guaranteed non-aliasing with accesses in any other `MemoryId`, enabling
   vectorization with zero runtime overlap checks.
-- **Vectorized loop shape (`VF = 4`):** Transforms counted scalar loops over
+- **Vectorized loop shape (`VF = 4`):** Transforms counted scalar loops (with
+  either `bool_not(lt(iv, trip))` or `ge(iv, trip)` exit headers) over
   contiguous indexed loads and stores of 4-byte scalars (`F32`, `I32`, `U32`)
   and homogeneous 1-, 2-, or 4-field byte-aligned `.standard` structs (e.g.
   `Position { x: F32, y: F32 }`, `Health { current: I32 }`) into 128-bit `vec 4`
-  SIMD main loops plus a scalar tail epilogue for `trip_count % 4`.
+  SIMD main loops plus a scalar tail epilogue for `trip_count % 4`. Because
+  Pass 9 (`interval`) eliminates statically proven slice bounds and induction
+  counter traps, guarded disjoint-region loops vectorize cleanly in
+  `release-safe` (`.safe`) mode without requiring `.unchecked`.
 - **Supported loop bodies:**
   - Lane-uniform elementwise arithmetic, bitwise, `min`/`max`, and unary
     operations, plus loop-invariant scalar broadcasts.
@@ -3953,7 +3964,8 @@ divergence across duplicate monomorphizations) and before final module-level DCE
   ABI manifests and SPIR-V debug info.
 - **Co-inductive identical function merging (ICF):** Runs partition refinement
   over defined non-GPU functions, equating functions with identical signatures,
-  frames, locals, labels, regions, and instructions up to equivalence classes of
+  `range_int` bounds metadata (`ret_range_bounds`, `slot.range_bounds`,
+  `local.range_bounds`), frames, locals, labels, regions, and instructions up to equivalence classes of
   referenced `FuncId`s (`call_direct`, `func_ref`, `make_closure`, `cont_new`,
   and constant `.func_ref`/`.aggregate` values). Conservative `throws` metadata
   from merged duplicates is unioned onto the canonical representative. Handles
@@ -3963,6 +3975,50 @@ divergence across duplicate monomorphizations) and before final module-level DCE
 - **Read-only data deduplication:** `MirModule.addData` interns read-only
   `DataSegment`s by `(memory, alignment, bytes)` so identical string/constant
   literals across monomorphizations share a single `DataId` and `ConstId`.
+
+#### Pass 9 — Path-Sensitive Interval Narrowing & Relational Bounds-Check Elimination
+
+Enabled in per-function local cleanup at both `--mir-opt=basic` and
+`--mir-opt=full` (iterated with `const_fold` and `eh_opt` after `mem_opt` and
+before `dce`), `interval` (`~/mir/opt/interval`) runs a target-independent
+hybrid abstract interpreter over structured MIR regions:
+
+- **Numeric interval & `range_int` domain:** Tracks exact `I128` closed
+  intervals `[lo, hi]` seeded from `MirType` integer widths (`bit_int`),
+  preserved `IntBounds` metadata (`range_bounds` on locals/slots and
+  `ret_range_bounds` on callees), constants, arithmetic (`add`/`sub`/`mul`/
+  `div`/`rem`/`neg`), saturating ops, bitwise masks (`bit_and`, `bit_or`),
+  `min`/`max`, shifts (`shl`/`shr`), `clz`/`ctz`/`popcnt`, `select`, and
+  integer casts.
+- **Versioned symbolic difference bounds:** Assigns each `MirLocal` a
+  monotonically incremented version (`SymKey { kind: .inst | .local_val | .slice_len_local, id, ver }`)
+  on every `local_set`, control-flow join, and loop entry so stale relational
+  facts can never alias reassigned locals. Maintains affine expressions
+  (`base + offset`), non-wrapping difference expressions (`a - b`), `make_slice`
+  length propagation, and a bounded 64-entry difference-bound table
+  (`lhs <= rhs + delta`) with 2-hop transitivity.
+- **Path-sensitive guards & short-circuit boolean provenance:** Refines both
+  numeric intervals and relational difference bounds along `if_expr`, `br_if`,
+  and `switch_int` branches. Tracks path-sensitive `BoolFact` provenance across
+  `if` joins so short-circuiting `and` / `or` guards (e.g.
+  `when a.len != b.len or a.len != out.len. return`) propagate every conjunct
+  along the surviving path.
+- **Sound 2-pass verified loop fixpoints:** Classifies monotonic induction
+  variables (`add_trap`/`sub_trap` constant steps), seeds candidate loop-entry
+  bounds and inductive relational invariants (`i <= sl.len`), and dry-runs the
+  loop body (up to 2 rounds, snapshotting enclosing `block` accumulators) to
+  verify backedge preservation before committing any rewrites—falling back to
+  conservative type-bound widening whenever a backedge fails preservation.
+- **Verified rewrites:**
+  - Rewrites statically proved integer comparisons to `.const_bool`, letting
+    `const_fold` + `dce` prune unreachable bounds-check `if (cond) { trap }`
+    branches.
+  - Lowers proven-in-range `add`/`sub`/`mul`/`neg`/`shl`/`shr` `*_trap` and
+    `*_checked` instructions to pure `*_wrap` counterparts (including
+    unsigned relational non-overflow proofs such as `pos + 64` under
+    `data.len - pos >= 64`).
+  - Lowers proven-in-range `int_cast_trap`/`int_cast_checked` to
+    `int_extend`/`int_trunc`.
 
 ### Wasm32 Code Generation
 
@@ -4165,7 +4221,7 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
      + `dce/runFn`) and module-level dead-function `dce` (no constant folding or
      inlining).
    - `.basic`: runs local cleanup (`eh_opt`, `const_fold`, `sroa`, `mem_opt`,
-     `dce`) plus closure devirtualization and post-devirtualization cleanup and
+     `interval`, `dce`) plus closure devirtualization and post-devirtualization cleanup and
      module-level dead-function `dce`.
    - `.full`: runs the full single-pass `optimizeModule(.full)` pipeline
      (including small-function inlining and post-devirtualization cleanup;
