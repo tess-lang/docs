@@ -195,7 +195,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [Directory Layout](#directory-layout)
     - [Hybrid Evaluation Model](#hybrid-evaluation-model)
     - [Declarative `package.tess` Schema](#declarative-packagetess-schema)
-    - [Local Dependency Resolution (`/<pkg>/...`)](#local-dependency-resolution-pkg)
+    - [Local & Hash-Pinned Remote Dependency Resolution (`/<pkg>/...`)](#local--hash-pinned-remote-dependency-resolution-pkg)
   - [CLI Grammar, Build Modes & Flag Hygiene](#cli-grammar-build-modes--flag-hygiene)
     - [General Synopsis](#general-synopsis)
     - [Build Modes & Safety](#build-modes--safety)
@@ -3131,7 +3131,7 @@ Every Tess module receives:
       and `std/<mod>.tess` extends the same namespace.
    3. **Local package dependencies (`/<pkg>/...`):** Declared in `package.tess`
       (cannot shadow built-in namespaces; see
-      [Local Dependency Resolution (`/<pkg>/...`)](#local-dependency-resolution-pkg)).
+      [Local & Hash-Pinned Remote Dependency Resolution (`/<pkg>/...`)](#local--hash-pinned-remote-dependency-resolution-pkg)).
 
 ### Lexical Prelude
 
@@ -4789,6 +4789,9 @@ All driver settings resolve according to the following strict precedence order
 | Variable | Effect |
 |---|---|
 | `TESS_STDLIB_ROOT` | Default `--stdlib-root <dir>` override for `/` standard library modules. |
+| `TESS_HOME` | Override root Tess user directory (default: `~/.tess` on Unix, `%USERPROFILE%\.tess` on Windows). Package cache lives at `$TESS_HOME/pkg/`. |
+| `TESS_PKG_CACHE_DIR` | Override content-addressed remote package cache directory (precedence: `$TESS_PKG_CACHE_DIR` → `$TESS_HOME/pkg` → `$TESSUP_HOME/pkg` → `~/.tess/pkg`). |
+| `TESS_OFFLINE` | When set to `1`, `true`, or `yes`, enables `--offline` mode globally (forbids all network dependency fetches). |
 | `TESS_CACHE_DIR` | Override location of the driver cache directory (default: `<project>/.tess-cache` or OS cache dir). |
 | `TESS_COLOR` | Default `--color` mode (`auto`, `always`, `never`). |
 | `NO_COLOR` | Standard [no-color.org](https://no-color.org/) convention: when set and non-empty, disables ANSI color under `--color=auto`. |
@@ -4892,33 +4895,74 @@ metadata from effectful build logic across two tiers:
         },
     },
     .deps = {
-        ;; local path dependencies: maps `/<dep_name>/...` to that package's `src` root
+        ;; local path shorthand or table: maps `/<dep_name>/...` to that package's `src` root
         .json = "../tess-json",
-        .geom = "./vendor/geom",
+        .geom = { .path = "./vendor/geom" },
+        ;; hash-pinned Git dependency (at most one of `.rev`, `.tag`, `.branch`; optional `.subdir`)
+        .kit = {
+            .git = "https://github.com/tess-lang/kit.git",
+            .tag = "v0.2.0",
+            .hash = "sha256-...",
+        },
+        ;; hash-pinned archive/tarball dependency (`.tar.gz`, `.tgz`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar`, `.zip`)
+        .sdk = {
+            .url = "https://example.com/sdk-1.0.0.tar.gz",
+            .hash = "sha256-...",
+            .archive_hash = "sha256-...", ;; optional raw archive SHA-256 verified before extraction
+            .strip_prefix = true,         ;; default: auto-unwrap single top-level directory
+            .subdir = "packages/sdk",     ;; optional safe relative subdirectory
+        },
     },
+    .overrides = {              ;; optional root-level local path overrides applied to direct & transitive deps
+        .kit = "../kit",
+    },
+    .vendor_dir = "vendor",     ;; optional vendor directory checked before `~/.tess/pkg/` (default: `<root>/vendor`)
     .mod = "mod.data.tess",     ;; optional mod manifest path or inline `{ .id, .version, .deps, .provides, .requested_caps, .assets }` embedded into `tess.mod` Wasm custom section
 }
 ```
 
-#### Local Dependency Resolution (`/<pkg>/...`)
+#### Local & Hash-Pinned Remote Dependency Resolution (`/<pkg>/...`)
 
-- Each entry `.foo = "<rel_or_abs_path>"` in `package.deps` registers package
-  `foo` under the `/` root namespace (`/foo/...`).
-- The driver resolves `<path>` relative to the declaring `package.tess`
-  directory. If the target directory contains its own `package.tess`, its
-  declarative `.src` and `.name` (and transitive `.deps`) are loaded via Tier 1
-  NbE evaluation; otherwise, `<path>` itself is used as the package root for
-  `/foo/...`.
-- Package visibility rules
-  ([Visibility & Encapsulation](#visibility--encapsulation)) are strictly
-  enforced: `protected` items in `foo` are accessible within `foo`, while
-  dependents importing `/foo/...` may only access `public` items.
-- Cyclic package dependencies are detected and reported as a manifest error.
-- Built-in compiler and stdlib namespaces (`/instr`, `/refl`, `/attr`, `/ctrl`,
-  `/mem`, `/host`, `/ops`, `/unsafe`, `/math`, `/str`, `/io`, `/build`,
-  `/testing`, `/comptime`, `/bits`, `/hash`, `/c`, `/gpu`, `/fs`, `/time`,
-  `/json`, `/process`) take precedence over user dependency names; declaring a
-  dependency that shadows a built-in namespace is a manifest error.
+- Each entry in `package.deps` registers package `<dep>` under the `/` root
+  namespace (`/<dep>/...`). Entries accept either a string path shorthand
+  (`.foo = "../foo"`) or a dependency table (`{ .path = "..." }`,
+  `{ .git = "...", .rev|.tag|.branch = "...", .hash = "sha256-...", .subdir = "..." }`,
+  or `{ .url = "...", .hash = "sha256-...", .archive_hash = "sha256-...", .strip_prefix = true, .subdir = "..." }`).
+- **Canonical tree hashing (`tess-pkg-tree-v1`):** `.hash` pins an OS-independent
+  SHA-256 hash (`"sha256-<64-lowercase-hex>"`) computed over sorted POSIX
+  relative paths and file contents (excluding `.git/`, `.tess-cache/`, and
+  `tess-out/`, and rejecting symlinks that escape the package root). Because the
+  hash covers the canonical extracted tree rather than compressed archive bytes,
+  `.git` checkouts, `.url` tarballs, and vendored directories share one unified
+  content-addressed identity under `~/.tess/pkg/sha256-<hex>/`.
+- **Reproducible lockfile (`package.lock.tess`):** Pure-Tess table file
+  (`{ .lock_version = 1, .packages = { ... } }`) written alongside `package.tess`
+  whenever remote dependencies are resolved (evaluated via Tier-1 NbE and
+  formatted canonically). Pass `--locked` to require an up-to-date lockfile
+  without modifying it.
+- **Resolution precedence & offline/vendored builds:**
+  1. CLI `--override-dep <name>=<path>` overrides (highest precedence; applies
+     to both direct and transitive dependencies).
+  2. Root manifest `.overrides = { .name = "../path" }`.
+  3. Direct local `.path` / string dependencies relative to the declaring
+     `package.tess`.
+  4. Vendored directory (`--vendor-dir` → `.vendor_dir` → `<root>/vendor/<name>`),
+     hash-verified against the pinned `.hash`.
+  5. Content-addressed global cache (`~/.tess/pkg/sha256-<hex>/`).
+  6. On cache miss, CLI commands fetch via `git` or `curl` + `tar`/`unzip`
+     (validating archive entry paths against traversal before extraction), verify
+     cryptographic hashes, and atomically install into `~/.tess/pkg/`. Passing
+     `--offline` (or `TESS_OFFLINE=1`), `tess lsp`, and embedded `libtess` never
+     perform network I/O.
+- **Package CLI (`tess pkg`):** `tess pkg fetch [url]`, `tess pkg update [deps...]`,
+  `tess pkg vendor [-o <dir>]`, `tess pkg hash <path|url>`, `tess pkg tree`, and
+  `tess pkg verify`.
+- **Diamond deduplication, cycles & visibility:** Identical canonical roots or
+  hashes deduplicate automatically; conflicting hashes for the same package name
+  emit a manifest error unless resolved via `.overrides` or `--override-dep`.
+  Package visibility (`protected` vs `public`), cycle detection, and built-in
+  namespace shadowing checks apply uniformly across local, cached, and vendored
+  packages.
 
 ### CLI Grammar, Build Modes & Flag Hygiene
 

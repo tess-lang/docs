@@ -419,5 +419,8 @@ Sandboxed host primitives enforce path confinement automatically:
 | `tess build <step> -- <args...>` | Forward raw CLI arguments readable via `ctx.passthroughCount` / `ctx.passthroughArg` |
 | `tess build --no-build-script` | Bypass `build.tess` and invoke the compiler directly on manifest/entry targets |
 | `tess build --sandbox` | Execute `build.tess` inside the hermetic Wasmtime sandbox (`--sandbox` requires the full `tess` binary with Wasmtime) |
+| `tess build --offline --locked` | Build strictly offline from `./vendor/` or `~/.tess/pkg/` and require `package.lock.tess` to match `package.tess` |
+| `tess build --override-dep kit=../kit` | Override a direct or transitive dependency with a local path without editing `package.tess` |
+| `tess pkg fetch \| update \| vendor \| hash \| tree \| verify` | Fetch, update, vendor, hash, inspect, or verify hash-pinned git/tarball dependencies and `package.lock.tess` |
 
 For the complete generated API signatures, see the **[`/build` Standard Library Reference](std/build.md)**.
