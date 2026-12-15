@@ -166,7 +166,7 @@ public NativeBuildEffects = fun R: Region -> Row.
     ]
 ```
 
-Because `TaskFn R` callbacks are wrapped automatically with `/c/cAllocator R`, `/fs/hostFsRead R`, `/fs/hostFsWrite R`, and `/process/hostProcess R`, your step functions have full region-safe filesystem and subprocess capabilities out of the box.
+Because `TaskFn R` callbacks are wrapped automatically with `/mem/systemAllocator R`, `/fs/hostFsRead R`, `/fs/hostFsWrite R`, and `/process/hostProcess R`, your step functions have full region-safe filesystem and subprocess capabilities out of the box (and native `build.tess` runners build without requiring `libc` on Linux/Windows).
 
 ---
 

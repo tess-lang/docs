@@ -4878,6 +4878,7 @@ metadata from effectful build logic across two tiers:
     .out_dir = "tess-out",      ;; artifact output dir (default: "tess-out")
     .target = "wasm32",         ;; default target (default: "wasm32")
     .backend = "qbe",           ;; default native codegen backend: "qbe" (default) | "c"
+    .libc = "auto",             ;; optional native libc policy: "auto" (default) | "none" | "system"
     .mode = "debug",            ;; default build mode: "debug" | "release-safe" | "release-fast"
     .stack_size = 65536,        ;; default Wasm shadow stack in bytes
     .extra_heap_pages = 1,      ;; default extra 64 KiB heap pages
@@ -5023,6 +5024,7 @@ Common flags shared across compilation commands (`build`, `run`, `check`,
 | `--package-name <name>` | Override package name for `protected` visibility checks |
 | `--target <name>` | Target architecture (`wasm32`, `spirv32`, `spirv64`, `native`, `x86_64`, `x86_64-windows`, `aarch64`) |
 | `--backend <name>` | Native codegen backend: `qbe` (default) or `c` |
+| `--libc <mode>`, `--no-libc` | Native libc policy: `auto` (default: freestanding for pure-Tess Linux/Windows executables, system libc when using `/c/*`, `-l`/`-L`/`.c_headers`, `staticlib`/`sharedlib`, Linux `/host/dlOpen`, or macOS), `none` (`--no-libc`: require freestanding, error if unsupported), or `system` (always link platform libc) |
 | `--mode <mode>` | Build mode: `debug`, `release-safe`, `release-fast` |
 | `--debug` / `--release` / `--release-fast` | Mode shorthands |
 | `--safety <mode>` | Override safety mode: `safe` or `unchecked` (also shorthands `--safe`, `--checked`, `--unchecked`) |
