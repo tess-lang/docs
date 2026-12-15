@@ -34,6 +34,7 @@ collect = fun R: Region -> USize
 | [`SlotHandle`](#slothandle) | Type | Generational handle returned by `SlotMap` identifying a slot index and ABA-protection generation. |
 | [`SlotMap`](#slotmap) | Type | Generational slot pool in region `R` storing values of type `T` with O(1) slot reuse and use-after-free detection. |
 | [`StringInterner`](#stringinterner) | Type | Contiguous arena-backed byte-slice interner with region-polymorphic lookup and O(1) ID resolution. |
+| [`SystemAllocator`](#systemallocator) | Type | Freestanding OS-backed general-purpose heap allocator discharging `/mem/Alloc R` without requiring `libc`. |
 | [`VArena`](#varena) | Type | Virtual-memory backed bump arena mapped into region `R`. |
 | [`VArenaDefault`](#varenadefault) | Type | Default virtual-memory arena (64 MiB virtual reserve, 64 KiB initial commit). |
 | [`VArray`](#varray) | Type | Virtual-memory backed dynamic array mapped into region `R` with maximum capacity `N`. |
@@ -67,10 +68,14 @@ collect = fun R: Region -> USize
 | [`move`](#move) | Function | Copies elements from `src` slice into `dst` slice (handling overlap), trapping in `.safe` mode if `dst.len < src.len`. |
 | [`moveChecked`](#movechecked) | Function | Copies elements from `src` slice into `dst` slice (handling overlap), unwinding with `/ctrl/Reject` if `dst.len < src.len`. |
 | [`realloc`](#realloc) | Function | Resize or reallocate a slice via `/mem/Alloc R`. |
+| [`rtAllocRaw`](#rtallocraw) | Function | Allocate `size` uninitialized raw bytes from the freestanding runtime heap without requiring `libc`. |
+| [`rtFreeRaw`](#rtfreeraw) | Function | Release a raw pointer previously returned by `rtAllocRaw`. |
 | [`sliceAsBytes`](#sliceasbytes) | Function | View a typed slice `ptr R slice T` as a raw byte slice `ptr R slice U8`. |
 | [`sliceChecked`](#slicechecked) | Function | Return the sub-slice `s[lo ..< hi]`, unwinding `/ctrl/Reject` if `lo > hi` or `hi > s.len`. |
 | [`sort`](#sort) | Function | Sort `items` in place with heapsort (`O(n log n)` worst-case, `O(1)` stack, zero allocations). |
 | [`startsWith`](#startswith) | Function | Returns `true` if `haystack` begins with the elements of `prefix`. |
+| [`systemAllocator`](#systemallocator-1) | Function | Construct a freestanding `SystemAllocator R` handle targeting memory region `R`. |
+| [`system_allocator`](#system_allocator) | Constant | Pre-instantiated freestanding system heap allocator targeting region `'Shared`. |
 | [`zero`](#zero) | Function | Zero-initialize the memory pointed to by `target`. |
 | [`zeroes`](#zeroes) | Function | Return a zero-initialized value of type `T`. |
 
@@ -519,6 +524,26 @@ Contiguous arena-backed byte-slice interner with region-polymorphic lookup and O
 | `lookup` | `fun $R2: Region, self: ptr R2 (StringInterner R), $RS: Region, s: ptr RS slice U8 -> opt InternId with [/mem/Read R, /mem/Read R2, /mem/Read RS]` | Look up `s` without inserting and return its `InternId`, or `null` if not interned. |
 | `intern` | `fun $R2: Region, self: ptr R2 (StringInterner R), $RS: Region, s: ptr RS slice U8 -> InternId with [/ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Write R, /mem/Write R2, /mem/Read RS, Alloc R]` | Return the existing `InternId` for `s`, or copy and intern `s` into the arena. |
 
+### `SystemAllocator`
+
+```tess
+SystemAllocator : fun R: Region -> Type
+```
+
+Freestanding OS-backed general-purpose heap allocator discharging `/mem/Alloc R` without requiring `libc`.
+
+Backed by `tess_rt_alloc`/`tess_rt_free` (direct `mmap` slab/large allocator on Linux no-libc,
+`HeapAlloc(GetProcessHeap())` on Windows no-libc, and system `malloc`/`free` when linked with `libc`).
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `allocRaw` | `fun self: SystemAllocator R, byte_len: USize, alignment: USize -> opt ptr R slice U8 with [/host/Interop]` | Allocate `byte_len` bytes with power-of-two `alignment`, returning `null` on failure. |
+| `resizeRaw` | `fun self: SystemAllocator R, buf: ptr R slice U8, alignment: USize, new_len: USize -> Bool with [/host/Interop]` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
+| `freeRaw` | `fun self: SystemAllocator R, buf: ptr R slice U8, alignment: USize -> () with [/host/Interop]` | Release a byte slice previously allocated with `alignment`. |
+| `run` | `fun self: SystemAllocator R, $O: Type, $Rest: Row, body: (fun () -> O with [Alloc R, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `/mem/Alloc R` discharged by this freestanding system allocator. |
+
 ### `VArena`
 
 ```tess
@@ -624,6 +649,16 @@ Manages memory above `/instr/wasmHeapBase ()` and grows on demand via `/instr/wa
 | `resizeRaw` | `fun $R2: Region, self: ptr R2 WasmAllocator, buf: ptr 'Shared slice U8, alignment: USize, new_len: USize -> Bool with [/mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R2, /mem/Write R2]` | Attempt to resize `buf` in place within Wasm linear memory. |
 | `freeRaw` | `fun $R2: Region, self: ptr R2 WasmAllocator, buf: ptr 'Shared slice U8, alignment: USize -> () with [/mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R2, /mem/Write R2]` | Return a previously allocated slice to the Wasm linear-memory free list. |
 | `run` | `fun $R2: Region, self: ptr R2 WasmAllocator, $O: Type, $Rest: Row, body: (fun () -> O with [Alloc 'Shared, ...Rest]) -> O with [/mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R2, /mem/Write R2, ...Rest]` | Execute `body` with ambient `Alloc 'Shared` handled by this Wasm32 allocator. |
+
+## Constants
+
+### `system_allocator`
+
+```tess
+system_allocator : SystemAllocator 'Shared
+```
+
+Pre-instantiated freestanding system heap allocator targeting region `'Shared`.
 
 ## Functions
 
@@ -927,6 +962,22 @@ realloc : fun
 
 Resize or reallocate a slice via `/mem/Alloc R`.
 
+### `rtAllocRaw`
+
+```tess
+rtAllocRaw : fun size: USize -> opt ptr 'C Opaque with [/host/Interop]
+```
+
+Allocate `size` uninitialized raw bytes from the freestanding runtime heap without requiring `libc`.
+
+### `rtFreeRaw`
+
+```tess
+rtFreeRaw : fun p: opt ptr 'C Opaque -> () with [/host/Interop]
+```
+
+Release a raw pointer previously returned by `rtAllocRaw`.
+
 ### `sliceAsBytes`
 
 ```tess
@@ -980,6 +1031,14 @@ startsWith : fun
 ```
 
 Returns `true` if `haystack` begins with the elements of `prefix`.
+
+### `systemAllocator`
+
+```tess
+systemAllocator : fun R: Region -> SystemAllocator R
+```
+
+Construct a freestanding `SystemAllocator R` handle targeting memory region `R`.
 
 ### `zero`
 
