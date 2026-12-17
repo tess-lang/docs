@@ -12,7 +12,7 @@ curl -fsSL https://tess-lang.dev/install.sh | sh
 irm https://tess-lang.dev/install.ps1 | iex
 ```
 
-This installs `tessup` and a single self-contained `tess` binary (native QBE 1.3 & C11 codegen, embedded Wasmtime, SPIR-V shaders, REPL, and `tess lsp`) alongside `std/` under `~/.tess`.
+This installs `tessup` and a single self-contained `tess` binary (self-hosted native SSA & C11 codegen, embedded Wasmtime, SPIR-V shaders, REPL, and `tess lsp`) alongside `std/` under `~/.tess`.
 
 Manage installed toolchains with `tessup`:
 
@@ -428,7 +428,7 @@ test sequences_and_attrs = fun () -> () with [/ctrl/Err].
 Side effects in Tess are first-class `effect` interfaces tracked in open effect rows (`with [Eff, ...Rest]`) and handled lexically with `where`. Tess stratifies effects into **four cost tiers** so you only pay for what you use:
 
 1. **Capabilities** (`/mem/Read R`, `/mem/Write R`, `/host/Interop`): checked statically, **erased completely** at runtime.
-2. **Abort / exceptions (`-> Never`)** (`/ctrl/Unwind E`, `/ctrl/Reject`, `/ctrl/Err`): lowered directly to native Wasm EH (`try_table`/`throw`) on `wasm32`, status-return unwinding with a cold thread-local payload sideband on native (`qbe`/`c`), or caught-only `Private`-state unwinding on SPIR-V shaders.
+2. **Abort / exceptions (`-> Never`)** (`/ctrl/Unwind E`, `/ctrl/Reject`, `/ctrl/Err`): lowered directly to native Wasm EH (`try_table`/`throw`) on `wasm32`, status-return unwinding with a cold thread-local payload sideband on native (`native`/`c`), or caught-only `Private`-state unwinding on SPIR-V shaders.
 3. **Tail-resumptive effects** (`effect` ops returning a non-`Never` value): lowered via direct evidence-passing with **zero stack switching**.
 4. **One-shot delimited continuations** (`effect` ops with trailing `k: /ctrl/Cont Reply $R -> R`): statically verified affine (`k` called at most once per path) and lowered to WasmFX stack switching or native fibers.
 
@@ -762,7 +762,7 @@ Compile data files and raw binary assets into zero-copy `.tesspack` bundles with
 Tess compiles the same language across three target families:
 
 - **WebAssembly (`--target=wasm32`, default):** Direct binary emission with multi-memory (distinct named regions become isolated Wasm linear memories), Wasm EH, WasmFX continuations, and SIMD128.
-- **Native (`--target=native` / `x86_64` / `x86_64-windows` / `aarch64`):** Uses vendored **QBE 1.3** by default (`--backend=qbe`) or deterministic **C11** (`--backend=c`) with status-return unwinding and fiber support. Pure-Tess executables default to freestanding (`--libc=auto`, also `--libc=none`/`--no-libc` or `--libc=system`): direct Linux syscalls (`-nostdlib -static -no-pie`, zero shared libraries) on Linux, pure Win32 (`KERNEL32.dll` only) on Windows, and Apple `libSystem` on macOS, while automatically opting into host `libc` / dynamic loading when using `/c/*`, external native libraries (`-l`/`-L`), or `/host/dlOpen` on Linux. Produce executables (default), static archives (`--emit=staticlib`), or shared libraries (`--emit=sharedlib`, or `.kind` in `package.tess`), optionally generating a matching C11 header with `--emit-header`.
+- **Native (`--target=native` / `x86_64` / `x86_64-windows` / `aarch64`):** Uses the self-hosted **Native SSA** backend (`ssa/` + `isa/`) by default (`--backend=native`, emitting ELF64 / Mach-O 64 / COFF-PE64 object files directly with zero external assembler) or deterministic **C11** (`--backend=c`) with status-return unwinding and fiber support. Pure-Tess executables default to freestanding (`--libc=auto`, also `--libc=none`/`--no-libc` or `--libc=system`): direct Linux syscalls (`-nostdlib -static -no-pie`, zero shared libraries) on Linux, pure Win32 (`KERNEL32.dll` only) on Windows, and Apple `libSystem` on macOS, while automatically opting into host `libc` / dynamic loading when using `/c/*`, external native libraries (`-l`/`-L`), or `/host/dlOpen` on Linux. Produce executables (default), static archives (`--emit=staticlib`), or shared libraries (`--emit=sharedlib`, or `.kind` in `package.tess`), optionally generating a matching C11 header with `--emit-header`.
 - **GPU Shaders (`--target=spirv32` / `spirv64` & inline `shader [attrs].`):** Direct SPIR-V 1.6 emission using `/gpu/*` with caught-only unwinding (`.?`, `catch`, `defer`, and checked ops inside shaders). Use inline `shader.` (default `.spirv32`) or `shader [/attr/target .spirv64].` directly inside CPU/Wasm modules to share `std140`/`std430` structs and pure math helpers, yielding a comptime-typed `/gpu/Shader` that coerces implicitly to `/gpu/ShaderBlob` and embeds in `tess.shaders` on Wasm32.
 - **Declarative Assets (`*.data.tess` / `*.asset.tess`, `/asset/*`, `.tesspack`):** Write typed pure-Tess data files with optional leading `=` imports/constants and a single typed root expression using `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T` (`"..."`, `[...]`, `"res://..."`). Compile sidecar zero-copy `.tesspack` bundles via `tess pack` or `/build/Builder.addAssetPack` (loaded with `/asset/PackView.open` + `getTyped`), or embed compiled data files and packs directly into `'Constant` memory with `/comptime/embedAsset`.
 

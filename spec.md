@@ -4,8 +4,8 @@ This document is the complete, unified specification of the **Tess** programming
 language and toolchain: lexical, layout, and surface syntax; static and dynamic
 language semantics; the lexical Prelude, compiler intrinsics, and standard
 library (`std/*.tess`); Runtime MIR, optimization, WebAssembly (`wasm32`),
-SPIR-V (`spirv32`/`spirv64`), and native (`native`/`x86_64`/`aarch64` via QBE
-1.3 or C11) code generation; the self-hosted `tess` CLI driver, project
+SPIR-V (`spirv32`/`spirv64`), and native (`native`/`x86_64`/`aarch64` via the
+self-hosted SSA backend or C11) code generation; the self-hosted `tess` CLI driver, project
 manifest, test runner, and `tess_rt` host runtime; and the self-hosted
 `tess lsp` Language Server Protocol (LSP 3.17) server.
 
@@ -174,10 +174,10 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [Binary Layout, Type Lowering & Control Flow](#binary-layout-type-lowering--control-flow)
     - [Inline Shaders (`shader [attrs].`)](#inline-shaders-shader-attrs)
     - [Disassembly, Validation & CLI / Playground Integration](#disassembly-validation--cli--playground-integration)
-  - [Native QBE 1.3 Code Generation](#native-qbe-13-code-generation)
-    - [Type & Aggregate Lowering, SysV AMD64 & AAPCS64 ABI](#type--aggregate-lowering-sysv-amd64--aapcs64-abi)
-    - [SSA Lowering, Exception Handling & WasmFX Continuations](#ssa-lowering-exception-handling--wasmfx-continuations)
-    - [Shared C11 Runtime Companion & QBE Driver](#shared-c11-runtime-companion--qbe-driver)
+  - [Native SSA Code Generation](#native-ssa-code-generation)
+    - [Type & Aggregate Lowering, SysV AMD64, Win64 & AAPCS64 ABI](#type--aggregate-lowering-sysv-amd64-win64--aapcs64-abi)
+    - [SSA Lowering, Braun-Hack Register Allocation & Direct Object Emission](#ssa-lowering-braun-hack-register-allocation--direct-object-emission)
+    - [Shared C11 Runtime Companion & Native Driver](#shared-c11-runtime-companion--native-driver)
   - [Native C11 Code Generation](#native-c11-code-generation)
     - [Type Layout, `_Static_assert` & Disjoint-Region `restrict`](#type-layout-_static_assert--disjoint-region-restrict)
     - [Runtime Preamble, Exception Handling & One-Shot Fiber Runtime](#runtime-preamble-exception-handling--one-shot-fiber-runtime)
@@ -352,7 +352,7 @@ control-flow mechanism they use:
 - **Abort / exception effects** (`/ctrl/Unwind`, `-> Never`): lowered directly
   to native WebAssembly Exception Handling (`try_table` / `throw`) on `wasm32`,
   zero-`setjmp` return-value status unwinding + cold TLS payload sideband on
-  native targets (`qbe` and `c`), or `Private`-state caught unwinding on
+  native targets (`native` and `c`), or `Private`-state caught unwinding on
   `spirv32`/`spirv64`, with no continuation allocation.
 - **Tail-resumptive effects**: lowered via direct evidence-passing with zero
   stack switching.
@@ -411,8 +411,8 @@ where distinct named regions map to isolated linear memories; to **SPIR-V 1.6
 (`spirv32` / `spirv64`)**
 ([SPIR-V Code Generation](#spir-v-code-generation))
 for Vulkan and WebGPU shaders; or to **native machine code (`native` / `x86_64`
-/ `aarch64`)** via the default **QBE 1.3** backend
-([Native QBE 1.3 Code Generation](#native-qbe-13-code-generation))
+/ `aarch64`)** via the default self-hosted **Native SSA** backend
+([Native SSA Code Generation](#native-ssa-code-generation))
 or opt-in **C11** backend
 ([Native C11 Code Generation](#native-c11-code-generation))
 with disjoint-region `restrict` hints, native C FFI (`external "c"`), and full
@@ -2089,8 +2089,8 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      directly to the caller). Handler arms execute in the enclosing effect
      context (not under sibling arms of the same `where`).
    - Lowered via a **thread-local effect-indexed linked-list handler stack**
-     (`MirGlobal` with `.ev_slot = k`, lowered to `export thread data $tess_ev_heads`
-     in `.tbss` on QBE, `TESS_RT_TLS void* tess_ev_heads[N]` on C11, and scalar
+     (`MirGlobal` with `.ev_slot = k`, lowered to TLS evidence heads via
+     `tess_rt_ev_heads_ptr` / `.tbss` on Native SSA, `TESS_RT_TLS void* tess_ev_heads[N]` on C11, and scalar
      mutable `i32` Wasm globals on Wasm32) with **zero hidden evidence parameters**
      and **zero stack switching or continuation allocation**. Each `where` block
      pushes a stack-allocated `EvNode { prev, cl }` onto `tess_ev_heads[k]` and
@@ -2123,7 +2123,7 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      export_state, import_state, on_init }`), and embeds the minified manifest in
      a `tess.abi` WebAssembly custom section (`EmitOptions.embed_abi_section =
      true`, readable via pure-Tess `readCustomSection`). On native targets
-     (`qbe`/`c`), `/attr/abi` is metadata-only so ordinary `where` handlers run
+     (`native`/`c`), `/attr/abi` is metadata-only so ordinary `where` handlers run
      with zero overhead.
    - **Host `EnvBuilder`, capability policies & generic Hook Chains (`/ext/*`,
      `/tess/embed`, `tess/host/js/tess-runtime.mjs`):**
@@ -2973,13 +2973,13 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
     shadow-stack pointers.
 - **Native ABI (`x86_64` / `aarch64`):** Follows the platform SysV AMD64 /
   AAPCS64 C ABI across both native backends:
-  - **QBE 1.3 (default, `--backend=qbe`):** Emits topologically ordered `:tN`
-    aggregate definitions (exact typed structs, byte-backed
-    `bitpacked`/`[/attr/scalar]` structs, and QBE union syntax for untagged C
-    unions), passes thin pointers as `l` (`64`-bit) and aggregates by platform C
-    ABI value, uses `alloc*` stack slots (dynamically aligned for `align > 16`),
-    and lowers `external "c"` directly to unmangled `$sym` calls (see
-    [Native QBE 1.3 Code Generation](#native-qbe-13-code-generation)).
+  - **Native SSA (default, `--backend=native`):** Lowers Runtime MIR directly
+    into standalone freestanding `ssa/` IR (built on `isa/`), performs pruned
+    SSA construction, GVN/DCE/LICM/SCCP, Braun-Hack SSA two-phase register
+    allocation, and direct ELF64 / Mach-O 64 / COFF-PE64 machine-code object
+    emission matching exact SysV AMD64, Win64, and AAPCS64 C ABIs, lowering
+    `external "c"` directly to unmangled symbol calls (see
+    [Native SSA Code Generation](#native-ssa-code-generation)).
   - **C11 (`--backend=c`):** Lowers MIR types to exact-layout C11 `typedef`s
     (`_Alignas` + explicit padding, verified by `_Static_assert`), passes thin
     pointers as `uint8_t*` and aggregates by C11 value, uses C stack frames
@@ -2990,7 +2990,7 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
   - `/attr/align` propagates exact `log2(align)` hints into Wasm memory
     load/store instructions (clamped on dynamic indexing to
     `min(align_override, stride_align)`), aligned `alloc*` / dynamic
-    over-alignment in QBE, and `_Alignas(N)` in C11.
+    over-alignment in Native SSA, and `_Alignas(N)` in C11.
   - `/attr/bitSize` loads/stores `ceil(bits / 8)` bytes and masks to exact bit
     widths on both pointer and slice-length halves (including constant
     serialization and multi-value flattening).
@@ -3062,7 +3062,7 @@ Top-level module items carry one of four visibility levels:
   `shared` mutable global (`shared ...`) export an unmangled foreign symbol
   under `"c"/"sym"`, `"wasm"/"sym"`, or target-neutral bare `"sym"`:
   - **`external "c"/"sym"`:** Emits an unmangled, non-`static` C-ABI symbol
-    `sym` on native targets (QBE `export function`/`export data $sym`, C11
+    `sym` on native targets (Native SSA external ELF/Mach-O/COFF symbol, C11
     external-linkage `sym`) and exports `"sym"` on Wasm. `sym` must be a valid
     C identifier (`[A-Za-z_][A-Za-z0-9_]*`), and uncaught unwinding/resumptive
     effects are forbidden (handle/catch internally so the exported symbol has a
@@ -3084,8 +3084,8 @@ Top-level module items carry one of four visibility levels:
     address.
 - **Native C FFI (`external "c"/"sym"`):** On native targets
   (`--target=native|x86_64|aarch64`), `external "c"/"sym" <fun_type>` lowers
-  directly to an unmangled C ABI call to `sym` (`call $sym(...)` directly by ABI
-  in QBE without needing C headers, or an unmangled C call with an emitted
+  directly to an unmangled C ABI call to `sym` (direct symbol call by platform ABI
+  in Native SSA without needing C headers, or an unmangled C call with an emitted
   `extern` prototype unless `--c-header` supplies the declaration or `sym` is a
   standard C library symbol in `--backend=c`). Pair with `-L`, `-l` (plus
   `--c-header` and `-I` when using `--backend=c`) and `tess bindgen --lang=tess`
@@ -3671,7 +3671,7 @@ build API** (`--sandbox` or `.build_sandbox = true` in `package.tess`).
 
 > **Scope:** Compiler backend pipeline from closed Runtime MIR through the
 > MIR optimizer, direct Wasm32 binary emitter, direct SPIR-V 1.6 GPU shader
-> emitter and disassembler, default native QBE 1.3 backend, opt-in native C11
+> emitter and disassembler, default self-hosted native SSA backend, opt-in native C11
 > backend, optional Binaryen `wasm-opt` and SPIRV-Tools `spirv-opt`/`spirv-val`
 > post-passes, and the browser Playground optimization interface.
 
@@ -3691,9 +3691,9 @@ Optimized Runtime MIR                   GPU-Optimized Runtime MIR               
   ▼  verifyModule                         ▼  verifyGpuModule                      ▼  verifyModule
 Verified Runtime MIR                    GPU-Legal Runtime MIR                   Verified Runtime MIR
   │                                       │                                       │
-  ▼  Wasm32 Emitter                       ▼  SPIR-V Emitter                       ├─ default (`--backend=qbe`): QBE Emitter
-Wasm32 Binary (multi-mem+EH+WasmFX+SIMD) SPIR-V 1.6 Binary (`.spv`)              │    → QBE 1.3 IL (`.ssa`) + thin runtime `.c`
-  │                                       │                                       │    → embedded QBE (`tess --internal-qbe`) → `.s` + `${CC:-cc}`
+  ▼  Wasm32 Emitter                       ▼  SPIR-V Emitter                       ├─ default (`--backend=native`): Native SSA Backend (`ssa/` + `isa/`)
+Wasm32 Binary (multi-mem+EH+WasmFX+SIMD) SPIR-V 1.6 Binary (`.spv`)              │    → SSA IR (`.ssa`) → Direct `.o`/`.obj` (ELF64/Mach-O/COFF)
+  │                                       │                                       │    → thin runtime `.c` + `${CC:-cc}` linker
   ▼  wasm-opt [none|O1..Oz]               ▼  spirv-opt [none|O|Os]                └─ opt-in (`--backend=c`): C11 Emitter
 Final `.wasm` Binary                    Final `.spv` Binary                          → Deterministic C11 Source (`.c`)
   │                                       │                                          → `${CC:-cc}`
@@ -3704,13 +3704,14 @@ Final `.wasm` Binary                    Final `.spv` Binary                     
 - **`--debug` stays strictly 1-to-1 unoptimized:** Under `--debug`, MIR
   optimization is `.none`, Wasm emitter optimizations are disabled
   (`EmitOptions.optimize = false`), `wasm-opt` / `spirv-opt` are `.none`,
-  and native C compilation uses `-O0 -g`. This keeps MIR, WAT, SPIR-V, QBE IL,
+  and native C compilation uses `-O0 -g`. This keeps MIR, WAT, SPIR-V, SSA IR,
   and C dumps directly readable and predictable for debugging.
 - **Zero external dependencies in the core backend:** The MIR optimizer and all
-  four codegen backends are pure Tess and compile cleanly to freestanding
-  `wasm32` for the browser Playground (`tess.wasm`, zero imports) and core
-  zero-dependency `tess` CLI builds. On native hosts, QBE 1.3 is vendored and
-  embedded directly into `tess` as `libtess_qbe.a` via `${CC:-cc} -std=c99 -O2`.
+  four codegen backends (`wasm32`, `spirv`, `native` SSA + `isa/`, and `c`) are
+  100% pure Tess and compile cleanly to freestanding `wasm32` for the browser
+  Playground (`tess.wasm`, zero imports) and zero-dependency `tess-min` CLI
+  builds—no external C compiler backend, assembler, or vendored C codegen
+  library is required.
 - **Exact `SafetyMode` preservation:** Every optimization pass and backend
   preserves `.safe` traps (overflow, div-by-zero, null/alignment checks, `0xAA`
   poison bool/optional checks) and `Reject` / `Unwind` exceptions identically to
@@ -4360,19 +4361,27 @@ wave_shader = shader.
   translates SPIR-V to WGSL via bundled `naga.wasm`,
   and executes live vertex, fragment, and compute shaders on WebGPU.
 
-### Native QBE 1.3 Code Generation
+### Native SSA Code Generation
 
-**Default native backend** for `--target=native|x86_64|aarch64` (selectable
-explicitly via `--backend=qbe` or `.backend = "qbe"` in `package.tess`),
-lowering any closed, verified Runtime MIR module for `Target.x86_64` or
-`Target.aarch64` into a `(qbe_il, runtime_c)` pair:
-- `qbe_il`: deterministic **QBE 1.3 IL** (`.ssa`) containing aggregate type
-  definitions, static data segments, mutable globals,
-  `export function $tess_init_globals()`, and all defined Tess functions.
+**Default native backend** for `--target=native|x86_64|x86_64-windows|aarch64`
+(selectable explicitly via `--backend=native` or `.backend = "native"` in
+`package.tess`), built on the standalone freestanding `ssa/` compiler backend
+and `isa/` instruction encoder (`x86_64` and `aarch64`), lowering any closed,
+verified Runtime MIR module into a direct native object file (`.o`/`.obj`) plus
+a thin `runtime_c` companion:
+- `ssa_module` / direct object bytes: lowers Runtime MIR into `ssa/` basic-block
+  SSA IR with block parameters, runs pruned SSA `mem2reg`, SCCP, GVN, DCE
+  (including dead block-parameter pruning), LICM, and Braun-Hack SSA two-phase
+  register allocation, then encodes machine code via `isa/` directly into
+  **ELF64** (Linux/BSD, with DWARF `.eh_frame` CIE/FDE and PIC `.data.rel.ro`
+  support), **Mach-O 64** (macOS), or **COFF/PE64** (Windows, with Win64 SEH
+  `.pdata`/`.xdata` unwind tables and 4 KiB `__chkstk` stack probing) without
+  invoking any external assembler.
 - `runtime_c`: a thin C11 runtime companion containing only runtime helpers,
   typedef `_Static_assert`s, conditional fiber runtime/trampolines, `tess_rt`
-  shims, and `main`/test-runner wrappers—so QBE compiles all user code directly
-  to assembly in milliseconds without routing user functions through Clang/LLVM.
+  shims, and `main`/test-runner wrappers—so the self-hosted native backend
+  compiles all user code directly to machine code without routing user functions
+  through Clang/LLVM or QBE.
 
 `RuntimeCOptions`:
 - `emit_main_wrapper: Bool = false` — emits the C
@@ -4385,116 +4394,107 @@ lowering any closed, verified Runtime MIR module for `Target.x86_64` or
   validating `sizeof`/`_Alignof` on every generated typedef in `runtime_c`
   (enabled in `debug` and `release-safe`, disabled in `release-fast`).
 
-#### Type & Aggregate Lowering, SysV AMD64 & AAPCS64 ABI
+#### Type & Aggregate Lowering, SysV AMD64, Win64 & AAPCS64 ABI
 
 Native ABI rules:
 
 - **Scalar ABI spellings:** `unit`, `never`, and 0-byte aggregates are `.void`
-  and omitted from parameter lists. `Bool` → `ub`; signed/unsigned ints `<= 8`
-  bits → `sb`/`ub`, `9..=16` bits → `sh`/`uh`, `17..=32` bits → `w`, `33..=64`
-  bits → `l`; thin pointers (`ptr`, `buffer`, `fn_ref`, niche `opt ptr`) → `l`;
-  `F16` → `uh` (IEEE-754 storage bits converted via
-  `tess_f16_to_f32`/`tess_f32_to_f16`); `F32` → `s`; `F64` → `d`.
-- **Topologically sorted `:tN` aggregates:** Every by-value aggregate (`struct`,
-  `union`, `slice`, `closure`, `array`, `vec`, tagged `opt`, `int > 64b`,
-  `F128`) emits a QBE `:tN` aggregate definition matching Tess's `DataLayout`
-  and platform C ABI:
-  - **Standard structs:** Emits exact typed member lists
-    (`b`/`h`/`w`/`l`/`s`/`d`/`:tM`) with explicit `b <pad>` padding gaps so SysV
-    AMD64 eightbyte classification (`INTEGER` vs `SSE`) and AAPCS64 Homogeneous
-    Floating-Point Aggregate (HFA) register assignment match C compilers
-    identically across `external "c"` FFI boundaries.
-  - **Bitpacked & `/attr/scalar` structs, tagged unions, and over-aligned
-    aggregates:** Emits aligned byte-backed aggregates
-    (`type :tN = align A { b S }`) accessed via explicit byte offsets and
-    bitfield helpers.
-  - **Untagged C unions:** Emits QBE union syntax
-    (`type :tN = align A { { ... }, { ... } }`) so SysV AMD64 and AAPCS64
-    classify multi-variant C unions by value identically to C.
+  and omitted from parameter lists. `Bool` → `i8` (zero-extended); signed/unsigned
+  ints `<= 8` bits → `i8`, `9..=16` bits → `i16`, `17..=32` bits → `i32`,
+  `33..=64` bits → `i64`; thin pointers (`ptr`, `buffer`, `fn_ref`, niche `opt ptr`)
+  → `ptr` (`i64`); `F16` → `i16` (IEEE-754 storage bits converted via
+  `tess_f16_to_f32`/`tess_f32_to_f16`); `F32` → `f32`; `F64` → `f64`.
+- **Exact platform C-ABI aggregate classification:** Every by-value aggregate
+  (`struct`, `union`, `slice`, `closure`, `array`, `vec`, tagged `opt`,
+  `int > 64b`, `F128`) is registered in `ssa/` with exact `DataLayout` fields
+  and classified per target ABI so `external "c"` calls match host C compilers
+  identically:
+  - **SysV AMD64 (`x86_64` Linux/macOS):** Eightbyte classification (`INTEGER`
+    vs `SSE` vs `MEMORY`) across nested structs and untagged unions up to 16 B
+    in GP/XMM registers, `sret` hidden pointer for larger or `MEMORY`-classified
+    aggregates.
+  - **Win64 (`x86_64-windows`):** Power-of-two aggregates `<= 8 B` (1/2/4/8 B)
+    passed/returned in a single GP register; all other aggregates passed by
+    caller-copied hidden pointer and returned via `sret`, with 32-byte home
+    shadow space and non-volatile `XMM6`–`XMM15` preservation.
+  - **AAPCS64 (`aarch64` Linux/macOS):** Homogeneous Floating-Point Aggregates
+    (HFAs up to 4 `F32`/`F64` lanes in `v0`–`v3`), `<= 16 B` composite passing in
+    `x0`–`x7` / `x0`–`x1`, and `x8` indirect result pointer for larger aggregates.
 - **Private-function internal ABI:** For module-private, non-exported,
-  non-address-taken functions (`call_direct`-only, ~94% of defined functions),
-  the QBE backend applies three purely intra-module ABI optimizations while
-  preserving standard C ABI on all exported, address-taken, and `cont_new`
-  functions:
-  1. **2-word pair scalarization (B1):** `slice`, `closure`, and standard
-     2-scalar-field structs `<= 16 B` are passed as two scalar QBE parameters
-     (`%p<i>_0, %p<i>_1`), skipping stack materialization completely when
-     immutable and consumed only via `.slice_ptr`, `.slice_len`,
-     `.extract_field`, `.call_closure`, or B1 forwarding.
-  2. **By-reference large aggregates (B2):** Non-scalarized aggregate parameters
-     are passed as a single `l %p<i>` pointer (zero caller stack-arg copy;
-     immutable params alias `%p<i>` directly).
-  3. **Packed scalar unwinding returns (B3):** Unwinding private functions
+  non-address-taken functions (`call_direct`-only), the native backend applies
+  purely intra-module ABI optimizations while preserving standard C ABI on all
+  exported, address-taken, and `cont_new` functions:
+  1. **2-word pair scalarization:** `slice`, `closure`, and standard
+     2-scalar-field structs `<= 16 B` are passed as two scalar parameters,
+     skipping stack materialization when immutable.
+  2. **By-reference large aggregates:** Non-scalarized aggregate parameters
+     are passed as a single `ptr` (zero caller stack-arg copy; immutable params
+     alias directly).
+  3. **Packed scalar unwinding returns:** Unwinding private functions
      returning `<= 32`-bit scalars (`Bool`, `I8..I32`, `U8..U32`, `F16`, `F32`,
-     small enums) return a single scalar `l` (`extuw val` on ok, `1 << 32` on
-     unwind) instead of `:tess_eh_w`/`:tess_eh_s`, eliminating `%__eh_ret`
-     stack allocations.
+     small enums) return a single scalar `i64` (`zext val` on ok, `1 << 32` on
+     unwind) instead of a two-field struct.
 
-#### SSA Lowering, Exception Handling & WasmFX Continuations
+#### SSA Lowering, Braun-Hack Register Allocation & Direct Object Emission
 
-Lowering rules:
+Lowering and codegen rules:
 
 - **SSA & stack-slot allocation:** Addressable MIR `StackSlot`s allocate a
-  single aligned `%__frame` buffer in `@start` (with dynamic pointer alignment
+  single aligned frame buffer (with dynamic pointer alignment
   `(raw + align - 1) & ~(align - 1)` when `align > 16`). Non-addressable MIR
-  `LocalId`s always live in per-local `alloc*` slots in `@start` so QBE's
-  `mem2reg` promotes them to SSA registers even in functions containing
-  `try_table` (no `%__eh_locals` spill buffer and no `setjmp`/`longjmp`).
-- **Direct instruction lowering:** Bit-exact float constants (`cast`), native
-  wrapping/bitwise/shift/float instructions, `switch_int` branch chains,
-  indirect calls (`call %fp(...)`), closures (`{ fn_ptr, env_ptr }`), and direct
-  unmangled `external "c"` calls (`call $sym(...)` without requiring C headers).
-  Trapping/checked/saturating arithmetic, 128-bit integer and `F128` ops (via
-  pointer-passed C ABI bridges), `F16` conversions, and bitfield
-  `load_bits`/`store_bits` dispatch to the shared runtime companion helpers.
+  `LocalId`s allocate per-local slots promoted to pruned SSA values by `ssa/`'s
+  `mem2reg` pass even in functions containing `try_table` (no `setjmp`/`longjmp`).
+- **Mid-end optimization & Braun-Hack SSA register allocation:** In optimized
+  builds (`release-safe` / `release-fast`), `ssa/` runs pruned SSA `mem2reg`,
+  SCCP, GVN, DCE (with dead block-parameter pruning), and LICM before
+  **Braun-Hack SSA two-phase register allocation** (Min-algorithm SSA spilling
+  + chordal-graph coloring + parallel-move resolution using dedicated cycle-break
+  and spill-to-spill scratch registers).
+- **Direct instruction lowering & object encoding:** Native wrapping/bitwise/
+  shift/float instructions, `switch_int` branch chains, XMM-unrolled small
+  constant `memcpy`, direct/indirect calls, closures (`{ fn_ptr, env_ptr }`),
+  and unmangled `external "c"` calls are encoded directly via `isa/` into
+  relocatable ELF64 / Mach-O 64 / COFF-PE64 objects (both small and PIC code
+  models for executables, static archives, and shared libraries). Trapping/
+  checked/saturating arithmetic, 128-bit integer and `F128` ops, `F16`
+  conversions, and bitfield `load_bits`/`store_bits` dispatch to the shared
+  runtime companion helpers.
 - **Status-return unwinding (`try_table`) & WasmFX continuations:** Module-wide
   4-stratum unwind analysis (`~/mir/opt/eh_analysis`) classifies every function
   as non-unwinding (standard C ABI, zero unwind checks) or unwinding:
-  - Void-returning unwinding functions return `w` (`0` = ok, `1` = unwound).
+  - Void-returning unwinding functions return `i32` (`0` = ok, `1` = unwound).
   - Scalar-returning unwinding functions return a small register-passed pair
-    (`:tess_eh_w`, `:tess_eh_l`, `:tess_eh_s`, or `:tess_eh_d`: `{ val, unwound }`),
-    except private internal-ABI functions returning `<= 32`-bit scalars, which
-    pack `(val, unwound)` into a single scalar `l`.
-  - Aggregate-returning unwinding functions take a leading `l %__ret` out-pointer
-    (before `env` and user params) and return `w`.
+    (`{ val, unwound }`), except private internal-ABI functions returning
+    `<= 32`-bit scalars, which pack `(val, unwound)` into a single `i64`.
+  - Aggregate-returning unwinding functions take a leading `ptr` out-pointer
+    (before `env` and user params) and return `i32`.
   - Cold unwind payloads are stored in thread-local `tess_eh_cur` only on the
     cold throw/catch path via C-ABI bridge helpers (`tess_eh_set`,
     `tess_eh_set_ref_ptr`, `tess_eh_set_reject`, `tess_eh_take_cur`,
-    `tess_eh_exn_payload`), avoiding cross-target QBE TLS limitations on the
-    happy path. WasmFX continuations reuse the x86_64/aarch64 inline-assembly
-    fiber runtime (`uint8_t` fiber trampolines, `tess_cont_suspend`,
-    `tess_cont_abort`, `tess_cont_take_throw`, `tess_cont_propagate_suspend`)
-    with zero `setjmp` frames or handler-stack swapping.
+    `tess_eh_exn_payload`). WasmFX continuations reuse the x86_64/aarch64
+    inline-assembly fiber runtime (`tess_cont_suspend`, `tess_cont_abort`,
+    `tess_cont_take_throw`, `tess_cont_propagate_suspend`) with zero `setjmp`
+    frames or handler-stack swapping.
 
-#### Shared C11 Runtime Companion & QBE Driver
+#### Shared C11 Runtime Companion & Native Driver
 
-- **Zero-duplication shared runtime:** Both the QBE and C11 native backends
-  share the exact same typed runtime helper emission using
-  `extern_linkage = true` (`TESS_RT_API` / `TESS_RT_TLS`), ensuring 100%
+- **Zero-duplication shared runtime:** Both the Native SSA and C11 backends
+  share the exact same typed runtime helper emission (`src/native/runtime_c.tess`)
+  using `extern_linkage = true` (`TESS_RT_API` / `TESS_RT_TLS`), ensuring 100%
   behavioral parity between them.
-- **Embedded QBE 1.3 (`deps/qbe/`):** Vendors QBE 1.3's 32 C99 source
-  files (MIT) and compiles them (with generated host `config.h`) into
-  `tess-out/lib/libtess_qbe.a` via `${CC:-cc} -std=c99 -O2`, linked directly
-  into `tess` and invoked via isolated `tess --internal-qbe` child execution.
-- **QBE driver:**
-  - Resolves QBE in order: `$QBE` → `$TESS_QBE_BIN` → embedded QBE via
-    `tess --internal-qbe` → external `tess-qbe` / `qbe` fallback (used only in
-    cold Stage 0 binaries compiled without `libtess_qbe.a`).
+- **Pure-Tess compilation pipeline (zero external assembler):**
   - Maps Tess target + OS (`TargetOs`: `.host`, `.linux`, `.macos`, `.windows`)
-    to QBE `-t` targets (`amd64_sysv`, `amd64_apple`, `amd64_win`, `arm64`,
-    `arm64_apple`), invokes QBE to compile `.ssa` → `.s`, and passes both `.s`
-    and the companion `.rt.c` file to the resolved C compiler/archiver to
-    assemble and link executables, `.a` static libraries, or `.so`/`.dylib`/`.dll`
+    to the `ssa/` target (`x86_64-linux-elf`, `x86_64-macos-macho`,
+    `x86_64-windows-coff`, `aarch64-linux-elf`, `aarch64-macos-macho`), compiles
+    MIR → `ssa/` → `.o`/`.obj` directly in-process, and links the emitted object
+    with the precompiled cached `libtess_rt_<hash>.a` and thin `.rt.c` companion
+    to produce executables, `.a` static libraries, or `.so`/`.dylib`/`.dll`
     shared libraries.
-  - On Windows (`amd64_win`), the QBE emitter accesses TLS evidence heads via
-    the C runtime helper `$tess_rt_ev_heads_ptr`, while vendored QBE 1.3
-    `amd64_win` preserves non-volatile Win64 `XMM6`–`XMM15` registers actually
-    written by each function and probes 4 KiB stack guard pages for frames
-    `>= 4096` bytes. Vendored QBE `arm64` supports up to 16-byte-aligned
-    aggregates (`U128`, `I128`, `U256`, `I256`, `F128`, `vec 4 F32`,
-    `/attr/align 16`).
+  - On Windows (`x86_64-windows`), emits Win64 SEH `.pdata`/`.xdata` unwind
+    tables and 4 KiB `__chkstk` stack probes, accessing TLS evidence heads via
+    `tess_rt_ev_heads_ptr`.
   - When cross-targeting `--target=x86_64-windows` on Linux/macOS, the native
-    driver resolves the Windows C compiler in order `$TESS_WIN_CC` →
+    driver resolves the Windows linker/C compiler in order `$TESS_WIN_CC` →
     `zig cc -target x86_64-windows-gnu` → `x86_64-w64-mingw32-gcc` (and matching
     archiver `$TESS_WIN_AR` → `zig ar` → `x86_64-w64-mingw32-ar`), and `tess run`
     / `tess test` execute `.exe` artifacts automatically under `$TESS_WINE`
@@ -4582,7 +4582,7 @@ Runtime support rules:
   C11/POSIX headers (`<stdint.h>`, `<stddef.h>`, `<stdbool.h>`, `<string.h>`,
   `<math.h>`, `<stdlib.h>`).
 - **Status-return exception handling (zero `setjmp`/`longjmp`, zero `volatile`):**
-  - Uses the exact same ABI as QBE via `~/mir/opt/eh_analysis`: non-unwinding
+  - Uses the exact same ABI as Native SSA via `~/mir/opt/eh_analysis`: non-unwinding
     functions keep standard C signatures; unwinding functions return `uint8_t`
     (void), `tess_eh_{w,l,s,d}` (scalar `{ val, unwound }`), or `uint8_t` with a
     leading `T* __ret` out-pointer (aggregate). Unwinding `fn_ref` typedefs carry
@@ -4642,7 +4642,7 @@ Native C interop rules:
     `sin`, `cos`, `printf`, etc.).
 - **Static C11 runtime library (`tess/runtime/tess_rt.{h,c}`):**
   - Embedded into the compiler (`src/runtime/embed_rt.tess`, generated by `tess build rt`).
-  - QBE builds precompile and cache `libtess_rt_<hash>.a` once per `(tess_rt_hash, CC, target, mode, is_pic)` and emit only a thin per-module C companion (`tess_rt.h` + struct typedefs + QBE externs + continuation trampolines + `main`/test runner).
+  - Native SSA builds precompile and cache `libtess_rt_<hash>.a` once per `(tess_rt_hash, CC, target, mode, is_pic)` and emit only a thin per-module C companion (`tess_rt.h` + struct typedefs + native externs + continuation trampolines + `main`/test runner).
   - Single-TU C11 builds (`--backend=c` and Stage 0 `tess0.c`) emit `#define TESS_RT_STATIC 1` followed by `tess_rt.h` and `tess_rt.c` verbatim so the output remains a single self-contained C11 file.
   - All `external "tess_rt"/"<sym>"` declarations emit fixed symbol names `tess_rt_<sym>` with stable C-ABI scalar/pointer signatures:
     - I/O & host: `stdout_write`, `stderr_write`, `stdin_read`, `args_count`,
@@ -4745,11 +4745,11 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
 
 #### CLI Build Mode Defaults
 
-| Mode | `SafetyMode` | `--mir-opt` | `EmitOptions.optimize` | `--wasm-opt` | `--spirv-opt` | Native (`QBE` / `C11`) | Export EH Tags |
+| Mode | `SafetyMode` | `--mir-opt` | `EmitOptions.optimize` | `--wasm-opt` | `--spirv-opt` | Native (`SSA` / `C11`) | Export EH Tags |
 |---|---|---|---|---|---|---|---|
-| `debug` (`--debug`, default) | `.safe` | `none` | `false` | `none` | `none` | QBE default (or C `-O0 -g`); `_Static_assert` on | On |
-| `release-safe` (`--release`) | `.safe` | `full` | `true` | `O2` | `O` | QBE + C rt `-O2` (or C `-O2`); `_Static_assert` on | On |
-| `release-fast` (`--release-fast`) | `.unchecked` | `full` | `true` | `O3` | `O` | QBE + C rt `-O3` (or C `-O3`); `_Static_assert` off | Off |
+| `debug` (`--debug`, default) | `.safe` | `none` | `false` | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`); `_Static_assert` on | On |
+| `release-safe` (`--release`) | `.safe` | `full` | `true` | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`); `_Static_assert` on | On |
+| `release-fast` (`--release-fast`) | `.unchecked` | `full` | `true` | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`); `_Static_assert` off | Off |
 
 #### Browser Playground
 
@@ -4776,10 +4776,11 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
     SROA, multi-memory forwarding, closure devirtualization, inlining, and
     bisimulation ICF (with per-pass verification enabled).
   - Backend, LSP, driver, and build-system unit suites for Wasm32, SPIR-V,
-    native QBE/C11, LSP 3.17 protocol flows, and pure-Tess build graphs.
+    native SSA/C11, LSP 3.17 protocol flows, and pure-Tess build graphs.
 - **End-to-end CLI & cross-backend parity tests (`tess build test-cli`):**
-  - Compiles and executes fixtures and `examples/` programs across QBE 1.3, C11
-    (`--backend=c`), Wasm32 (Wasmtime v51 via production `tess`), and SPIR-V 1.6,
+  - Compiles and executes fixtures and `examples/` programs across Native SSA
+    (`--backend=native`), C11 (`--backend=c`), Wasm32 (Wasmtime v51 via production
+    `tess`), and SPIR-V 1.6,
     asserting identical stdout and exit codes across backends and optimization
     levels (`debug` / `release-safe` / `release-fast`), plus `fmt`, `bindgen`,
     `watch`, and `lsp` integration tests.
@@ -4816,13 +4817,13 @@ four principles:
 3. **Self-contained, single-binary release:** The shipped release `tess` binary
    (packaged via `tess build dist` / `tess build release` and installed by
    `tessup`) is a single relocatable executable alongside `std/`. It statically
-   embeds vendored QBE 1.3 (`tess --internal-qbe`), the LSP 3.17 server
-   (`tess lsp`), Wasmtime v51, in-process Wasm validation (`wasmparser`),
+   embeds the self-hosted Native SSA backend (`ssa/` + `isa/`), the LSP 3.17
+   server (`tess lsp`), Wasmtime v51, in-process Wasm validation (`wasmparser`),
    in-process WAT disassembly (`wasmprinter`), and a pure-Tess POSIX raw-mode
    terminal line editor for `tess repl`. For fast local compiler development and
-   zero-Rust bootstrapping, `tess build min` builds a zero-Rust minimal binary
-   (`tess-out/bin/tess-min`, with embedded QBE + `tess lsp`), while `tess build`
-   links Wasmtime (`tess-out/bin/tess`).
+   zero-Rust bootstrapping, `tess build min` builds a pure-Tess zero-dependency
+   minimal binary (`tess-out/bin/tess-min`, with Native SSA + `tess lsp`), while
+   `tess build` links Wasmtime (`tess-out/bin/tess`).
 4. **Effect-aligned capability security:** Both `package.tess` build hooks and
    `tess run` executions run in Wasmtime with explicit, driver-controlled host
    capabilities (default-deny filesystem/env access unless granted via CLI
@@ -4857,7 +4858,6 @@ All driver settings resolve according to the following strict precedence order
 | `AR` | Override the archiver invoked for `.a` static library outputs (default: `ar`). |
 | `TESS_WIN_CC`, `TESS_WIN_AR` | Override the cross-C compiler/archiver for `--target=x86_64-windows` on non-Windows hosts (default: `zig cc -target x86_64-windows-gnu` / `zig ar`, falling back to `x86_64-w64-mingw32-gcc` / `-ar`). |
 | `TESS_WINE` | Override the `wine` binary used by `tess run`/`tess test`/`tess build test-windows` when executing Windows `.exe` outputs on non-Windows hosts (default: `wine`). |
-| `QBE`, `TESS_QBE_BIN` | Override the QBE 1.3 binary invoked for `--backend=qbe` (checked in order `$QBE` → `$TESS_QBE_BIN` → embedded QBE via `tess --internal-qbe` → external `tess-qbe` / `qbe` fallback for Stage 0). |
 | `WASM_OPT` | Override the `wasm-opt` binary (default: sibling `wasm-opt` → `wasm-opt` on `PATH`). |
 | `SPIRV_OPT`, `SPIRV_VAL` | Override `spirv-opt` / `spirv-val` (default: sibling binary → `PATH`). |
 
@@ -4911,9 +4911,9 @@ metadata from effectful build logic across two tiers:
    When custom build logic is needed, `package.tess` links out to a separate
    Tess build script (optionally inside a `build/` sub-package with its own
    `build/package.tess` for `~/...` helper modules). By default, core
-   zero-dependency `tess` compiles the script natively (automatically falling
-   back to `--backend=c` during cold Stage 0 bootstraps when embedded QBE is not
-   yet linked), caches the runner binary in `.tess-cache/build/v1-<sha256>.bin`,
+   zero-dependency `tess` compiles the script natively via the self-hosted
+   Native SSA backend (with `--backend=c` also available during cold Stage 0
+   bootstraps), caches the runner binary in `.tess-cache/build/v1-<sha256>.bin`,
    and runs `public build = fun b: ptr $R (/build/Builder R) -> ()` with structured
    `-Dkey=val` options and step selection (`tess build [step]`, `--list-steps`).
    Passing `--sandbox` or setting `.build_sandbox = true` (or using a legacy
@@ -4933,7 +4933,7 @@ metadata from effectful build logic across two tiers:
     .build_sandbox = false,     ;; optional: force Wasmtime sandbox for `.build` (default: false)
     .out_dir = "tess-out",      ;; artifact output dir (default: "tess-out")
     .target = "wasm32",         ;; default target (default: "wasm32")
-    .backend = "qbe",           ;; default native codegen backend: "qbe" (default) | "c"
+    .backend = "native",        ;; default native codegen backend: "native" (default) | "c"
     .libc = "auto",             ;; optional native libc policy: "auto" (default) | "none" | "system"
     .mode = "debug",            ;; default build mode: "debug" | "release-safe" | "release-fast"
     .stack_size = 65536,        ;; default Wasm shadow stack in bytes
@@ -5034,11 +5034,11 @@ tess <command> [options] [arguments] [-- <passthrough-args...>]
 Rather than ad-hoc combinations of safety and optimization flags, the driver
 defines three named **build modes**:
 
-| Mode | Shorthand | `SafetyMode` | MIR Opt | Emitter Opt | `wasm-opt` | `spirv-opt` | Native (`QBE` / `C11`) | MIR Verify | Export EH Tags | Intended Use |
+| Mode | Shorthand | `SafetyMode` | MIR Opt | Emitter Opt | `wasm-opt` | `spirv-opt` | Native (`SSA` / `C11`) | MIR Verify | Export EH Tags | Intended Use |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `debug` (default) | `--debug` | `.safe` | `none` | Off | `none` | `none` | QBE default (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/QBE/C debugging |
-| `release-safe` (`--release`) | `--release` | `.safe` | `full` | On | `O2` | `O` | QBE + C rt `-O2` (or C `-O2`) | On | On | Optimized production binaries with safety traps intact |
-| `release-fast` | `--release-fast` | `.unchecked` | `full` | On | `O3` | `O` | QBE + C rt `-O3` (or C `-O3`) | On | Off (unless `--export-tags`) | Maximum performance; unchecked arithmetic/bounds UB mode |
+| `debug` (default) | `--debug` | `.safe` | `none` | Off | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/SSA/C debugging |
+| `release-safe` (`--release`) | `--release` | `.safe` | `full` | On | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`) | On | On | Optimized production binaries with safety traps intact |
+| `release-fast` | `--release-fast` | `.unchecked` | `full` | On | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`) | On | Off (unless `--export-tags`) | Maximum performance; unchecked arithmetic/bounds UB mode |
 
 - `--mode=<debug|release-safe|release-fast>` sets the mode explicitly.
 - `--safety=<safe|unchecked>` overrides the mode's safety setting independently.
@@ -5079,7 +5079,7 @@ Common flags shared across compilation commands (`build`, `run`, `check`,
 | `--stdlib-root <dir>` | Override `/` standard library directory |
 | `--package-name <name>` | Override package name for `protected` visibility checks |
 | `--target <name>` | Target architecture (`wasm32`, `spirv32`, `spirv64`, `native`, `x86_64`, `x86_64-windows`, `aarch64`) |
-| `--backend <name>` | Native codegen backend: `qbe` (default) or `c` |
+| `--backend <name>` | Native codegen backend: `native` (default) or `c` |
 | `--libc <mode>`, `--no-libc` | Native libc policy: `auto` (default: freestanding for pure-Tess Linux/Windows executables, system libc when using `/c/*`, `-l`/`-L`/`.c_headers`, `staticlib`/`sharedlib`, Linux `/host/dlOpen`, or macOS), `none` (`--no-libc`: require freestanding, error if unsupported), or `system` (always link platform libc) |
 | `--mode <mode>` | Build mode: `debug`, `release-safe`, `release-fast` |
 | `--debug` / `--release` / `--release-fast` | Mode shorthands |
@@ -5109,8 +5109,8 @@ tess build [file.tess] [options]
 Compiles a Tess source file (or the `package.tess` project entry when omitted)
 to a WebAssembly `.wasm` binary (default), a SPIR-V `.spv` shader
 (`--target=spirv32|spirv64`), or a native binary/library
-(`--target=native|x86_64|aarch64`, using **QBE 1.3** by default or **C11** via
-`--backend=c`).
+(`--target=native|x86_64|x86_64-windows|aarch64`, using the self-hosted **Native
+SSA** backend by default or **C11** via `--backend=c`).
 
 - **Input:** `<file.tess>`, `-` for stdin, or omitted inside a `package.tess`
   project (uses `package.entry`).
@@ -5122,7 +5122,7 @@ to a WebAssembly `.wasm` binary (default), a SPIR-V `.spv` shader
     `<stem>.spv` for SPIR-V, or `<stem>` for native targets.
   - For native targets, output extension selects the artifact kind: executable
     (default), static library (`.a`/`.lib`), shared library
-    (`.so`/`.dylib`/`.dll`), `.ssa` (writes emitted QBE 1.3 IL without
+    (`.so`/`.dylib`/`.dll`), `.ssa` (writes printed Native SSA IR without
     assembling/linking), or `.c` (writes emitted C11 without invoking the C
     compiler; automatically selects `--backend=c` when `--backend` is not
     explicitly given).
@@ -5141,10 +5141,18 @@ to a WebAssembly `.wasm` binary (default), a SPIR-V `.spv` shader
     manifest in a `tess.abi` custom section by default)
   - `--emit-spv-manifest[=<path>]` / `--no-spv-manifest` — write or suppress the
     `.tess-spv.json` SPIR-V reflection manifest
-  - `--emit-qbe[=<path>]` — keep the intermediate generated `.ssa` QBE IL file
-    on native builds (or write it to `<path>`)
+  - `--emit <kind>` — select native artifact kind: `exe` (default), `staticlib`, or `sharedlib`
+  - `--emit-header[=<path>]` — emit a standalone C11/C++17 header (`.h`) declaring all `external "c"` functions, globals, and transitively reachable types (`-std=c11 -Wpedantic` and `-std=c++17` clean):
+    - `Bool` maps to `bool`; integers to `intN_t`/`uintN_t`; floats to `float`/`double`.
+    - `ptr R Opaque` maps to `void*`, while nominal `newtype Opaque` types (e.g., `public Foo = newtype Opaque`) emit forward-declared opaque handles (`typedef struct Foo Foo;` -> `Foo*`).
+    - Typed pointers and buffers (`ptr R T`, `ptr R buffer T`, nullable `opt ptr ...`) emit `T*`; NUL-terminated byte buffers (`buffer [/attr/sentinel 0] U8`, `/c/CStr`, `/c/ConstCStr`, `/c/NonNullConstCStr`) emit `char*` / `const char*`.
+    - Capability-driven `const`: pointers in `'Constant` always emit `const T*`, and pointer parameters in region `R` of an `external "c"` function that declares `/mem/Read R` without `/mem/Write R` / `/mem/Alloc R` / `/mem/End R` emit `const T*`.
+    - Named enums with `/attr/backing B` emit ABI-exact fixed-width typedefs (`typedef <C(B)> Name;`) paired with `SCREAMING_SNAKE_CASE` constants (`enum { NAME_VARIANT = ... };`, or `#define` for values outside `int32_t`).
+    - Named structs, untagged unions, and `newtype` function pointers emit idiomatic named `typedef struct`/`typedef union`/callback declarations with real field/parameter names (sanitizing C/C++ keywords) and preceding `;;;` doc comments.
+  - `--emit-ssa[=<path>]` — keep the printed Native SSA IR file (`.ssa`) on
+    native builds (or write it to `<path>`)
   - `--emit-rt-c[=<path>]` — keep the companion C11 runtime file (`.rt.c`) on
-    native QBE builds (or write it to `<path>`)
+    native SSA builds (or write it to `<path>`)
   - `--emit-c[=<path>]` — keep the intermediate generated `.c` file on native
     builds (or write it to `<path>`); automatically selects the C11 backend when
     `--backend` is not explicitly passed
@@ -5176,8 +5184,9 @@ offset `0` for direct Unix script execution):
   skips compilation and executes the precompiled WebAssembly binary directly
   using the same `tess_rt` host environment.
 - On native targets (`--target=native|x86_64|x86_64-windows|aarch64`), compiles
-  to a temporary native executable via embedded QBE + `${CC:-cc}` (default, or
-  `--backend=c`) with native `tess_rt` shims and a `main` wrapper,
+  to a temporary native executable via the self-hosted Native SSA backend +
+  `${CC:-cc}` linker (default, or `--backend=c`) with native `tess_rt` shims and
+  a `main` wrapper,
   and spawns it directly with any passthrough arguments after `--` (works in
   minimal zero-dependency `tess-min` builds with no Wasmtime dependency).
 
@@ -5237,8 +5246,8 @@ Discovers and runs `test`-visibility declarations (see
   - `--target <name>` — target architecture (`native` default, or
     `wasm32`/`x86_64`/`aarch64`; `wasm32` requires a full `tess` build with
     Wasmtime)
-  - `--backend <name>` — native codegen backend for native tests (`qbe` default,
-    or `c`)
+  - `--backend <name>` — native codegen backend for native tests (`native`
+    default, or `c`)
   - `--filter <substr>` — run only tests whose qualified name contains
     `<substr>` (repeatable; logical OR)
   - `--list` — list discovered test names without executing them
@@ -5261,11 +5270,11 @@ tess dump <stage> [file.tess] [options]
 
 Dumps an intermediate compiler representation to stdout or `-o <path>`.
 
-- **Stages:** `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `c`, `qbe`,
+- **Stages:** `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `c`, `ssa`,
   `abi`.
   - When dumping `mir` with `--mir-opt` set to `basic` or `full` (or via
     `--release` / `--release-fast`), `optimizeModule` runs before printing the MIR.
-  - `spv` defaults to `--target=spirv32`, and `c` / `qbe` default to
+  - `spv` defaults to `--target=spirv32`, and `c` / `ssa` default to
     `--target=native` when `--target` is not explicitly specified.
 - **Additional options:**
   - `-o, --output <path>` — write dump to file (`-` for stdout)
@@ -5439,8 +5448,8 @@ visibility, and safety mode match the CLI driver exactly.
 #### `tess version` & `tess help`
 
 - `tess version` (`-V`, `--version`): prints `tess <version>` (full release
-  build with embedded QBE + Wasmtime, e.g. `tess 0.1.0`),
-  `tess <version> (core)` (dev core build with embedded QBE, no Wasmtime), or
+  build with Native SSA + Wasmtime, e.g. `tess 0.2.0`),
+  `tess <version> (core)` (dev pure-Tess core build with Native SSA, no Wasmtime), or
   `tess <version> (stage0)` (cold C11 Stage 0 bootstrap binary).
 - `tess help [command]` (`-h`, `--help`): prints general or per-command help
   text.
@@ -5487,8 +5496,8 @@ Semantics of `test` visibility:
     present) for all `.tess` files containing `test`-visibility declarations.
 - **Isolation:** Each test executes in a **fresh Wasmtime instance** (on
   `wasm32`) or an **isolated child process** spawned from a compiled native test
-  runner binary (on `--target=native|x86_64|aarch64`, via QBE 1.3 by default or
-  C11 via `--backend=c`), so `shared` globals and memory state never leak
+  runner binary (on `--target=native|x86_64|aarch64`, via Native SSA by default
+  or C11 via `--backend=c`), so `shared` globals and memory state never leak
   between tests.
 - **Pass / Fail Determination:**
   - **Pass:** Test function returns normally.
@@ -5723,7 +5732,7 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
   project root, or `TESS_CACHE_DIR`).
 - **Cache key:** SHA-256 hash of:
   - Compiler version & build configuration,
-  - Target, native backend (`qbe`/`c`), build mode, safety mode, MIR opt level,
+  - Target, native backend (`native`/`c`), build mode, safety mode, MIR opt level,
     `wasm-opt` level, stack size, extra heap pages, export-tags flag,
   - Canonical contents of `package.tess`, the root module, and all transitively
     imported `.tess` files (including stdlib overrides).
@@ -5737,12 +5746,11 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
 #### Single-Binary Release & `tessup` Toolchain Manager
 
 - **Release `tess` (`tess build dist` / `tess build release`):**
-  Links vendored QBE 1.3 (`tess-out/lib/libtess_qbe.a`, invoked via isolated
-  `tess --internal-qbe` child execution) and `deps/wasmtime/` (Rust staticlib
-  shim backed by **`wasmtime` v51**, **`wasmparser`**, and **`wasmprinter`**)
-  into a single relocatable executable `bin/tess` shipped alongside `std/`,
-  `LICENSE`, and `THIRD_PARTY_NOTICES.txt`. No companion `tess-qbe` binary or
-  `tess-lsp` symlink is needed.
+  Embeds the pure-Tess Native SSA backend (`ssa/` + `isa/`) and links
+  `deps/wasmtime/` (Rust staticlib shim backed by **`wasmtime` v51**,
+  **`wasmparser`**, and **`wasmprinter`**) into a single relocatable executable
+  `bin/tess` shipped alongside `std/`, `LICENSE`, and `THIRD_PARTY_NOTICES.txt`.
+  No companion assembler, C codegen library, or `tess-lsp` symlink is needed.
 - **`tessup` (`https://github.com/tess-lang/tessup`):** Self-hosted Rustup-style
   toolchain manager written in Tess. Installs and manages versioned `bin/tess` +
   `std/` toolchains under `$TESSUP_HOME` (default `~/.tess`), exposes a
@@ -5755,14 +5763,15 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
 #### Dev Builds (`min` vs `tess`) & `tess lsp`
 
 - **Fast minimal compiler (`tess build min`, `.targets.min`):** Produces
-  `tess-out/bin/tess-min` with embedded QBE 1.3 (`libtess_qbe.a`) and `tess lsp`
-  with zero Rust/Cargo or C++ requirement. Commands requiring Wasmtime
-  (`run`/`test` on `wasm32`, `repl`, `dump wat`, `--sandbox` build scripts) exit
-  with status `2` and point to `./tess-out/bin/tess build`.
+  `tess-out/bin/tess-min` with the pure-Tess Native SSA backend and `tess lsp`
+  with zero Rust/Cargo, zero C++ requirement, and zero external C codegen libraries.
+  Commands requiring Wasmtime (`run`/`test` on `wasm32`, `repl`, `dump wat`,
+  `--sandbox` build scripts) exit with status `2` and point to
+  `./tess-out/bin/tess build`.
 - **Production compiler (`tess build`, `.targets.tess`):** Produces
-  `tess-out/bin/tess` with embedded QBE 1.3 + Wasmtime v51 + `tess lsp`;
+  `tess-out/bin/tess` with Native SSA + Wasmtime v51 + `tess lsp`;
   `tess build dist` packages this binary as `bin/tess` alongside `std/` and
-  verifies native QBE, native C11, Wasm32 execution, SPIR-V, and `tess lsp` in
+  verifies native SSA, native C11, Wasm32 execution, SPIR-V, and `tess lsp` in
   isolation from `/tmp`.
 - **LSP (`tess lsp`):** Invoked directly as a subcommand of `tess`, sharing the
   exact same `package.tess` discovery and Tier 1 NbE metadata loader as the CLI.
@@ -5778,12 +5787,11 @@ and zero shell scripts):
   Bootstrapping from scratch on any POSIX host requires only a C11 compiler
   (`${CC:-cc}`), `ar`, and `xz`: compile `tess0.c.xz` to
   `tess-out/bin/tess-stage0`, then run `./tess-out/bin/tess-stage0 build min`
-  (which automatically falls back to `--backend=c` during Stage 0, builds
-  `tess-out/lib/libtess_qbe.a`, and compiles `tess-out/bin/tess-min` with embedded
-  QBE 1.3 and `tess lsp`).
+  (which compiles `tess-out/bin/tess-min` directly via the self-hosted Native
+  SSA backend with `tess lsp` and zero external codegen dependencies).
 - **3-stage fixed-point verification (`tess build bootstrap -Dfixed-point-only=true` / `tess build bootstrap-all`):**
   Compiles `Stage 0 -> Stage 1 -> Stage 2 -> Stage 3` and proves byte-for-byte
-  identity between Stage 2 and Stage 3 emitted QBE IL (`.ssa`), runtime
+  identity between Stage 2 and Stage 3 emitted Native SSA IR (`.ssa`), runtime
   companion (`_rt.c`), and compiled `.text` machine code.
 
 ### Exit Codes
@@ -5993,7 +6001,7 @@ phases:
 
 Saving an unchanged file that was opened without MIR still runs MIR lowering
 once (`snap.mir_checked_version != doc.version`); subsequent saves without edits
-are no-ops. Backend, codegen, and linker diagnostics (QBE/Wasm/SPIR-V lowering,
+are no-ops. Backend, codegen, and linker diagnostics (Native SSA/Wasm/SPIR-V lowering,
 GPU SPIR-V verifier, C linker symbols) are not run by the LSP; use `tess check`
 or `tess build` for those.
 
