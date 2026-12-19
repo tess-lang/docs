@@ -134,7 +134,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [`/math/*` — Math Constants, Float Ops & Integer Helpers](#math--math-constants-float-ops--integer-helpers)
   - [`/c/*` — C ABI Interop & Allocator](#c--c-abi-interop--allocator)
   - [`/asset/*` — Pure-Tess Declarative Data Files, Zero-Copy Relative Types & `.tesspack`](#asset--pure-tess-declarative-data-files-zero-copy-relative-types--tesspack)
-  - [`/gpu/*` — SPIR-V Barriers, Sampling, Inline Shader Reflection & Math Aliases](#gpu--spir-v-barriers-sampling-inline-shader-reflection--math-aliases)
+  - [`/gpu/*` — SPIR-V Barriers, Sampling & Inline Shader Reflection](#gpu--spir-v-barriers-sampling--inline-shader-reflection)
   - [`/unicode/*` — Unicode 18.0.0 Encoding, Properties, Width, Graphemes & Normalization](#unicode--unicode-1800-encoding-properties-width-graphemes--normalization)
   - [`/str/*` — Strings, ASCII & Numeric Parsing/Formatting](#str--strings-ascii--numeric-parsingformatting)
   - [`/io/*` — Algebraic Byte-Stream Effects (`In` / `Out`) & Value Formatting](#io--algebraic-byte-stream-effects-in--out--value-formatting)
@@ -2910,17 +2910,17 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
 - **Structural descriptors & type queries:**
   - Prelude descriptor types: `/refl/FieldInfo` (`name`, `ty`, `offset`,
     `bit_offset`, `has_default`), `/refl/VariantInfo` (`name`, `ty`,
-    `discriminant`), and `/refl/TypeInfo` (tagged union covering `int_info`,
-    `float_info`, `bool`, `unit`, `never`, `struct_info`, `union_info`,
-    `enum_info`, `array_info`, `vec_info`, `slice_info`, `buffer_info`,
-    `ptr_info`, `opt_info`, `newtype_info`, `fun_info`, `opaque_info`,
-    `comptime_info`).
+    `discriminant`), and `/refl/TypeInfo` (tagged union covering `int`,
+    `float`, `bool`, `unit`, `never`, `struct`, `union`,
+    `enum`, `array`, `vec`, `slice`, `buffer`,
+    `ptr`, `opt`, `newtype`, `fun`, `opaque`,
+    `comptime`).
   - `/refl/typeInfo T -> /refl/TypeInfo`, `/refl/typeName T -> String`,
     `/refl/fields T -> Pack`, `/refl/variants T -> Pack`,
     `/refl/underlying T -> Type` (transparently value-convertible with `T`),
     `/refl/implements Iface T -> Bool`, `/refl/mapRow pack fn -> Row`,
     `/refl/packLen pack -> Nat`, `/refl/packGet pack idx -> Any`.
-  - Standard library helpers (`std/refl.tess`): `/refl/fieldCount T`,
+  - Base library helpers (`base/refl.tess`): `/refl/fieldCount T`,
     `/refl/variantCount T`, `/refl/hasField T 'name`,
     `/refl/fieldConstraints T C`, `/refl/variantConstraints T C`.
 - **Typed runtime projection & construction:**
@@ -2974,7 +2974,7 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
 - **Native ABI (`x86_64` / `aarch64`):** Follows the platform SysV AMD64 /
   AAPCS64 C ABI across both native backends:
   - **Native SSA (default, `--backend=native`):** Lowers Runtime MIR directly
-    into standalone freestanding `ssa/` IR (built on `isa/`), performs pruned
+    into standalone freestanding `granite/` IR (built on `mica/`), performs pruned
     SSA construction, GVN/DCE/LICM/SCCP, Braun-Hack SSA two-phase register
     allocation, and direct ELF64 / Mach-O 64 / COFF-PE64 machine-code object
     emission matching exact SysV AMD64, Win64, and AAPCS64 C ABIs, lowering
@@ -3120,7 +3120,7 @@ Every Tess module receives:
    1. **Built-in compiler intrinsic namespaces (10):** `/instr`, `/refl`,
       `/attr`, `/ctrl`, `/mem`, `/host`, `/ops`, `/unsafe`, `/math`,
       `/comptime`. (`/testing` is a pure standard-library module in
-      `std/testing.tess`.)
+      `base/testing.tess`.)
    2. **Standard library modules (18, `std/*.tess`):** `/bits`, `/build`, `/c`,
       `/ctrl`, `/fs`, `/gpu`, `/hash`, `/host`, `/io`, `/json`, `/math`, `/mem`,
       `/ops`, `/process`, `/refl`, `/str`, `/testing`, `/time` — resolved on
@@ -3262,7 +3262,7 @@ for the complete applicability matrix and validation rules.
 
 ### `/ctrl/*` — Control Flow, Errors & Standard Effects
 
-Combines compiler intrinsics with `std/ctrl.tess`.
+Combines compiler intrinsics with `base/ctrl.tess`.
 
 #### `/ctrl` Compiler Intrinsics
 - `Unwind : Effect(E: Type)` — built-in exception unwinding effect.
@@ -3302,7 +3302,7 @@ Combines compiler intrinsics with `std/ctrl.tess`.
 
 ### `/mem/*` — Memory, Slices, Alignment & Containers
 
-Combines compiler intrinsics with the `/mem` standard library module (`std/mem.tess`).
+Combines compiler intrinsics with the `/mem` standard library module (`base/mem.tess`).
 
 #### `/mem` Compiler Intrinsics
 - `Read : Effect(R: Region)`, `Write : Effect(R: Region)`,
@@ -3360,28 +3360,28 @@ Combines compiler intrinsics with the `/mem` standard library module (`std/mem.t
 
 ### `/math/*` — Math Constants, Float Ops & Integer Helpers
 
-Combines compiler intrinsics (`min`, `max`) with
-`/math` standard library (`std/math.tess`). All functions are pure (`with []`).
+Defined in `base/math.tess`. All functions are pure (`with []`).
 
 | Category | Exports |
 |---|---|
 | **Constants (`Float`)** | `pi`, `tau`, `e` |
-| **Polymorphic comparisons** | `min`, `max` (intrinsics), `clamp (x: $T, lo: T, hi: T) -> T` |
+| **Polymorphic comparisons** | `min`, `max`, `clamp (x: $T, lo: T, hi: T) -> T` |
 | **Polymorphic float/math wrappers** | `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `rsqrt`, `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `pow`, `fma (a: $T, b: T, c: T) -> T`, `isNan (x: $T) -> Bool`, `isInf (x: $T) -> Bool`, `radians`, `degrees`, `fract`, `lerp`, `mix`, `step`, `smoothstep` |
 | **Generic SIMD linalg (`vec $N $T`)** | `Vec2..4` (`F32`), `DVec2..4` (`F64`), `IVec2..4` (`I32`), `UVec2..4` (`U32`), constructors `vec2..uvec4`, `splat`, `dot`, `lengthSq`, `length`, `distanceSq`, `distance`, `normalize`, `normalizeFast`, `reflect`, `refract`, `cross`, `Mat2`, `Mat3`, `Mat4`, `Quat` |
 | **Integer utilities** | `divCeil (U32, U32) -> U32`, `divCeil64 (U64, U64) -> U64`, `gcd (U32, U32) -> U32`, `lcm (U32, U32) -> U32`, `isPowerOfTwo (n: $T) -> Bool`, `log2Int (U32) -> U32`, `nextPowerOfTwo (U32) -> U32`, `minInt (erase T: Type) -> T`, `maxInt (erase T: Type) -> T` |
 
-### `/bits/*` — Bit-Manipulation & Flag Helpers
+### `/bits/*` — Bit-Manipulation, Alignment, Endian, LEB128 & Byte Cursor
 
-Defined in `std/bits.tess` (all pure `with []`):
+Defined in `base/bits.tess`:
 
 - **Shifts & rotations:** `bshlWrap`, `bshrWrap`, `rotl`, `rotr` (`fun a: $T, b: T -> T`).
-- **Bit counting:** `clz`, `ctz`, `popcnt` (`fun a: $T -> T`).
+- **Bit counting & alignment:** `clz`, `ctz`, `popcnt` (`fun a: $T -> T`), `alignUp` (`fun v: $T, align: T -> T`).
 - **Bitmask flags:** `hasFlag`, `hasAllFlags` (`fun flags: $T, mask: T -> Bool`), `clearFlag` (`fun flags: $T, mask: T -> T`).
+- **Endian & LEB128 codecs:** `readLeU16`/`U32`/`U64`, `writeLeU16`/`U32`/`U64`, `readBeU16`/`U32`/`U64`, `writeBeU16`/`U32`/`U64`, `appendLeU16`/`U32`/`U64`, `appendBeU16`/`U32`/`U64`, `appendUleb128`, `appendSleb128`, and bounds-checked cursor `ByteReader R` (`init`, `remaining`, `isAtEnd`, `readBytes`, `readU8`, `readLeU16`/`U32`/`U64`, `readBeU16`/`U32`/`U64`, `readUleb128`, `readSleb128`).
 
 ### `/hash/*` — Hashing, `Hash` Interface & SHA-256
 
-Defined in `std/hash.tess`:
+Defined in `base/hash.tess`:
 
 - **FNV-1a & mixing:** `fnv_offset`, `fnv_prime`, `mixU64`, `fnvMixByte`, `fnvMixU32`, `fnvMixU64`, `fnv1aBytes` (`with [/mem/Read R]`), `fnv1aValue`.
 - **`Hash` interface:** `hash : fun self: Self -> U64` (used by `/mem/HashMap`), with built-in instances for scalars and slices.
@@ -3389,7 +3389,7 @@ Defined in `std/hash.tess`:
 
 ### `/c/*` — C ABI Interop & Allocator
 
-Defined in `std/c.tess` for native C FFI (`external "c"`):
+Defined in `base/c.tess` for native C FFI (`external "c"`):
 
 - **Types & raw libc imports:** `CStr` (`opt ptr 'C buffer [/attr/sentinel 0] U8`), `malloc`, `calloc`, `realloc`, `free`, `memcpy`, `memset`, `memcmp`, `strlen`, `strcmp`, `puts`.
 - **Pointer & C-string helpers:** `asCPtr`, `asCOpaque`, `cStr`, `cStrToSlice`, `cStrEql`.
@@ -3397,7 +3397,7 @@ Defined in `std/c.tess` for native C FFI (`external "c"`):
 
 ### `/asset/*` — Pure-Tess Declarative Data Files, Zero-Copy Relative Types & `.tesspack`
 
-Defined in `std/asset.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
+Defined in `base/asset.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
 
 - **Pure-Tess data files (`*.data.tess`, `*.asset.tess`, unifying `package.tess` and `*.bindgen.tess`):** Consist of zero or more leading pure `=` bindings (module aliases, constants, pure helpers) followed by a single root expression. Strict data purity forbids `external`, `shared`, escaping `local` places, runtime effects, and non-data root types (`ptr`, `slice`, `buffer`, `USize`/`ISize`, closures, untagged unions, comptime kinds, or untyped `Table` on typed asset files). String literals `"..."`, list literals `[...]`, and `"res://..."` URI literals check directly against `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T` (and single-level `opt` wrappers thereof). Supported natively by `tess check`, `tess fmt`, `tess pack`, `tess lsp` (hover, go-to-definition, multi-line field/tag completion, manifest key completion, and diagnostics), `/build/Builder.addAssetPack`, and `/tess/embed` (`compileDataFile`, `compileDataSource`, `compileAssetPack`).
 - **Target-neutral 8-byte types:**
@@ -3406,18 +3406,17 @@ Defined in `std/asset.tess` (freestanding across `x86_64`, `aarch64`, and `wasm3
   - `RelStr` (`newtype struct { .rel_off: I32, .len: U32 }`, 8 bytes, align 4) and `RelSlice T` (`newtype struct { .rel_off: I32, .len: U32 }`, 8 bytes, align 4): self-relative byte-offset pointers (`asSlice`, `asSliceChecked`, `get`) whose `/refl/layoutHash` discriminates element type `T`.
 - **`.tesspack` v1 binary format & `PackView R`:** Canonical little-endian bundle with a 32-byte header (`"TESSPACK"`, version `1`, flags `0`, `entry_count`, `dir_offset`, `total_size`, `max_align`), a 40-byte-per-entry directory sorted by `(path_hash, path)`, NUL-terminated path table, and `data_align`-aligned payloads. `PackView.open` validates the header and directory in place with zero allocations; `getTyped T path` and `getTypedByHandle T h` verify `kind == .typed_data`, `/refl/layoutHash T`, root size, and in-memory alignment before returning a zero-copy `ptr R T`.
 
-### `/gpu/*` — SPIR-V Barriers, Sampling, Inline Shader Reflection & Math Aliases
+### `/gpu/*` — SPIR-V Barriers, Sampling & Inline Shader Reflection
 
-Defined in `std/gpu.tess` for standalone and inline `spirv32` / `spirv64` shaders:
+Defined in `base/gpu.tess` for standalone and inline `spirv32` / `spirv64` shaders (vector types, constructors `vec2`..`uvec4`, and vector math live directly in `/math/*`):
 
-- **Synchronization & textures:** `workgroupBarrier`, `storageBarrier`, `Image2D`, `Sampler`, `sample2d`.
+- **Synchronization, pointers & textures:** `workgroupBarrier`, `storageBarrier`, `DevicePtr`, `DeviceBuf`, `Image2D`, `Sampler`, `sample2d`.
 - **Inline shader reflection & erasure:** `ShaderTarget`, `ShaderStage`, `BindingKind`, `StageDesc`, `BindingDesc`, `PushConstantDesc`, runtime `ShaderBlob` (`name`, `target`, `spirv: ptr 'Constant slice U32`, `stages`, `bindings`, `push_constant`, `manifest_json`, `spv_hash`), and comptime-typed `Shader PC BindingTypeFn HasBindingFn HasStageFn` (`PushConstant`, `bindingType set bind`, `hasBinding set bind`, `hasStage stage`, `.blob`, plus implicit `Shader <: ShaderBlob`).
 - **Inline `shader [attrs].` units:** Hard keyword `shader` (auto-degrades after `.`, `'`, `/`) opens a lexical child scope inheriting enclosing pure structs/constants/helpers while rejecting CPU/Wasm runtime captures. Defaults to `.spirv32` (opt-in `[/attr/target .spirv64]`), lowers through the GPU pipeline (`optimizeForGpu` → `verify_gpu` → `spv/emitter` → `spv/manifest`) with original source spans, materializes 4-byte-aligned SPIR-V words and reflection tables as `'Constant` data segments, and registers public/named inline shaders in the `tess.shaders` (`TSSH` v1) Wasm custom section and `.tess-abi.json` `"shaders"` summary.
-- **Shader math aliases:** Thin compatibility re-exports (`vec2`..`uvec4`, `dot2`..`dot4`, `length2`..`length4`, `normalize2`..`normalize4`, `cross`, `mix3`, `reflect3`, `refract3`, `fract`, `step`, `smoothstep`) delegating directly to `/math/*`.
 
 ### `/unicode/*` — Unicode 18.0.0 Encoding, Properties, Width, Graphemes & Normalization
 
-Defined in `std/unicode.tess` with compact 3-stage lookup tables generated from the official Unicode 18.0.0 UCD (`tess build unicode-gen`):
+Defined in `base/unicode.tess` with compact binary 3-stage lookup tables (`base/unicode_data/*.bin`, embedded via `/comptime/embedFile`) generated from the official Unicode 18.0.0 UCD (`tess build unicode-gen`):
 
 - **UTF-8 & UTF-16:** `unicode_version`, `isScalar`, `DecodedCp`, `utf8SeqLen`, `utf8CodepointLen`, `decodeUtf8`, `encodeUtf8`, `appendUtf8`, `isValidUtf8`, `countCodepoints`, `Utf8Iter` / `utf8Iter`, `isSurrogate`/`isHighSurrogate`/`isLowSurrogate`, `decodeSurrogatePair`, `utf16LenForCodepoint`, `utf16Len`, `encodeUtf16`, `decodeUtf16`.
 - **Categories & properties:** `GeneralCategory` (all 30 UCD categories), `generalCategory`, `isXidStart`, `isXidContinue`, `isWhitespace`, `isDefaultIgnorable`, `isControl` (`C*`), `isLetter`, `isUppercase`, `isLowercase`, `isTitlecase`, `isMark`, `isNumber`, `isDecimalDigit`, `isPunctuation`, `isSymbol`, `isSeparator`, plus ASCII radix helpers.
@@ -3426,20 +3425,20 @@ Defined in `std/unicode.tess` with compact 3-stage lookup tables generated from 
 
 ### `/str/*` — Strings, ASCII & Numeric Parsing/Formatting
 
-Defined in `std/str.tess`:
+Defined in `base/str.tess`:
 
 | Category | Exports | Effects |
 |---|---|---|
 | **Allocation** | `concat (R, a, b)` (`-> ptr R slice U8`, caller frees via `/mem/free`) | `[/mem/Read R1, /mem/Read R2, /mem/ReadWrite R, /mem/Alloc R, /ctrl/Err]` |
 | **Queries** | `len`, `isEmpty` (`[]`); `eql`, `cmp`, `startsWith`, `endsWith`, `indexOf`, `contains` (`[/mem/Read R1, /mem/Read R2]`); `indexOfByte` (`[/mem/Read R]`) | See left |
-| **ASCII (`U8`)** | `isDigit`, `isHexDigit`, `isUpper`, `isLower`, `isAlpha`, `isAlphanumeric`, `isWhitespace`, `toLower`, `toUpper` | `[]` |
+| **ASCII (`U8`)** | `isDigit`, `isHexDigit`, `hexDigitLower`, `hexDigitUpper`, `parseHexDigit`, `isUpper`, `isLower`, `isAlpha`, `isAlphanumeric`, `isWhitespace`, `toLower`, `toUpper` | `[]` |
 | **Trimming** | `trimStart`, `trimEnd`, `trim` (`ptr R slice U8 -> ptr R slice U8`) | `[/mem/Read R]` |
 | **Checked numeric parsing** | `parseU32`, `parseU64`, `parseI32`, `parseI64`, `parseHexU64`, `parseF64` (`ptr R slice U8 -> U32/U64/I32/I64/F64`) — unwinds `/ctrl/Reject` on empty input, invalid syntax, or overflow | `[/mem/Read R, /ctrl/Reject]` |
 | **Buffer formatting** | `formatInt`, `formatUInt`, `formatHex`, `formatI256`, `formatU256`, `formatF64` (`fun buf: ptr $R slice U8, v: ... -> ptr R slice U8`) — stack-buffer formatting into caller buffer; unwinds `/ctrl/Reject` if `buf` is too small | `[/mem/ReadWrite R, /ctrl/Reject]` |
 
 ### `/io/*` — Algebraic Byte-Stream Effects (`In` / `Out`) & Value Formatting
 
-Defined in `std/io.tess`:
+Defined in `base/io.tess`:
 
 - **Split symbol-tagged ambient stream effects:**
   - `In (Tag: Symbol)` (`readChunk : fun (max_len: U8) -> Chunk`) and
@@ -3469,7 +3468,7 @@ Defined in `std/io.tess`:
 
 ### `/fs/*` — Split Effect-First Filesystem (`FsRead` / `FsWrite`)
 
-Defined in `std/fs.tess`:
+Defined in `base/fs.tess`:
 
 - **Split ambient capability effects:**
   - `FsRead (R: Region)` (`statRaw`, `openReadRaw`, `readRaw`, `closeReadRaw`,
@@ -3507,7 +3506,7 @@ Defined in `std/fs.tess`:
 
 ### `/process/*` — Effect-First Subprocess Execution
 
-Defined in `std/process.tess`:
+Defined in `base/process.tess`:
 
 - **Ambient capability effect:** `Process (R: Region)` with `runRaw` (exit code)
   and `runCaptureRaw` (exit code + captured stdout/stderr into region `R`).
@@ -3524,7 +3523,7 @@ Defined in `std/process.tess`:
 
 ### `/time/*` — 128-bit Monotonic & Wall-Clock Time
 
-Defined in `std/time.tess` with overflow-free `I128` nanosecond precision (handling dates far before 1970 and well past 2262 without UB):
+Defined in `base/time.tess` with overflow-free `I128` nanosecond precision (handling dates far before 1970 and well past 2262 without UB):
 
 - **Value types:**
   - `Duration` (signed `I128` nanoseconds): `zero`, `fromNs`, `fromUs`, `fromMs`,
@@ -3543,7 +3542,7 @@ Defined in `std/time.tess` with overflow-free `I128` nanosecond precision (handl
 
 ### `/thread/*` — Multi-Threading, Atomics, Sync Primitives & Thread Affinity
 
-Defined in `std/thread.tess` on top of C11 atomics, POSIX/Win32 OS threads, and kernel futex primitives (`SYS_futex` on Linux, 64-bucket `pthread_cond`/`SRWLOCK` fallback on macOS/Windows):
+Defined in `base/thread.tess` on top of C11 atomics, POSIX/Win32 OS threads, and kernel futex primitives (`SYS_futex` on Linux, 64-bucket `pthread_cond`/`SRWLOCK` fallback on macOS/Windows):
 
 - **Atomics:** `MemoryOrder` (`.relaxed`, `.acquire`, `.release`, `.acq_rel`, `.seq_cst`), `CasResult T`, `atomicFence`, and `Atomic T` (`newtype private T` for 1/2/4/8-byte scalars and thin pointers with `.init`, `.load`, `.store`, `.swap`, `.compareExchange`, `.tryCompareExchange`, `.fetchAdd`, `.fetchSub`, `.fetchAnd`, `.fetchOr`, `.fetchXor`).
 - **Futex-backed synchronization:** `futexWait`, `futexWake`, `Mutex T` (`.withLock`, `.tryWithLock`, `.lockRaw`/`.unlockRaw`, unlocking automatically on `unwind`), `Condvar` (`.wait`, `.waitTimeout`, `.notifyOne`, `.notifyAll`), `RwLock T` (`.withRead`, `.withWrite`), `Once` (`.callOnce`, `.isCompleted`), `Barrier` (`.wait`), `Semaphore` (`.acquire`, `.tryAcquire`, `.release`), and bounded MPMC `Channel R T` (`.init`, `.deinit`, `.send`, `.trySend`, `.recv`, `.tryRecv`, `.close`, `.isClosed`).
@@ -3552,7 +3551,7 @@ Defined in `std/thread.tess` on top of C11 atomics, POSIX/Win32 OS threads, and 
 
 ### `/async/*` — Colorless Async I/O & Structured Concurrency
 
-Defined in `std/async.tess` on top of one-shot `/ctrl/Cont` effects and OS readiness polling (`poll`/`epoll`/`kqueue`):
+Defined in `base/async.tess` on top of one-shot `/ctrl/Cont` effects and OS readiness polling (`poll`/`epoll`/`kqueue`):
 
 - **Colorless `Async` effect:** `FdWait`, `SuspendReason` (`.yield_now`, `.sleep_until`, `.fd_read`, `.fd_write`), `WakeResult` (`.ready`, `.timed_out`, `.cancelled`), `Async` effect (`suspend`), `AsyncEffects`, `yieldNow`, `sleep`, `sleepUntil`, `waitReadable`, `waitWritable`, and composable `withTimeout` (abandons `/ctrl/Cont` on timeout so `defer` and `unwind defer` execute cleanly).
 - **Executors & structured concurrency:** `blockOn` (zero-allocation single-task event loop preserving caller `Affinity`), `Nursery R` / `nursery` (cancels and wakes sibling tasks on failure, triggering `unwind defer` via continuation abandonment, and joins all children on exit), `race`, `join2`, and `ThreadPool R` (fixed worker pool over `/thread/Channel`).
@@ -3560,7 +3559,7 @@ Defined in `std/async.tess` on top of one-shot `/ctrl/Cont` effects and OS readi
 
 ### `/json/*` — Streaming Scanner, Flat DOM & Writer
 
-Defined in `std/json.tess`:
+Defined in `base/json.tess`:
 
 - **Pull scanner (zero-allocation):** `Scanner R` / `scanner src`, `Token`,
   `TokenKind`, `.next ()`, and iterative `.skipValue ()` (64-level nesting
@@ -3577,7 +3576,7 @@ Defined in `std/json.tess`:
 
 ### `/ext/*` — Extension ABI Manifests, Capability Policies & Hook Chains
 
-Defined in `std/ext.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
+Defined in `base/ext.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`):
 
 - **Wasm custom section readers:** `readCustomSection` (pure-Tess LEB128 Wasm binary parser), `readAbiSection` (`"tess.abi"`), `readShadersSection` (`"tess.shaders"`), `readModSection` (`"tess.mod"`), `ShaderSectionEntry`, `decodeShadersSection`, and `extractShadersFromWasm` (zero-copy decoding of `TSSH` v1 inline shaders).
 - **Schema v1/v2 ABI manifest (`AbiManifest R`):** `parse`, `parseFromWasm`, `parseFromWasmOrJson`, `findExport`, `findImport`, `findCapability`, `findMemory`, `findShader`, `hasLifecycle`. Captures `"capabilities"`, `"memories"`, `"exports"`, `"imports"`, `"shaders"`, composite `layout_hash`, and standardized `"lifecycle"` hooks (`on_load`, `on_unload`, `on_reload`, `export_state`, `import_state`, compat `on_init`).
@@ -3587,7 +3586,7 @@ Defined in `std/ext.tess` (freestanding across `x86_64`, `aarch64`, and `wasm32`
 ### `/testing/*` — Test Assertions
 
 Combines compiler intrinsics (`expect`, `expectEqual`) with
-`/testing` (`std/testing.tess`). All assertions unwind `/ctrl/Error` on
+`/testing` (`base/testing.tess`). All assertions unwind `/ctrl/Error` on
 failure.
 
 | Export | Signature | Effects |
@@ -3603,7 +3602,7 @@ failure.
 ### `/host/*` — Host Runtime, Dynamic Loading & Capability-Gated I/O
 
 Combines compiler intrinsic `Interop : Effect` with
-`/host` (`std/host.tess`). See
+`/host` (`base/host.tess`). See
 [Embedded Host Runtime (`tess_rt`) & Capability Model](#embedded-host-runtime-tess_rt--capability-model)
 for host ABI and capability flags.
 
@@ -3633,7 +3632,7 @@ for host ABI and capability flags.
 
 ### `/build/*` — Tier 2 Build Script API
 
-Defined in `std/build.tess` for `.build = "build.tess"` (or
+Defined in `base/build.tess` for `.build = "build.tess"` (or
 `.build = "build/main.tess"`) scripts linked from `package.tess`
 ([Hybrid Evaluation Model](#hybrid-evaluation-model)). Supports both the
 default **native cached DAG build runner** (works in zero-dependency core
@@ -3691,7 +3690,7 @@ Optimized Runtime MIR                   GPU-Optimized Runtime MIR               
   ▼  verifyModule                         ▼  verifyGpuModule                      ▼  verifyModule
 Verified Runtime MIR                    GPU-Legal Runtime MIR                   Verified Runtime MIR
   │                                       │                                       │
-  ▼  Wasm32 Emitter                       ▼  SPIR-V Emitter                       ├─ default (`--backend=native`): Native SSA Backend (`ssa/` + `isa/`)
+  ▼  Wasm32 Emitter                       ▼  SPIR-V Emitter                       ├─ default (`--backend=native`): Native SSA Backend (`granite/` + `mica/`)
 Wasm32 Binary (multi-mem+EH+WasmFX+SIMD) SPIR-V 1.6 Binary (`.spv`)              │    → SSA IR (`.ssa`) → Direct `.o`/`.obj` (ELF64/Mach-O/COFF)
   │                                       │                                       │    → thin runtime `.c` + `${CC:-cc}` linker
   ▼  wasm-opt [none|O1..Oz]               ▼  spirv-opt [none|O|Os]                └─ opt-in (`--backend=c`): C11 Emitter
@@ -3707,7 +3706,7 @@ Final `.wasm` Binary                    Final `.spv` Binary                     
   and native C compilation uses `-O0 -g`. This keeps MIR, WAT, SPIR-V, SSA IR,
   and C dumps directly readable and predictable for debugging.
 - **Zero external dependencies in the core backend:** The MIR optimizer and all
-  four codegen backends (`wasm32`, `spirv`, `native` SSA + `isa/`, and `c`) are
+  four codegen backends (`wasm32`, `spirv`, `native` SSA + `mica/`, and `c`) are
   100% pure Tess and compile cleanly to freestanding `wasm32` for the browser
   Playground (`tess.wasm`, zero imports) and zero-dependency `tess-min` CLI
   builds—no external C compiler backend, assembler, or vendored C codegen
@@ -4365,14 +4364,14 @@ wave_shader = shader.
 
 **Default native backend** for `--target=native|x86_64|x86_64-windows|aarch64`
 (selectable explicitly via `--backend=native` or `.backend = "native"` in
-`package.tess`), built on the standalone freestanding `ssa/` compiler backend
-and `isa/` instruction encoder (`x86_64` and `aarch64`), lowering any closed,
+`package.tess`), built on the standalone freestanding `granite/` compiler backend
+and `mica/` instruction encoder (`x86_64` and `aarch64`), lowering any closed,
 verified Runtime MIR module into a direct native object file (`.o`/`.obj`) plus
 a thin `runtime_c` companion:
-- `ssa_module` / direct object bytes: lowers Runtime MIR into `ssa/` basic-block
+- `ssa_module` / direct object bytes: lowers Runtime MIR into `granite/` basic-block
   SSA IR with block parameters, runs pruned SSA `mem2reg`, SCCP, GVN, DCE
   (including dead block-parameter pruning), LICM, and Braun-Hack SSA two-phase
-  register allocation, then encodes machine code via `isa/` directly into
+  register allocation, then encodes machine code via `mica/` directly into
   **ELF64** (Linux/BSD, with DWARF `.eh_frame` CIE/FDE and PIC `.data.rel.ro`
   support), **Mach-O 64** (macOS), or **COFF/PE64** (Windows, with Win64 SEH
   `.pdata`/`.xdata` unwind tables and 4 KiB `__chkstk` stack probing) without
@@ -4406,7 +4405,7 @@ Native ABI rules:
   `tess_f16_to_f32`/`tess_f32_to_f16`); `F32` → `f32`; `F64` → `f64`.
 - **Exact platform C-ABI aggregate classification:** Every by-value aggregate
   (`struct`, `union`, `slice`, `closure`, `array`, `vec`, tagged `opt`,
-  `int > 64b`, `F128`) is registered in `ssa/` with exact `DataLayout` fields
+  `int > 64b`, `F128`) is registered in `granite/` with exact `DataLayout` fields
   and classified per target ABI so `external "c"` calls match host C compilers
   identically:
   - **SysV AMD64 (`x86_64` Linux/macOS):** Eightbyte classification (`INTEGER`
@@ -4442,10 +4441,10 @@ Lowering and codegen rules:
 - **SSA & stack-slot allocation:** Addressable MIR `StackSlot`s allocate a
   single aligned frame buffer (with dynamic pointer alignment
   `(raw + align - 1) & ~(align - 1)` when `align > 16`). Non-addressable MIR
-  `LocalId`s allocate per-local slots promoted to pruned SSA values by `ssa/`'s
+  `LocalId`s allocate per-local slots promoted to pruned SSA values by `granite/`'s
   `mem2reg` pass even in functions containing `try_table` (no `setjmp`/`longjmp`).
 - **Mid-end optimization & Braun-Hack SSA register allocation:** In optimized
-  builds (`release-safe` / `release-fast`), `ssa/` runs pruned SSA `mem2reg`,
+  builds (`release-safe` / `release-fast`), `granite/` runs pruned SSA `mem2reg`,
   SCCP, GVN, DCE (with dead block-parameter pruning), and LICM before
   **Braun-Hack SSA two-phase register allocation** (Min-algorithm SSA spilling
   + chordal-graph coloring + parallel-move resolution using dedicated cycle-break
@@ -4453,7 +4452,7 @@ Lowering and codegen rules:
 - **Direct instruction lowering & object encoding:** Native wrapping/bitwise/
   shift/float instructions, `switch_int` branch chains, XMM-unrolled small
   constant `memcpy`, direct/indirect calls, closures (`{ fn_ptr, env_ptr }`),
-  and unmangled `external "c"` calls are encoded directly via `isa/` into
+  and unmangled `external "c"` calls are encoded directly via `mica/` into
   relocatable ELF64 / Mach-O 64 / COFF-PE64 objects (both small and PIC code
   models for executables, static archives, and shared libraries). Trapping/
   checked/saturating arithmetic, 128-bit integer and `F128` ops, `F16`
@@ -4484,9 +4483,9 @@ Lowering and codegen rules:
   behavioral parity between them.
 - **Pure-Tess compilation pipeline (zero external assembler):**
   - Maps Tess target + OS (`TargetOs`: `.host`, `.linux`, `.macos`, `.windows`)
-    to the `ssa/` target (`x86_64-linux-elf`, `x86_64-macos-macho`,
+    to the `granite/` target (`x86_64-linux-elf`, `x86_64-macos-macho`,
     `x86_64-windows-coff`, `aarch64-linux-elf`, `aarch64-macos-macho`), compiles
-    MIR → `ssa/` → `.o`/`.obj` directly in-process, and links the emitted object
+    MIR → `granite/` → `.o`/`.obj` directly in-process, and links the emitted object
     with the precompiled cached `libtess_rt_<hash>.a` and thin `.rt.c` companion
     to produce executables, `.a` static libraries, or `.so`/`.dylib`/`.dll`
     shared libraries.
@@ -4817,7 +4816,7 @@ four principles:
 3. **Self-contained, single-binary release:** The shipped release `tess` binary
    (packaged via `tess build dist` / `tess build release` and installed by
    `tessup`) is a single relocatable executable alongside `std/`. It statically
-   embeds the self-hosted Native SSA backend (`ssa/` + `isa/`), the LSP 3.17
+   embeds the self-hosted Native SSA backend (`granite/` + `mica/`), the LSP 3.17
    server (`tess lsp`), Wasmtime v51, in-process Wasm validation (`wasmparser`),
    in-process WAT disassembly (`wasmprinter`), and a pure-Tess POSIX raw-mode
    terminal line editor for `tess repl`. For fast local compiler development and
@@ -5751,7 +5750,7 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
 #### Single-Binary Release & `tessup` Toolchain Manager
 
 - **Release `tess` (`tess build dist` / `tess build release`):**
-  Embeds the pure-Tess Native SSA backend (`ssa/` + `isa/`) and links
+  Embeds the pure-Tess Native SSA backend (`granite/` + `mica/`) and links
   `deps/wasmtime/` (Rust staticlib shim backed by **`wasmtime` v51**,
   **`wasmparser`**, and **`wasmprinter`**) into a single relocatable executable
   `bin/tess` shipped alongside `std/`, `LICENSE`, and `THIRD_PARTY_NOTICES.txt`.
@@ -5913,7 +5912,7 @@ For each analyzed document:
 3. **Stdlib root precedence:** Runtime configuration
    (`workspace/didChangeConfiguration` / `initializationOptions.stdlibRoot`) →
    `--stdlib-root` / `TESS_STDLIB_ROOT` → auto-detection of
-   `<workspace_root>/std` (probing `std/ctrl.tess`) → auto-discovered `std/`
+   `<workspace_root>/base` (probing `base/ctrl.tess`) → auto-discovered `base/`
    relative to the `tess` binary.
 
 #### Cross-File Virtual Overlays

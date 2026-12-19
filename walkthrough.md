@@ -698,7 +698,7 @@ A Tess project is configured by a declarative `package.tess` file — a pure com
 
 Within `src/`, modules resolve package-local paths via `~/...` and sibling/parent modules via `../...`. Top-level bindings default to `protected` (visible across the current package); mark external APIs `public` and module internals `private`.
 
-> **Custom Build Scripts (`build.tess`):** For native cached DAG build steps (`/build/*`), multi-file build packages, vendored C/C++/Cargo dependencies, deterministic code generation, and `--sandbox` Wasmtime builds, see the **[Build System Guide (`std/build`)](build-guide.md)**.
+> **Custom Build Scripts (`build.tess`):** For native cached DAG build steps (`/build/*`), multi-file build packages, vendored C/C++/Cargo dependencies, deterministic code generation, and `--sandbox` Wasmtime builds, see the **[Build System Guide (`base/build`)](build-guide.md)**.
 
 ### Inline Shaders & Declarative Assets
 

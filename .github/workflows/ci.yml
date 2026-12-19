@@ -27,17 +27,23 @@ jobs:
           repository: tess-lang/tess
           path: tess
 
-      - name: Checkout isa
+      - name: Checkout base
         uses: actions/checkout@v4
         with:
-          repository: tess-lang/isa
-          path: isa
+          repository: tess-lang/base
+          path: base
 
-      - name: Checkout ssa
+      - name: Checkout mica
         uses: actions/checkout@v4
         with:
-          repository: tess-lang/ssa
-          path: ssa
+          repository: tess-lang/mica
+          path: mica
+
+      - name: Checkout granite
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/granite
+          path: granite
 
       - name: Checkout stage0 seed
         uses: actions/checkout@v4
@@ -45,11 +51,11 @@ jobs:
           repository: tess-lang/stage0
           path: stage0
 
-      - name: Checkout kit
+      - name: Checkout grout
         uses: actions/checkout@v4
         with:
-          repository: tess-lang/kit
-          path: kit
+          repository: tess-lang/grout
+          path: grout
 
       - name: Bootstrap tess core compiler
         shell: bash
@@ -66,7 +72,7 @@ jobs:
           import pathlib, re, subprocess, tempfile, sys
 
           tess_bin = str(pathlib.Path("tess/tess-out/bin/tess-min").resolve())
-          std_dir = str(pathlib.Path("tess/std").resolve())
+          std_dir = str(pathlib.Path("base").resolve())
           checked = 0
           failed = 0
 
@@ -94,20 +100,20 @@ jobs:
               sys.exit(1)
           PY
 
-      - name: Verify docs/std/ matches tess doc --stdlib
+      - name: Verify docs/base/ matches tess doc --base
         shell: bash
         run: |
           tmp_std="$(mktemp -d)"
           trap 'rm -rf "$tmp_std"' EXIT
-          ./tess/tess-out/bin/tess-min doc --stdlib --stdlib-root tess/std -o "$tmp_std"
-          diff -ruN docs/std "$tmp_std"
+          ./tess/tess-out/bin/tess-min doc --base --stdlib-root base -o "$tmp_std"
+          diff -ruN docs/base "$tmp_std"
 
-      - name: Verify docs/kit/api/ matches tess doc
+      - name: Verify docs/grout/api/ matches tess doc
         shell: bash
         run: |
           tmp_kit="$(mktemp -d)"
           trap 'rm -rf "$tmp_kit"' EXIT
-          ./tess/tess-out/bin/tess-min doc --manifest kit/package.tess --stdlib-root tess/std --title "Tess Kit API Reference" -o "$tmp_kit" \
-            kit/src/app.tess kit/src/asset.tess kit/src/ecs.tess kit/src/gfx.tess \
-            kit/src/host.tess kit/src/mod.tess kit/src/reload.tess kit/src/window.tess
-          diff -ruN docs/kit/api "$tmp_kit"
+          ./tess/tess-out/bin/tess-min doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" -o "$tmp_kit" \
+            grout/src/app.tess grout/src/asset.tess grout/src/ecs.tess grout/src/gfx.tess \
+            grout/src/host.tess grout/src/mod.tess grout/src/reload.tess grout/src/window.tess
+          diff -ruN docs/grout/api "$tmp_kit"

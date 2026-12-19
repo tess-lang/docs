@@ -1,4 +1,4 @@
-# Tess Build System Guide (`std/build`)
+# Tess Build System Guide (`base/build`)
 
 Tess ships a self-contained, zero-external-dependency build system inspired by Zig's `build.zig`, written in Tess itself. Simple projects need only a declarative `package.tess` manifest; projects with code generation, shader compilation, vendored C/C++/Rust dependencies, multi-target outputs, or custom workflows add a `build.tess` (or modular `build/package.tess`) script driven by `/build/*`.
 
@@ -19,7 +19,7 @@ When you run `tess build [step] [-Dkey=val] [-- <args>]`:
 1. **Manifest discovery:** `tess` searches upward from the current directory for `package.tess` (unless `--manifest <path>` or `--no-manifest` is passed).
 2. **Script detection:** If `package.tess` declares `build = "..."` (or `build.tess` / `build/main.tess` exists alongside `package.tess`), `tess` enters **native build-script mode** unless `--no-build-script` is given.
 3. **2-Level SHA-256 build-runner caching:**
-   - **Level 1 (Source fingerprint):** `tess` hashes the build script, every transitively imported module (including `build/*.tess` and `std/build.tess`), the active `tess` compiler binary identity, and the target triple into `.tess-cache/build-runner-<hash>`.
+   - **Level 1 (Source fingerprint):** `tess` hashes the build script, every transitively imported module (including `build/*.tess` and `base/build.tess`), the active `tess` compiler binary identity, and the target triple into `.tess-cache/build-runner-<hash>`.
    - **Level 2 (Cached native runner):** On cache hit, `tess` executes the cached runner binary directly with **zero recompilation overhead**. On cache miss, `tess` compiles a thin entry wrapper around your `build` function once, atomically stores the runner binary, and executes it.
 4. **DAG execution:** The runner builds your step graph via `Builder R`, checks for dependency cycles, and runs the requested step (`"default"` when omitted) or lists all named steps (`--list-steps`).
 
@@ -423,4 +423,4 @@ Sandboxed host primitives enforce path confinement automatically:
 | `tess build --override-dep kit=../kit` | Override a direct or transitive dependency with a local path without editing `package.tess` |
 | `tess pkg fetch \| update \| vendor \| hash \| tree \| verify` | Fetch, update, vendor, hash, inspect, or verify hash-pinned git/tarball dependencies and `package.lock.tess` |
 
-For the complete generated API signatures, see the **[`/build` Standard Library Reference](std/build.md)**.
+For the complete generated API signatures, see the **[`/build` Base Library Reference](base/build.md)**.
