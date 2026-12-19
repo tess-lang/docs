@@ -5034,13 +5034,17 @@ tess <command> [options] [arguments] [-- <passthrough-args...>]
 Rather than ad-hoc combinations of safety and optimization flags, the driver
 defines three named **build modes**:
 
-| Mode | Shorthand | `SafetyMode` | MIR Opt | Emitter Opt | `wasm-opt` | `spirv-opt` | Native (`SSA` / `C11`) | MIR Verify | Export EH Tags | Intended Use |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `debug` (default) | `--debug` | `.safe` | `none` | Off | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/SSA/C debugging |
-| `release-safe` (`--release`) | `--release` | `.safe` | `full` | On | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`) | On | On | Optimized production binaries with safety traps intact |
-| `release-fast` | `--release-fast` | `.unchecked` | `full` | On | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`) | On | Off (unless `--export-tags`) | Maximum performance; unchecked arithmetic/bounds UB mode |
+| Mode | Shorthand | `SafetyMode` | `DebugInfo` | MIR Opt | Emitter Opt | `wasm-opt` | `spirv-opt` | Native (`SSA` / `C11`) | MIR Verify | Export EH Tags | Intended Use |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `debug` (default) | `--debug` | `.safe` | `full` | `none` | Off | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/SSA/C debugging |
+| `release-safe` (`--release`) | `--release` | `.safe` | `line` | `full` | On | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`) | On | On | Optimized production binaries with safety traps & stack traces intact |
+| `release-fast` | `--release-fast` | `.unchecked` | `none` | `full` | On | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`) | On | Off (unless `--export-tags`) | Maximum performance; unchecked arithmetic/bounds UB mode |
 
 - `--mode=<debug|release-safe|release-fast>` sets the mode explicitly.
+- `--debug-info=<none|line|full>` (shorthands `-g` = `full`, `--strip` = `none`) overrides the mode's debug metadata tier independently:
+  - `none`: omits DWARF/CodeView, `.tess_trace`, `.tess_dbg`, and Wasm debug sections.
+  - `line`: emits compact embedded `.tess_trace` (`TTRC` v1) tables for runtime stack traces, minimal DWARF v4 `.debug_line`/`.debug_info` (or CodeView `.debug$S` lines), and Wasm `"name"` custom section (preserving names via `wasm-opt -g`).
+  - `full`: additionally emits DWARF v4 `.debug_loc` variable live-ranges (with `dsymutil` `.dSYM` on macOS), CodeView `.debug$T` + `.pdb` on Windows (`zig cc`/`clang`), `.tess_dbg` (`TDBG` v1) Tess-semantic metadata (variables, region capabilities, effect tags, evidence slots, continuation/effect frame notes), and Wasm Source Map v3 (`<out>.wasm.map` + `"sourceMappingURL"`).
 - `--safety=<safe|unchecked>` overrides the mode's safety setting independently.
 - `--mir-opt[=<none|basic|full>]` / `--no-mir-opt` overrides the self-hosted MIR
   optimizer level (see [MIR Optimizer](#mir-optimizer)).
@@ -5083,6 +5087,7 @@ Common flags shared across compilation commands (`build`, `run`, `check`,
 | `--libc <mode>`, `--no-libc` | Native libc policy: `auto` (default: freestanding for pure-Tess Linux/Windows executables, system libc when using `/c/*`, `-l`/`-L`/`.c_headers`, `staticlib`/`sharedlib`, Linux `/host/dlOpen`, or macOS), `none` (`--no-libc`: require freestanding, error if unsupported), or `system` (always link platform libc) |
 | `--mode <mode>` | Build mode: `debug`, `release-safe`, `release-fast` |
 | `--debug` / `--release` / `--release-fast` | Mode shorthands |
+| `--debug-info <level>`, `-g`, `--strip` | Debug info tier: `none` (`--strip`), `line`, or `full` (`-g`) |
 | `--safety <mode>` | Override safety mode: `safe` or `unchecked` (also shorthands `--safe`, `--checked`, `--unchecked`) |
 | `--mir-opt[=<level>]`, `--opt[=<level>]` | Run self-hosted MIR optimizer: `none`, `basic`, `full` |
 | `--no-mir-opt` | Disable MIR optimizer (even in release modes) |

@@ -42,8 +42,9 @@ Once built, run or compile files across targets directly from the CLI:
 * **Common commands:**
     - `tess init [dir]` — scaffold `package.tess` + `src/main.tess` (`--lib` for library)
     - `tess check [file]` — lex, parse, elaborate, lower & verify MIR (`--frontend-only` skips MIR)
-    - `tess build [file]` — compile to `.wasm` (default), native executable/library (`--target=native|x86_64|x86_64-windows|aarch64`, `--backend=native|c`, `--libc=auto|none|system` / `--no-libc`, `--emit=exe|staticlib|sharedlib`, `--emit-header[=<path>]`, `--emit-ssa[=<path>]`), or SPIR-V (`--target=spirv32|spirv64`)
+    - `tess build [file]` — compile to `.wasm` (default), native executable/library (`--target=native|x86_64|x86_64-windows|aarch64`, `--backend=native|c`, `--libc=auto|none|system` / `--no-libc`, `--debug-info=none|line|full` / `-g` / `--strip`, `--emit=exe|staticlib|sharedlib`, `--emit-header[=<path>]`, `--emit-ssa[=<path>]`), or SPIR-V (`--target=spirv32|spirv64`)
     - `tess run [file] [-- args...]` — compile and run (Wasmtime on `wasm32`, direct exec on `native`, Wine on `--target=x86_64-windows` from Linux/macOS; capability flags `--allow-read`, `--allow-write`, `--allow-env`, `--allow-run`, `--allow-all` enforced on both Wasm32 and native)
+    - `tess debug [bin|file.tess] [-- args...]` (alias `tess dbg`) — Tess-aware native debugger (interactive Linux `ptrace` CLI/REPL with continuation/effect/region inspection and `/isa/*` disassembly, `--inspect` offline `.tess_trace`/`.tess_dbg` inspector, `--dap` Debug Adapter Protocol server for VS Code)
     - `tess test [paths...]` — run all `test`-visibility declarations in isolated processes (native default) or Wasmtime instances (`--target=wasm32`; `--filter`, `--list`, `--fail-fast`, `-j N`, `--error-format=human|short|json`)
     - `tess fmt [paths...]` — canonical lossless formatter (`--check`, `--stdout`, `--stdin`)
     - `tess pack -o <out.tesspack> [--root <dir>] <inputs...>` — compile `*.data.tess` / `*.asset.tess` files and raw assets into a zero-copy `.tesspack` binary bundle
@@ -51,10 +52,10 @@ Once built, run or compile files across targets directly from the CLI:
     - `tess doc [paths...]` — generate Markdown API docs from `;;;` comments and elaborated signatures (`-o <dir|file>`, `--stdlib`, `--include-protected`, `--include-private`, `--title <name>`)
     - `tess dump <stage> [file]` — inspect `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `ssa`, `c`, `abi`
     - `tess repl` / `tess watch <cmd>` / `tess bindgen` / `tess lsp` / `tess clean`
-* **Build modes:**
-    - `--debug` (default): `.safe` traps on, unoptimized 1-to-1 MIR/codegen
-    - `--release` (`release-safe`): `.safe` traps on, full MIR/target optimization
-    - `--release-fast`: `.unchecked` (overflow/bounds/unreachable become UB), maximum optimization
+* **Build modes & debug info:**
+    - `--debug` (default): `.safe` traps on, unoptimized 1-to-1 MIR/codegen, `--debug-info=full` (DWARF v4 / CodeView+PDB + `.tess_trace` + `.tess_dbg`, Wasm `"name"` + `.wasm.map`)
+    - `--release` (`release-safe`): `.safe` traps on, full MIR/target optimization, `--debug-info=line` (compact `.tess_trace` stack traces + line tables, Wasm `"name"` section)
+    - `--release-fast`: `.unchecked` (overflow/bounds/unreachable become UB), maximum optimization, `--debug-info=none` (zero debug overhead; override with `-g` / `--debug-info=line|full` or strip with `--strip`)
 * **Built-in tests:**
     > ```tess
     > test math_basics = fun () -> () with [/ctrl/Err].
