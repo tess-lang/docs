@@ -57,6 +57,12 @@ jobs:
           repository: tess-lang/grout
           path: grout
 
+      - name: Checkout mosaic
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/mosaic
+          path: mosaic
+
       - name: Bootstrap tess core compiler
         shell: bash
         working-directory: tess
@@ -117,3 +123,14 @@ jobs:
             grout/src/app.tess grout/src/asset.tess grout/src/ecs.tess grout/src/gfx.tess \
             grout/src/host.tess grout/src/mod.tess grout/src/reload.tess grout/src/window.tess
           diff -ruN docs/grout/api "$tmp_kit"
+
+      - name: Verify docs/mosaic/api/ matches tess doc
+        shell: bash
+        run: |
+          tmp_mosaic="$(mktemp -d)"
+          trap 'rm -rf "$tmp_mosaic"' EXIT
+          ./tess/tess-out/bin/tess-min doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" -o "$tmp_mosaic" \
+            mosaic/src/api.tess mosaic/src/client.tess mosaic/src/events.tess mosaic/src/frame.tess \
+            mosaic/src/gpu.tess mosaic/src/plugin/host.tess mosaic/src/render2d.tess \
+            mosaic/src/sdk/render.tess mosaic/src/window.tess
+          diff -ruN docs/mosaic/api "$tmp_mosaic"

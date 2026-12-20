@@ -16,6 +16,14 @@ Canonical language documentation for the **Tess** programming language (`https:/
 - **[Tess Grout Quick Reference](grout/reference.md)** — Concise overview of all 8 `/grout/*` modules, compiler-lowered boundary effects (`"grout.ecs"`, `"grout.ecs.slab"`, `"grout.events"`, `"grout.time"`, `"grout.mod"`, `"grout.gfx"`, `"grout.window"`, `"grout.input"`), and `grout/build.tess` steps.
 - **[Tess Grout API Reference](grout/api/index.md)** — Generated Markdown API documentation for all 8 `/grout/*` modules (`/grout/app`, `/grout/asset`, `/grout/ecs`, `/grout/gfx`, `/grout/host`, `/grout/mod`, `/grout/reload`, `/grout/window`).
 
+## Layer 3 Engine (Mosaic)
+
+- **[Mosaic Developer Guide](mosaic/guide.md)** — Quickstart, package setup, host loop, and 5-axis live hot-reload walkthrough for the pure-Tess Vulkan 1.3 + Wasmtime + ECS engine ([`tess-lang/mosaic`](https://github.com/tess-lang/mosaic)).
+- **[Mosaic Architecture & Vulkan Sub-Allocator](mosaic/architecture.md)** — Two-phase `Client`/`Window` lifecycle, required Vulkan 1.3 baseline, pure-Tess O(1) TLSF `VulkanAllocator` (zero C++/VMA), and shared `("grout", "ecs")` linear memory.
+- **[Mosaic Bindless Renderer & Shaders](mosaic/renderer.md)** — Global bindless descriptor model, Buffer Device Address (BDA), dynamic rendering, inline SPIR-V 1.6 `HotPipeline`, `/grout/gfx` backend, `Renderer2D`, and native `.so` `HotRenderPass`.
+- **[Mosaic Plugin & Event Specification](mosaic/plugins-and-events.md)** — `PluginHost`, capability policies, `"mosaic.render"` ABI, reworked unified synchronous/global/queued `/mosaic/events` API, and built-in portable `EngineEvents`.
+- **[Mosaic API Reference](mosaic/api/index.md)** — Generated Markdown API documentation for Mosaic's public subsystems (`/mosaic/api`, `/mosaic/client`, `/mosaic/events`, `/mosaic/frame`, `/mosaic/gpu`, `/mosaic/plugin/host`, `/mosaic/render2d`, `/mosaic/sdk/render`, `/mosaic/window`).
+
 ## License
 
 Licensed under the **zlib License** — see [LICENSE](LICENSE).

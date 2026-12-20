@@ -25,19 +25,22 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`EntityState`](#entitystate) | Type | Lifecycle state of an entity slot in `EntityAllocator`. |
 | [`ErasedHandlerFn`](#erasedhandlerfn) | Type | Shorthand erased handler pointer specialized for `EventContext RM RSlab`. |
 | [`Event`](#event) | Type | Phantom-typed handle to a registered event of payload type `E`. |
-| [`EventBus`](#eventbus) | Type | Archetype-cached synchronous hierarchical event bus parameterized over `RM` and `RSlab`. |
-| [`EventContext`](#eventcontext) | Type | Context passed to synchronous event handlers for zero-copy reads, relation queries, deferred commands, and re-entrant nested event firing without ambient allocation. |
+| [`EventBus`](#eventbus) | Type | Archetype-cached synchronous hierarchical event bus, global handlers, and queued channels. |
+| [`EventContext`](#eventcontext) | Type | Context passed to synchronous event handlers for zero-copy reads, resource/relation queries, deferred commands, queued event emission, and re-entrant nested event firing without ambient allocation. |
+| [`EventCursor`](#eventcursor) | Type | Monotonic per-reader cursor tracking the next unread queued event sequence number. |
 | [`EventId`](#eventid) | Type | Dense runtime identifier for a registered event type. |
 | [`EventInfo`](#eventinfo) | Type | Metadata describing a registered event payload type. |
+| [`EventQueueStore`](#eventqueuestore) | Type | Double-buffered per-`EventId` queued event store with per-reader sequence cursors. |
 | [`EventResult`](#eventresult) | Type | Control-flow outcome returned by synchronous hierarchical event handlers. |
 | [`ExtensionKind`](#extensionkind) | Type | Execution model of a loaded extension entity in the Meta-World. |
 | [`ExtensionMeta`](#extensionmeta) | Type | Component describing a loaded native or Wasm extension in the Host Meta-World. |
 | [`ExtensionState`](#extensionstate) | Type | Lifecycle state of an extension entity across two-tier mod orchestration. |
 | [`FieldSchema`](#fieldschema) | Type | Metadata describing one field of a reflected `struct` or `newtype` struct. |
 | [`FreeBlock`](#freeblock) | Type | One free byte range inside the linear slab. |
+| [`GlobalHandlerFn`](#globalhandlerfn) | Type | Shorthand global event handler pointer specialized for `EventContext RM RSlab`. |
 | [`GroutEcs`](#groutecs) | Effect | Compiler-lowered boundary effect (`"grout.ecs"`) exposing portable multi-world ECS operations. |
 | [`GroutEcsSlab`](#groutecsslab) | Effect | Boundary effect exposing the base address of the shared `EcsMem` slab. Returns `0` inside Wasm32 guests (offset 0 of imported `"grout"/"ecs"` memory) and the native host slab base pointer inside native builds. |
-| [`GroutEvents`](#groutevents) | Effect | Compiler-lowered boundary effect (`"grout.events"`) for synchronous hierarchical ECS events. |
+| [`GroutEvents`](#groutevents) | Effect | Compiler-lowered boundary effect (`"grout.events"`) for synchronous hierarchical, global, and double-buffered queued ECS events. |
 | [`HostMetaWorld`](#hostmetaworld) | Type | Canonical Host/App Meta-World living in `'C` (`World 'C 'C`). |
 | [`LoadedPack`](#loadedpack) | Type | Component representing a mounted `.tesspack` bundle or blob in the Host Meta-World. |
 | [`MetaHandles`](#metahandles) | Type | Pre-registered component and relation handles for a `MetaWorld`. |
@@ -65,7 +68,11 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`ResourceStore`](#resourcestore) | Type | Singleton resource storage owned by a `World RM RSlab`. |
 | [`ScalarKind`](#scalarkind) | Type | Structural category of a reflected field type (enables lossless numeric widening during migration). |
 | [`SdkErasedHandlerFn`](#sdkerasedhandlerfn) | Type | Type-erased handler thunk stored in the per-module dispatch table. |
+| [`SdkEventReader`](#sdkeventreader) | Type | Ergonomic per-reader cursor wrapper for consuming a typed queued event channel. |
+| [`SdkGlobalHandlerFn`](#sdkglobalhandlerfn) | Type | Typed callback signature for dual-target world-level (global) event handlers. |
 | [`SdkHandlerFn`](#sdkhandlerfn) | Type | Typed callback signature for dual-target non-tag component event handlers. |
+| [`SdkStatefulGlobalHandlerFn`](#sdkstatefulglobalhandlerfn) | Type | Typed callback signature for dual-target stateful world-level (global) event handlers. |
+| [`SdkStatefulHandlerFn`](#sdkstatefulhandlerfn) | Type | Typed callback signature for dual-target stateful non-tag component event handlers. |
 | [`SdkTagHandlerFn`](#sdktaghandlerfn) | Type | Typed callback signature for dual-target zero-sized tag component event handlers. |
 | [`ShortName`](#shortname) | Type | Fixed-capacity inline UTF-8 label (up to 64 bytes) with target-invariant portable layout. |
 | [`SimWorldHandle`](#simworldhandle) | Type | Component representing an active Simulation World tracked by the Host Meta-World. |
@@ -82,7 +89,7 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`WorldId`](#worldid) | Type | Unique 32-bit identifier distinguishing concurrent worlds sharing a slab allocator. |
 | [`default_initial_bytes`](#default_initial_bytes) | Constant | Default initial backing slab capacity in bytes (64 KiB). |
 | [`deserializeWorld`](#deserializeworld) | Function | Deserialize a `"KITWORLD"` binary snapshot into `world`, populating `remap_out` with `old -> new` IDs. |
-| [`dispatchEvent`](#dispatchevent) | Function | Standard single-line export trampoline (`public grout_dispatch_event = /grout/ecs/dispatchEvent`) invoked by Wasm hosts when firing a guest-registered ECS component event handler. |
+| [`dispatchEvent`](#dispatchevent) | Function | Standard single-line export trampoline (`public grout_dispatch_event = /grout/ecs/dispatchEvent`) invoked by Wasm hosts when firing a guest-registered component or global ECS event handler. |
 | [`dispatchEventRaw`](#dispatcheventraw) | Function | Direct pointer dispatch helper used by zero-copy native `where` runners. |
 | [`each1Filtered`](#each1filtered) | Function | Iterate all non-empty archetypes containing `c0` and matching `filter`. |
 | [`each2Filtered`](#each2filtered) | Function | Iterate all non-empty archetypes containing `(c0, c1)` and matching `filter`. |
@@ -110,9 +117,12 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`runWithWorldAndSlab`](#runwithworldandslab) | Function | Discharge both `GroutEcs` and `GroutEcsSlab` natively against `world`. |
 | [`sdkAdd`](#sdkadd) | Function | Stage adding or upserting typed component `comp` on entity `e` through `GroutEcs`. |
 | [`sdkAddTag`](#sdkaddtag) | Function | Stage attaching a zero-sized tag component `comp` on entity `e` through `GroutEcs`. |
+| [`sdkClearQueue`](#sdkclearqueue) | Function | Clear all queued events for `ev`. |
 | [`sdkDespawn`](#sdkdespawn) | Function | Stage despawning entity `e` through `GroutEcs`. |
 | [`sdkEntityCount`](#sdkentitycount) | Function | Return the number of alive entities in the active world through `GroutEcs`. |
 | [`sdkFire`](#sdkfire) | Function | Synchronously fire a typed event `ev` on `target` with in-place payload mutation. |
+| [`sdkFireGlobal`](#sdkfireglobal) | Function | Synchronously fire a typed world-level (global) event `ev` with in-place payload mutation. |
+| [`sdkFireSelf`](#sdkfireself) | Function | Synchronously fire a typed event `ev` on `target` only (`Propagation.selfOnly ()`). |
 | [`sdkFlush`](#sdkflush) | Function | Flush all staged commands atomically through `GroutEcs`. |
 | [`sdkGet`](#sdkget) | Function | Zero-copy direct pointer lookup into the shared `EcsMem` slab (`null` if absent or ZST tag). |
 | [`sdkGetIn`](#sdkgetin) | Function | Zero-copy direct pointer lookup into the ECS slab in region `RSlab` (`null` if absent or ZST tag). |
@@ -122,6 +132,9 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`sdkIsAlive`](#sdkisalive) | Function | Return `true` when entity `e` is alive through `GroutEcs`. |
 | [`sdkLink`](#sdklink) | Function | Stage linking `src --rel--> dst` through `GroutEcs`. |
 | [`sdkOnEvent`](#sdkonevent) | Function | Register a typed non-tag component event handler through `GroutEvents`. |
+| [`sdkOnEventWith`](#sdkoneventwith) | Function | Register a stateful typed component event handler passing `state_ptr` on every invocation. |
+| [`sdkOnGlobal`](#sdkonglobal) | Function | Register a typed world-level (global) event handler through `GroutEvents`. |
+| [`sdkOnGlobalWith`](#sdkonglobalwith) | Function | Register a stateful world-level (global) event handler passing `state_ptr` on every invocation. |
 | [`sdkOnTagEvent`](#sdkontagevent) | Function | Register a typed zero-sized tag component event handler through `GroutEvents`. |
 | [`sdkQuery1`](#sdkquery1) | Function | Unfiltered batch 1-component SoA query yielding zero-copy `EcsMem` slices. |
 | [`sdkQuery1Filtered`](#sdkquery1filtered) | Function | Batch 1-component SoA query yielding zero-copy `EcsMem` slices. |
@@ -135,7 +148,9 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`sdkQuery4`](#sdkquery4) | Function | Unfiltered batch 4-component SoA query yielding zero-copy `EcsMem` slices. |
 | [`sdkQuery4Filtered`](#sdkquery4filtered) | Function | Batch 4-component SoA query yielding zero-copy `EcsMem` slices. |
 | [`sdkQuery4FilteredIn`](#sdkquery4filteredin) | Function | Batch 4-component SoA query yielding zero-copy slices in `RSlab`. |
+| [`sdkQueuedCount`](#sdkqueuedcount) | Function | Return the number of unread queued events for `ev` starting from `cursor`. |
 | [`sdkRead`](#sdkread) | Function | Read a typed copy of component `comp` from entity `e` through `GroutEcs` (`null` if absent). |
+| [`sdkReadEvents`](#sdkreadevents) | Function | Iterate all unread queued events for `ev` starting from `cursor`, advancing `cursor` automatically. |
 | [`sdkReadResource`](#sdkreadresource) | Function | Read a typed copy of portable singleton resource `res` through `GroutEcs` (`null` if absent). |
 | [`sdkRegisterComponent`](#sdkregistercomponent) | Function | Register a portable component `T` through `GroutEcs`. |
 | [`sdkRegisterEvent`](#sdkregisterevent) | Function | Register a portable event `E` through `GroutEcs`. |
@@ -143,6 +158,7 @@ Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, a
 | [`sdkRegisterResource`](#sdkregisterresource) | Function | Register a portable singleton resource `T` through `GroutEcs`. |
 | [`sdkRemove`](#sdkremove) | Function | Stage removing component `comp` from entity `e` through `GroutEcs`. |
 | [`sdkRemoveResource`](#sdkremoveresource) | Function | Remove a typed portable singleton resource `res` through `GroutEcs`. |
+| [`sdkSend`](#sdksend) | Function | Enqueue a typed event `value` onto the double-buffered channel for `ev`. |
 | [`sdkSpawn`](#sdkspawn) | Function | Reserve and stage spawning a fresh `EntityId` through `GroutEcs`. |
 | [`sdkTargetOf`](#sdktargetof) | Function | Return the exclusive or first target of `(src, rel)` through `GroutEcs`. |
 | [`sdkUnlink`](#sdkunlink) | Function | Stage unlinking `src --rel--> dst` through `GroutEcs`. |
@@ -225,14 +241,21 @@ native host slab base pointer inside native builds.
 GroutEvents = effect
 ```
 
-Compiler-lowered boundary effect (`"grout.events"`) for synchronous hierarchical ECS events.
+Compiler-lowered boundary effect (`"grout.events"`) for synchronous hierarchical,
+global, and double-buffered queued ECS events.
 
 **Operations**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `onEvent` | `fun ComponentId, EventId, I32, U32, U32, U32 -> ()` | Bind handler table `slot` on `(comp_id, ev_id, prio)` with component size `comp_size` and event size `ev_size`. |
+| `onEvent` | `fun ComponentId, EventId, I32, U32, U32, U32 -> ()` | Bind component handler table `slot` on `(comp_id, ev_id, prio)` with sizes `(comp_size, ev_size)`. |
+| `onGlobalEvent` | `fun EventId, I32, U32, U32 -> ()` | Bind world-level (global) handler table `slot` on `(ev_id, prio)` with payload size `ev_size`. |
 | `fireRaw` | `fun EventId, EntityId, $R: Region, ptr R slice U8, $R1: Region, ptr R1 slice U8 -> U32 with [/mem/Read R, /mem/Write R, /mem/Read R1]` | Synchronously fire event `ev_id` on `target`, mutating `payload` bytes in place. |
+| `fireGlobalRaw` | `fun EventId, $R: Region, ptr R slice U8 -> U32 with [/mem/Read R, /mem/Write R]` | Synchronously fire global (world-level) event `ev_id`, mutating `payload` bytes in place. |
+| `sendRaw` | `fun EventId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
+| `readCount` | `fun EventId, U64 -> U32` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
+| `readAt` | `fun EventId, U64, U32, $R: Region, ptr R slice U8 -> U64 with [/mem/Write R]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `clearQueue` | `fun EventId -> ()` | Clear both buffers of the queued event channel for `ev_id`. |
 
 ## Types
 
@@ -661,7 +684,7 @@ Phantom-typed handle to a registered event of payload type `E`.
 EventBus : fun RM: Region, RSlab: Region -> Type
 ```
 
-Archetype-cached synchronous hierarchical event bus parameterized over `RM` and `RSlab`.
+Archetype-cached synchronous hierarchical event bus, global handlers, and queued channels.
 
 **Fields**
 
@@ -671,6 +694,10 @@ Archetype-cached synchronous hierarchical event bus parameterized over `RM` and 
 | `.event_ids` | `ArrayList RM (IdU32 'Event)` |  |
 | `.event_buckets` | `ArrayList RM (ArrayList RM U32)` |  |
 | `.by_event` | `HashMapCustom RM (IdU32 'Event) U32 (fun self: IdU32 'Event -> U64. do x0 = /op/mul_wrap (/op/convert U64 (14695981039346656037 bxor /op/convert U64 (/op/convert U32 self))) (/op/convert U64 11400714819323198485); x1 = x0 bxor x0 bshr 30; x2 = /op/mul_wrap (/op/convert U64 x1) (/op/convert U64 13787848793156543929); x2 bxor x2 bshr 27) (fun a: IdU32 'Event, b: IdU32 'Event -> Bool. /op/convert U32 a == /op/convert U32 b)` |  |
+| `.global_handlers` | `ArrayList RM struct { .comp_id: ComponentId, .event_id: EventId, .priority: I32, .order: U32, .func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), .user_data: U64, .owner_id: U32 = 0, .active: Bool = true }` |  |
+| `.global_buckets` | `ArrayList RM (ArrayList RM U32)` |  |
+| `.global_by_event` | `HashMapCustom RM (IdU32 'Event) U32 (fun self: IdU32 'Event -> U64. do x0 = /op/mul_wrap (/op/convert U64 (14695981039346656037 bxor /op/convert U64 (/op/convert U32 self))) (/op/convert U64 11400714819323198485); x1 = x0 bxor x0 bshr 30; x2 = /op/mul_wrap (/op/convert U64 x1) (/op/convert U64 13787848793156543929); x2 bxor x2 bshr 27) (fun a: IdU32 'Event, b: IdU32 'Event -> Bool. /op/convert U32 a == /op/convert U32 b)` |  |
+| `.queues` | `EventQueueStore RM` |  |
 | `.version` | `U64` |  |
 | `.built_version` | `U64` |  |
 | `.built_arch_count` | `U32` |  |
@@ -685,17 +712,23 @@ Archetype-cached synchronous hierarchical event bus parameterized over `RM` and 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> EventBus RM RSlab` | Initialize an empty `EventBus` (scratch buffers allocate lazily on first `fireBus`). |
-| `deinit` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all handler tables and scratch buffers. |
-| `handlerCount` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> U32 with [/mem/Read R]` | Return total registered handler slots. |
-| `onEventRawOwned` | `fun $R: Region, self: ptr R (EventBus RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased handler tagged with `owner_id` (`0` = host, `> 0` = extension ID). |
-| `onEventRaw` | `fun $R: Region, self: ptr R (EventBus RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased handler (`owner_id = 0`). |
-| `removeHandlersByOwner` | `fun $R: Region, self: ptr R (EventBus RM RSlab), owner_id: U32 -> U32 with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Deactivate all handlers owned by `owner_id` and invalidate cached dispatch plans. |
+| `init` | `fun () -> EventBus RM RSlab` | Initialize an empty `EventBus` (scratch buffers allocate lazily on first dispatch). |
+| `deinit` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all handler tables, queued event buffers, and scratch buffers. |
+| `handlerCount` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> U32 with [/mem/Read R]` | Return total registered component handler slots. |
+| `globalHandlerCount` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> U32 with [/mem/Read R]` | Return total registered global handler slots. |
+| `onEventRawOwned` | `fun $R: Region, self: ptr R (EventBus RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased component handler tagged with `owner_id` (`0` = host, `> 0` = extension ID). |
+| `onEventRaw` | `fun $R: Region, self: ptr R (EventBus RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased component handler (`owner_id = 0`). |
+| `onGlobalEventRawOwned` | `fun $R: Region, self: ptr R (EventBus RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased world-level (global) handler tagged with `owner_id`, kept sorted by `(priority, order)`. |
+| `onGlobalEventRaw` | `fun $R: Region, self: ptr R (EventBus RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an erased global handler (`owner_id = 0`). |
+| `removeHandlersByOwner` | `fun $R: Region, self: ptr R (EventBus RM RSlab), owner_id: U32 -> U32 with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Deactivate all component and global handlers owned by `owner_id` and invalidate cached dispatch plans. |
 | `onEvent` | `fun $R: Region, self: ptr R (EventBus RM RSlab), $CompT: Type, comp: Component CompT, $EvT: Type, ev: Event EvT, priority: I32, handler: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, ptr RSlab CompT, ptr RM EvT -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register a typed synchronous event handler for a non-tag component. |
 | `onTagEvent` | `fun $R: Region, self: ptr R (EventBus RM RSlab), $CompT: Type, comp: Component CompT, $EvT: Type, ev: Event EvT, priority: I32, handler: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, ptr RM EvT -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register a typed synchronous event handler for a zero-sized tag component. |
+| `onGlobalEvent` | `fun $R: Region, self: ptr R (EventBus RM RSlab), $EvT: Type, ev: Event EvT, priority: I32, handler: ptr 'Constant (fun ptr RM (EventContext RM RSlab), ptr RM EvT -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register a typed synchronous global (world-level) event handler. |
 | `ensurePlans` | `fun $R: Region, self: ptr R (EventBus RM RSlab), archetypes: ptr RM (ArchetypeStore RM RSlab) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Lazily compile/refresh cached per-archetype dispatch plans when handlers or archetypes change. |
-| `fireRawWith` | `fun self: ptr RM (EventBus RM RSlab), slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), commands: ptr RM (CommandQueue RM), cmd_alloc: ptr RM (FixedBufferAllocator RM), event_id: EventId, target: EntityId, payload_raw: ptr RM Opaque, prop: Propagation, depth: U32, fire_fn: ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, EntityId, ptr RM Opaque, Propagation, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]` | Cycle-safe, re-entrant BFS event propagation from `target` according to `prop`. |
-| `fireBus` | `fun self: ptr RM (EventBus RM RSlab), slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), commands: ptr RM (CommandQueue RM), event_id: EventId, target: EntityId, payload_raw: ptr RM Opaque, prop: Propagation, depth: U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab]` | Top-level entry point called by `World.fire` / `World.fireRaw`. |
+| `fireRawWith` | `fun self: ptr RM (EventBus RM RSlab), world_id: WorldId, slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), resources: ptr RM (ResourceStore RM RSlab), commands: ptr RM (CommandQueue RM), staged_sends: ptr RM (StagedSendQueue RM), cmd_alloc: ptr RM (FixedBufferAllocator RM), event_id: EventId, target: EntityId, payload_raw: ptr RM Opaque, prop: Propagation, depth: U32, fire_fn: ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, EntityId, ptr RM Opaque, Propagation, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), fire_global_fn: ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, ptr RM Opaque, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]` | Cycle-safe, re-entrant BFS event propagation from `target` according to `prop`. |
+| `fireGlobalRawWith` | `fun self: ptr RM (EventBus RM RSlab), world_id: WorldId, slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), resources: ptr RM (ResourceStore RM RSlab), commands: ptr RM (CommandQueue RM), staged_sends: ptr RM (StagedSendQueue RM), cmd_alloc: ptr RM (FixedBufferAllocator RM), event_id: EventId, payload_raw: ptr RM Opaque, depth: U32, fire_fn: ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, EntityId, ptr RM Opaque, Propagation, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), fire_global_fn: ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, ptr RM Opaque, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]` | Re-entrant world-level (global) event dispatch in `(priority, order)` sequence. |
+| `fireBus` | `fun self: ptr RM (EventBus RM RSlab), world_id: WorldId, slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), resources: ptr RM (ResourceStore RM RSlab), commands: ptr RM (CommandQueue RM), event_id: EventId, target: EntityId, payload_raw: ptr RM Opaque, prop: Propagation, depth: U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab]` | Top-level entry point called by `World.fire` / `World.fireRaw`. |
+| `fireGlobalBus` | `fun self: ptr RM (EventBus RM RSlab), world_id: WorldId, slab: ptr RM (SlabAllocator RM RSlab), registry: ptr RM (TypeRegistry RM), entities: ptr RM (EntityAllocator RM), archetypes: ptr RM (ArchetypeStore RM RSlab), relations: ptr RM (RelationStore RM), resources: ptr RM (ResourceStore RM RSlab), commands: ptr RM (CommandQueue RM), event_id: EventId, payload_raw: ptr RM Opaque, depth: U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab]` | Top-level entry point called by `World.fireGlobal` / `World.fireGlobalRaw`. |
 
 ### `EventContext`
 
@@ -703,23 +736,28 @@ Archetype-cached synchronous hierarchical event bus parameterized over `RM` and 
 EventContext : fun RM: Region, RSlab: Region -> Type
 ```
 
-Context passed to synchronous event handlers for zero-copy reads, relation queries,
-deferred commands, and re-entrant nested event firing without ambient allocation.
+Context passed to synchronous event handlers for zero-copy reads, resource/relation queries,
+deferred commands, queued event emission, and re-entrant nested event firing without ambient allocation.
 
 **Fields**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
+| `.world_id` | `WorldId` |  |
 | `.slab` | `ptr RM (SlabAllocator RM RSlab)` |  |
 | `.registry` | `ptr RM (TypeRegistry RM)` |  |
 | `.entities` | `ptr RM (EntityAllocator RM)` |  |
 | `.archetypes` | `ptr RM (ArchetypeStore RM RSlab)` |  |
 | `.relations` | `ptr RM (RelationStore RM)` |  |
+| `.resources` | `ptr RM (ResourceStore RM RSlab)` |  |
 | `.commands` | `ptr RM (CommandQueue RM)` |  |
+| `.queues` | `ptr RM (EventQueueStore RM)` |  |
+| `.staged_sends` | `ptr RM (StagedSendQueue RM)` |  |
 | `.cmd_alloc` | `ptr RM (FixedBufferAllocator RM)` |  |
 | `.scratch` | `ptr RM (FixedBufferAllocator RM)` |  |
 | `.bus_raw` | `ptr RM Opaque` |  |
 | `.fire_fn` | `ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, EntityId, ptr RM Opaque, Propagation, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab])` |  |
+| `.fire_global_fn` | `ptr 'Constant (fun ptr RM Opaque, IdU32 'Event, ptr RM Opaque, U32 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab])` |  |
 | `.origin` | `EntityId` |  |
 | `.current` | `EntityId` |  |
 | `.event_id` | `EventId` |  |
@@ -730,10 +768,14 @@ deferred commands, and re-entrant nested event firing without ambient allocation
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `isAlive` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when `e` is currently alive. |
+| `entityCount` | `fun $R: Region, self: ptr R (EventContext RM RSlab) -> U32 with [/mem/Read RM, /mem/Read R]` | Return the count of currently alive entities. |
 | `get` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, $T: Type, comp: Component T -> opt ptr RSlab T with [/mem/Read RM, /mem/Read R]` | Borrow a typed zero-copy component pointer in `RSlab` for an alive entity. |
 | `has` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, $T: Type, comp: Component T -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when `e` is alive and has component `comp`. |
 | `getCompOffset` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId -> U32 with [/mem/Read RM, /mem/Read R]` | Return the 32-bit slab byte offset of `comp_id` on entity `e` (`0` if absent or tag). |
 | `hasCompId` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when `e` is alive and has raw `comp_id`. |
+| `hasResource` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when singleton resource `res_id` is present. |
+| `getResourceOffset` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId -> U32 with [/mem/Read RM, /mem/Read R]` | Return the 32-bit slab offset of portable resource `res_id` (`0` if absent or ZST). |
+| `readResourceRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId, $Ro: Region, out_buf: ptr Ro slice U8 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write Ro]` | Copy portable resource `res_id` bytes into `out_buf`, returning bytes copied (`0` if absent). |
 | `targetsOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> ptr RM slice EntityId with [/mem/Read RM, /mem/Read R]` | Return all outgoing targets of `(src, rel)`. |
 | `targetOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> opt EntityId with [/mem/Read RM, /mem/Read R]` | Return the exclusive or first target of `(src, rel)`. |
 | `sourcesOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), dst: EntityId, rel: Relation -> ptr RM slice EntityId with [/mem/Read RM, /mem/Read R]` | Return all incoming sources targeting `(dst, rel)`. |
@@ -748,8 +790,29 @@ deferred commands, and re-entrant nested event firing without ambient allocation
 | `link` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage adding relationship edge `src --rel--> dst`. |
 | `unlink` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing relationship edge `src --rel--> dst`. |
 | `unlinkAll` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing all outgoing edges `(src, rel, *)`. |
+| `sendRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp]` | Stage emitting a raw queued event into the world's double-buffered `EventQueueStore`. |
+| `send` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage emitting a typed queued event into the world's double-buffered `EventQueueStore`. |
+| `readEventCount` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64 -> U32 with [/mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
+| `readEventAt` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Read the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
 | `fire` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event against `target`, mutating `payload` in place. |
 | `fireRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: ptr RP slice U8, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event using an opaque byte slice, mutating it in place. |
+| `fireGlobal` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event, mutating `payload` in place. |
+| `fireGlobalRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: ptr RP slice U8 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RP, /mem/Read RSlab, /mem/Write RSlab, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event from raw payload bytes, mutating them in place. |
+
+### `EventCursor`
+
+```tess
+EventCursor = newtype U64
+```
+
+Monotonic per-reader cursor tracking the next unread queued event sequence number.
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `zero` | `EventCursor` | Initial cursor positioned before the first queued event. |
+| `raw` | `fun self: EventCursor -> U64` | Return the underlying 64-bit sequence number. |
 
 ### `EventId`
 
@@ -779,6 +842,36 @@ Metadata describing a registered event payload type.
 | `.size` | `U32` | Byte size of the event payload. |
 | `.align` | `U32` | Required byte alignment. |
 | `.is_portable` | `Bool` | Whether this event payload has a portable layout. |
+
+### `EventQueueStore`
+
+```tess
+EventQueueStore : fun RM: Region -> Type
+```
+
+Double-buffered per-`EventId` queued event store with per-reader sequence cursors.
+
+Calling `swapAll` once per frame keeps events readable across a full two-frame window
+(`prev` + `curr`) so every reader sees each event exactly once regardless of tick order.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.channels` | `ArrayList RM struct { .event_id: IdU32 'Event = /op/convert (IdU32 'Event) 0, .prev: EventHalfBuf RM = EventHalfBuf RM { .metas: ArrayList RM struct { .seq: U64 = 0, .offset: U32 = 0, .size: U32 = 0 } { .data: null, .count: 0, .capacity: 0 }, .bytes: ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 } }, .curr: EventHalfBuf RM = EventHalfBuf RM { .metas: ArrayList RM struct { .seq: U64 = 0, .offset: U32 = 0, .size: U32 = 0 } { .data: null, .count: 0, .capacity: 0 }, .bytes: ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 } }, .next_seq: U64 = 1 }` |  |
+| `.by_event` | `HashMapCustom RM (IdU32 'Event) U32 (fun self: IdU32 'Event -> U64. do x0 = /op/mul_wrap (/op/convert U64 (14695981039346656037 bxor /op/convert U64 (/op/convert U32 self))) (/op/convert U64 11400714819323198485); x1 = x0 bxor x0 bshr 30; x2 = /op/mul_wrap (/op/convert U64 x1) (/op/convert U64 13787848793156543929); x2 bxor x2 bshr 27) (fun a: IdU32 'Event, b: IdU32 'Event -> Bool. /op/convert U32 a == /op/convert U32 b)` |  |
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `empty` | `EventQueueStore RM` | Empty queued event store. |
+| `deinit` | `fun $R: Region, self: ptr R (EventQueueStore RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all queued event buffers and channel indices. |
+| `sendRaw` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read Rp, Alloc RM]` | Append raw event bytes for `event_id` to the current frame's buffer. |
+| `countSince` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, since_seq: U64 -> U32 with [/mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `event_id` with `seq >= since_seq`. |
+| `readAtSince` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `clear` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Clear both buffers of `event_id` while keeping its monotonic sequence counter. |
+| `swapAll` | `fun $R: Region, self: ptr R (EventQueueStore RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Advance the double-buffer frame boundary for all event channels without freeing backing capacity. |
 
 ### `EventResult`
 
@@ -893,6 +986,14 @@ One free byte range inside the linear slab.
 | --- | --- | --- |
 | `.offset` | `U32` | Byte offset from the start of the slab. |
 | `.size` | `U32` | Size of this free block in bytes. |
+
+### `GlobalHandlerFn`
+
+```tess
+GlobalHandlerFn : fun RM: Region, RSlab: Region, EvT: Type -> Type
+```
+
+Shorthand global event handler pointer specialized for `EventContext RM RSlab`.
 
 ### `HostMetaWorld`
 
@@ -1434,6 +1535,38 @@ SdkErasedHandlerFn = SdkErasedHandlerFn
 
 Type-erased handler thunk stored in the per-module dispatch table.
 
+### `SdkEventReader`
+
+```tess
+SdkEventReader : fun E: Type -> Type
+```
+
+Ergonomic per-reader cursor wrapper for consuming a typed queued event channel.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.event` | `Event E` | Target event handle. |
+| `.cursor` | `EventCursor` | Next unread sequence number. |
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `init` | `fun ev: Event E -> SdkEventReader E` | Create a reader positioned at the beginning of `ev`'s active buffer window. |
+| `count` | `fun $R: Region, self: ptr R (SdkEventReader E) -> U32 with [/mem/Read R, GroutEvents]` | Return the number of currently unread events for this reader. |
+| `read` | `fun $R: Region, self: ptr R (SdkEventReader E), $Rest: Row, body: (fun E -> () with [...Rest]) -> U32 with [/mem/Read R, /mem/Write R, GroutEvents, ...Rest]` | Iterate every unread event and advance the internal cursor; returns the count read. |
+| `clear` | `fun $R: Region, self: ptr R (SdkEventReader E) -> () with [/mem/Read R, GroutEvents]` | Clear the underlying channel queue. |
+
+### `SdkGlobalHandlerFn`
+
+```tess
+SdkGlobalHandlerFn : fun EvT: Type -> Type
+```
+
+Typed callback signature for dual-target world-level (global) event handlers.
+
 ### `SdkHandlerFn`
 
 ```tess
@@ -1441,6 +1574,22 @@ SdkHandlerFn : fun CompT: Type, EvT: Type -> Type
 ```
 
 Typed callback signature for dual-target non-tag component event handlers.
+
+### `SdkStatefulGlobalHandlerFn`
+
+```tess
+SdkStatefulGlobalHandlerFn : fun EvT: Type, StateT: Type -> Type
+```
+
+Typed callback signature for dual-target stateful world-level (global) event handlers.
+
+### `SdkStatefulHandlerFn`
+
+```tess
+SdkStatefulHandlerFn : fun CompT: Type, EvT: Type, StateT: Type -> Type
+```
+
+Typed callback signature for dual-target stateful non-tag component event handlers.
 
 ### `SdkTagHandlerFn`
 
@@ -1830,9 +1979,21 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `onTagEvent` | `fun $R: Region, self: ptr R (World RM RSlab), $CompT: Type, comp: Component CompT, $EvT: Type, ev: Event EvT, priority: I32, handler: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, ptr RM EvT -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register a typed synchronous event handler on zero-sized tag component `comp`. |
 | `onEventRaw` | `fun $R: Region, self: ptr R (World RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased event handler (`owner_id = 0`). |
 | `onEventRawOwned` | `fun $R: Region, self: ptr R (World RM RSlab), comp_id: ComponentId, event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased event handler tagged with `owner_id`. |
+| `onGlobalEvent` | `fun $R: Region, self: ptr R (World RM RSlab), $EvT: Type, ev: Event EvT, priority: I32, handler: ptr 'Constant (fun ptr RM (EventContext RM RSlab), ptr RM EvT -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register a typed synchronous global (world-level) event handler. |
+| `onGlobalEventRaw` | `fun $R: Region, self: ptr R (World RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased global event handler (`owner_id = 0`). |
+| `onGlobalEventRawOwned` | `fun $R: Region, self: ptr R (World RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Write RM, /mem/Read RSlab, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased global event handler tagged with `owner_id`. |
 | `removeHandlersByOwner` | `fun $R: Region, self: ptr R (World RM RSlab), owner_id: U32 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Deactivate all event handlers belonging to `owner_id`. |
 | `fireRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: ptr RP slice U8, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a raw event synchronously on `target` with propagation `prop`, mutating `payload_bytes` in place. |
 | `fire` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed event synchronously on `target` with propagation `prop`, mutating `payload` in place. |
+| `fireGlobalRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: ptr RP slice U8 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RP, Alloc RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Write RP]` | Fire a raw world-level (global) event synchronously, mutating `payload_bytes` in place. |
+| `fireGlobal` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM, /mem/Read RSlab, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed world-level (global) event synchronously, mutating `payload` in place. |
+| `sendRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
+| `send` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Enqueue a typed event value onto the double-buffered channel for `ev`. |
+| `readEventCount` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, since_seq: U64 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
+| `readEventAt` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `readEvents` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, $Rc: Region, cursor: ptr Rc EventCursor, $Rest: Row, body: (fun E -> () with [...Rest]) -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read Rc, /mem/Write Rc, ...Rest]` | Iterate all unread queued events for `ev` starting at `cursor`, advancing `cursor` automatically. |
+| `clearEventQueue` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Clear both buffers of the queued event channel for `ev_id`. |
+| `swapEventQueues` | `fun $R: Region, self: ptr R (World RM RSlab) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Advance the double-buffer frame boundary for all queued event channels. |
 | `queryFiltered` | `fun $R: Region, self: ptr R (World RM RSlab), filter: QueryFilter, $Rest: Row, body: (fun ptr RSlab slice EntityId -> () with [...Rest]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, ...Rest]` | Iterate all non-empty archetypes matching `filter`, yielding dense `entities` slices. |
 | `query1` | `fun $R: Region, self: ptr R (World RM RSlab), $T0: Type, c0: Component T0, $Rest: Row, body: (fun ptr RSlab slice EntityId, ptr RSlab slice T0 -> () with [...Rest]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, ...Rest]` | Iterate all non-empty archetypes containing `c0`. |
 | `query1Filtered` | `fun $R: Region, self: ptr R (World RM RSlab), $T0: Type, c0: Component T0, filter: QueryFilter, $Rest: Row, body: (fun ptr RSlab slice EntityId, ptr RSlab slice T0 -> () with [...Rest]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, ...Rest]` | Iterate all non-empty archetypes containing `c0` and matching `filter`. |
@@ -1997,7 +2158,7 @@ dispatchEvent : fun
 ```
 
 Standard single-line export trampoline (`public grout_dispatch_event = /grout/ecs/dispatchEvent`)
-invoked by Wasm hosts when firing a guest-registered ECS component event handler.
+invoked by Wasm hosts when firing a guest-registered component or global ECS event handler.
 
 ### `dispatchEventRaw`
 
@@ -2330,6 +2491,14 @@ sdkAddTag : fun e: EntityId, $T: Type, comp: Component T -> ()
 
 Stage attaching a zero-sized tag component `comp` on entity `e` through `GroutEcs`.
 
+### `sdkClearQueue`
+
+```tess
+sdkClearQueue : fun $E: Type, ev: Event E -> () with [GroutEvents]
+```
+
+Clear all queued events for `ev`.
+
 ### `sdkDespawn`
 
 ```tess
@@ -2361,6 +2530,35 @@ sdkFire : fun
 ```
 
 Synchronously fire a typed event `ev` on `target` with in-place payload mutation.
+
+### `sdkFireGlobal`
+
+```tess
+sdkFireGlobal : fun
+    $E: Type
+    ev: Event E
+    $RP: Region
+    payload: ptr RP E
+-> EventResult
+    with [/mem/Read RP, /mem/Write RP, GroutEvents]
+```
+
+Synchronously fire a typed world-level (global) event `ev` with in-place payload mutation.
+
+### `sdkFireSelf`
+
+```tess
+sdkFireSelf : fun
+    $E: Type
+    ev: Event E
+    target: EntityId
+    $RP: Region
+    payload: ptr RP E
+-> EventResult
+    with [/mem/Read RP, /mem/Write RP, GroutEvents]
+```
+
+Synchronously fire a typed event `ev` on `target` only (`Propagation.selfOnly ()`).
 
 ### `sdkFlush`
 
@@ -2450,6 +2648,54 @@ sdkOnEvent : fun
 ```
 
 Register a typed non-tag component event handler through `GroutEvents`.
+
+### `sdkOnEventWith`
+
+```tess
+sdkOnEventWith : fun
+    $CompT: Type
+    comp: Component CompT
+    $EvT: Type
+    ev: Event EvT
+    prio: I32
+    $StateT: Type
+    state_ptr: ptr 'Shared StateT
+    handler: ptr 'Constant (fun EntityId, ptr 'Shared CompT, ptr 'Shared EvT, ptr 'Shared StateT -> EventResult with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEcs, GroutEvents])
+-> ()
+    with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEvents]
+```
+
+Register a stateful typed component event handler passing `state_ptr` on every invocation.
+
+### `sdkOnGlobal`
+
+```tess
+sdkOnGlobal : fun
+    $EvT: Type
+    ev: Event EvT
+    prio: I32
+    handler: ptr 'Constant (fun ptr 'Shared EvT -> EventResult with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEcs, GroutEvents])
+-> ()
+    with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEvents]
+```
+
+Register a typed world-level (global) event handler through `GroutEvents`.
+
+### `sdkOnGlobalWith`
+
+```tess
+sdkOnGlobalWith : fun
+    $EvT: Type
+    ev: Event EvT
+    prio: I32
+    $StateT: Type
+    state_ptr: ptr 'Shared StateT
+    handler: ptr 'Constant (fun ptr 'Shared EvT, ptr 'Shared StateT -> EventResult with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEcs, GroutEvents])
+-> ()
+    with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEvents]
+```
+
+Register a stateful world-level (global) event handler passing `state_ptr` on every invocation.
 
 ### `sdkOnTagEvent`
 
@@ -2683,6 +2929,15 @@ sdkQuery4FilteredIn : fun
 
 Batch 4-component SoA query yielding zero-copy slices in `RSlab`.
 
+### `sdkQueuedCount`
+
+```tess
+sdkQueuedCount : fun $E: Type, ev: Event E, cursor: EventCursor -> U32
+    with [GroutEvents]
+```
+
+Return the number of unread queued events for `ev` starting from `cursor`.
+
 ### `sdkRead`
 
 ```tess
@@ -2690,6 +2945,22 @@ sdkRead : fun e: EntityId, $T: Type, comp: Component T -> opt T with [GroutEcs]
 ```
 
 Read a typed copy of component `comp` from entity `e` through `GroutEcs` (`null` if absent).
+
+### `sdkReadEvents`
+
+```tess
+sdkReadEvents : fun
+    $E: Type
+    ev: Event E
+    $Rc: Region
+    cursor: ptr Rc EventCursor
+    $Rest: Row
+    body: (fun E -> () with [...Rest])
+-> U32
+    with [/mem/Read Rc, /mem/Write Rc, GroutEvents, ...Rest]
+```
+
+Iterate all unread queued events for `ev` starting from `cursor`, advancing `cursor` automatically.
 
 ### `sdkReadResource`
 
@@ -2762,6 +3033,14 @@ sdkRemoveResource : fun $T: Type, res: Resource T -> Bool with [GroutEcs]
 ```
 
 Remove a typed portable singleton resource `res` through `GroutEcs`.
+
+### `sdkSend`
+
+```tess
+sdkSend : fun $E: Type, ev: Event E, value: E -> () with [GroutEvents]
+```
+
+Enqueue a typed event `value` onto the double-buffered channel for `ev`.
 
 ### `sdkSpawn`
 
