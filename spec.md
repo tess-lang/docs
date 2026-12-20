@@ -177,7 +177,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [Native SSA Code Generation](#native-ssa-code-generation)
     - [Type & Aggregate Lowering, SysV AMD64, Win64 & AAPCS64 ABI](#type--aggregate-lowering-sysv-amd64-win64--aapcs64-abi)
     - [SSA Lowering, Braun-Hack Register Allocation & Direct Object Emission](#ssa-lowering-braun-hack-register-allocation--direct-object-emission)
-    - [Shared C11 Runtime Companion & Native Driver](#shared-c11-runtime-companion--native-driver)
+    - [Pure-Tess Native Runtime & Native Driver](#pure-tess-native-runtime--native-driver)
   - [Native C11 Code Generation](#native-c11-code-generation)
     - [Type Layout, `_Static_assert` & Disjoint-Region `restrict`](#type-layout-_static_assert--disjoint-region-restrict)
     - [Runtime Preamble, Exception Handling & One-Shot Fiber Runtime](#runtime-preamble-exception-handling--one-shot-fiber-runtime)
@@ -3168,6 +3168,8 @@ for exact overflow, trapping, and IEEE-754 semantics.
 | **Shifts** | `shl`, `shr` (trapping); `shlChecked`, `shrChecked` (`[/ctrl/Reject]`); `shlWrap`, `shrWrap` (modulo bit width) | `[]` or `[/ctrl/Reject]` |
 | **Conversions** | `castWrap`, `castChecked` (`[/ctrl/Reject]`), `castSat`, `intToFloat`, `floatToInt`, `floatToIntChecked` (`[/ctrl/Reject]`), `floatToIntSat` | `[]` or `[/ctrl/Reject]` |
 | **Wasm32 linear memory** | `wasmHeapBase : fun () -> USize`, `wasmMemorySize : fun () -> USize`, `wasmMemoryGrow : fun (delta_pages: USize) -> I32` (returns previous page count or `-1` on failure; Wasm32-only, zero host imports) | `[]` |
+| **Hardware atomics** | `atomicLoad`, `atomicStore`, `atomicXchg`, `atomicRmw`, `atomicCas`, `atomicFence` (explicit `T` in `8/16/32/64`-bit integer types and ordering `0..4`) | `[/mem/Read R]` / `[/mem/Write R]` / `[/mem/ReadWrite R]` |
+| **Low-level traps & frames** | `trap : fun () -> Never`, `unreachable : fun () -> Never`, `frameAddress : fun () -> USize`, `returnAddress : fun () -> USize` | `[]` |
 
 #### `/refl/*` — Layout Reflection & Explicit Conversions
 
@@ -3211,6 +3213,9 @@ for the complete applicability matrix and validation rules.
 | `/attr/backing` | `fun (B: Type) -> Attr` | Underlying integer backing type on `enum`. |
 | `/attr/minPages`, `/attr/maxPages` | `fun (n: Nat) -> Attr` | Wasm multi-memory initial/maximum page bounds on region declarations. |
 | `/attr/abi` | `fun (name: ptr 'Constant slice U8) -> Attr` | Wasm/host boundary capability namespace on an `effect` header. |
+| `/attr/naked` | `Attr` | Emit a naked function (no prologue/epilogue; body must be `/unsafe/asm`). |
+| `/attr/threadLocal` | `Attr` | Emit a thread-local (`shared [/attr/threadLocal]`) global (`.tbss`/`.tdata` / Mach-O TLV). |
+| `/attr/variadic` | `fun (fixed_count: Nat) -> Attr` | Variadic C FFI import (`external "c"`) with `fixed_count` leading fixed parameters. |
 | `/attr/stage`, `/attr/workgroupSize`, `/attr/binding`, `/attr/location`, `/attr/builtin`, `/attr/std140`, `/attr/std430`, `/attr/scalar`, `/attr/target` | GPU shader attributes | SPIR-V entry-point stages, compute dimensions, descriptor bindings, stage I/O locations, builtins, buffer layout rules, and inline `shader [/attr/target .spirv32 \| .spirv64].` target selection. |
 
 #### `/ops/*` — Operator Interfaces & String Helpers
@@ -3241,6 +3246,15 @@ for the complete applicability matrix and validation rules.
 - `/unsafe/eraseAction` — unsafely erases an action's effect row without
   handling it (used at verified low-level `/mem/Map/*`, FFI, and `/unsafe/Transmute`
   boundaries).
+- `/unsafe/asm Ret { .template = "...", .outputs = { ... }, .inputs = { ... }, .symbols = { ... }, .clobbers = [...], .volatile = true }`
+  — typed inline assembly (emits `/unsafe/Transmute`), parsed and encoded
+  directly in-process by `mica/` (`x86_64` Intel syntax and `aarch64`) and
+  lowered through `granite/` register allocation with fixed-register constraints,
+  symbol relocations, clobber masks, and `[/attr/naked]` support.
+- `/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`,
+  `/comptime/enableDl`, `/comptime/enableFibers` — compile-time target and build
+  configuration queries (evaluated in NbE to enumerants / `Bool` for dead-branch
+  elimination in pure-Tess OS/runtime code).
 - `/comptime/bitInt : fun (signed: Bool, bits: Nat) -> Type` — constructs an
   arbitrary-width integer type (`1 <= bits <= 256`).
 - `/comptime/bitFloat : fun (bits: Nat) -> Type`,
@@ -4366,32 +4380,33 @@ wave_shader = shader.
 (selectable explicitly via `--backend=native` or `.backend = "native"` in
 `package.tess`), built on the standalone freestanding `granite/` compiler backend
 and `mica/` instruction encoder (`x86_64` and `aarch64`), lowering any closed,
-verified Runtime MIR module into a direct native object file (`.o`/`.obj`) plus
-a thin `runtime_c` companion:
+verified Runtime MIR module directly into a native object file (`.o`/`.obj`)
+and linking/archiving it with the **100% pure-Tess native runtime** (`tess/runtime/*.tess`,
+compiled in-process via `granite/` + `mica/` into cached `tess_rt_<hash>.o` /
+`libtess_rt_<hash>.a` via `granite/`'s native GNU/BSD `.a` archiver):
 - `ssa_module` / direct object bytes: lowers Runtime MIR into `granite/` basic-block
   SSA IR with block parameters, runs pruned SSA `mem2reg`, SCCP, GVN, DCE
   (including dead block-parameter pruning), LICM, and Braun-Hack SSA two-phase
   register allocation, then encodes machine code via `mica/` directly into
-  **ELF64** (Linux/BSD, with DWARF `.eh_frame` CIE/FDE and PIC `.data.rel.ro`
-  support), **Mach-O 64** (macOS), or **COFF/PE64** (Windows, with Win64 SEH
-  `.pdata`/`.xdata` unwind tables and 4 KiB `__chkstk` stack probing) without
-  invoking any external assembler.
-- `runtime_c`: a thin C11 runtime companion containing only runtime helpers,
-  typedef `_Static_assert`s, conditional fiber runtime/trampolines, `tess_rt`
-  shims, and `main`/test-runner wrappers—so the self-hosted native backend
-  compiles all user code directly to machine code without routing user functions
-  through Clang/LLVM or QBE.
+  **ELF64** (Linux/BSD, with DWARF `.eh_frame` CIE/FDE, ELF TLS, and PIC
+  `.data.rel.ro` support), **Mach-O 64** (macOS, including native `__thread_vars`
+  TLV), or **COFF/PE64** (Windows, with Win64 SEH `.pdata`/`.xdata` unwind
+  tables and 4 KiB `__chkstk` stack probing) without invoking any external
+  assembler, external `ar`, or runtime `cc -c` compilation.
+- **Zero-C native runtime & archiver:** All startup wrappers (`main`, test
+  runner, `lib_auto_init`), `tess_rt` OS/threading/fiber/EH/backtrace/heap/soft-math
+  helpers, and GNU (`/` + `//`) / BSD (`__.SYMDEF SORTED` + `#1/<len>`) static
+  library `.a` archives are emitted directly in pure Tess. On `--backend=native`,
+  `cc` is used strictly as a linker for executables and shared libraries, while
+  `--emit=staticlib` requires neither `cc` nor `ar`.
 
-`RuntimeCOptions`:
-- `emit_main_wrapper: Bool = false` — emits the C
-  `int main(int argc, char** argv)` entry wrapper in `runtime_c`.
-- `emit_test_runner_main: Bool = false` — emits the C `main` test dispatcher
-  used by `tess test --target=native` in `runtime_c`.
-- `emit_tess_rt: Bool = true` — conditionally emits native C implementations for
-  referenced `"tess_rt"` and `"env"/"console_log"` imports in `runtime_c`.
-- `emit_static_asserts: Bool = true` — emits C11 `_Static_assert` checks
-  validating `sizeof`/`_Alignof` on every generated typedef in `runtime_c`
-  (enabled in `debug` and `release-safe`, disabled in `release-fast`).
+`EmitOptions`:
+- `emit_main_wrapper: Bool = false` — emits the native SSA `main(argc, argv)`
+  entry wrapper directly into the object file.
+- `emit_test_runner_main: Bool = false` — emits the native SSA `main` test
+  dispatcher used by `tess test --target=native` directly into the object file.
+- `emit_tess_rt: Bool = true` — links/archives the pure-Tess native runtime.
+- `emit_static_asserts: Bool = true` — reserved for C11 backend parity.
 
 #### Type & Aggregate Lowering, SysV AMD64, Win64 & AAPCS64 ABI
 
@@ -4475,29 +4490,40 @@ Lowering and codegen rules:
     `tess_cont_take_throw`, `tess_cont_propagate_suspend`) with zero `setjmp`
     frames or handler-stack swapping.
 
-#### Shared C11 Runtime Companion & Native Driver
+#### Pure-Tess Native Runtime & Native Driver
 
-- **Zero-duplication shared runtime:** Both the Native SSA and C11 backends
-  share the exact same typed runtime helper emission (`src/native/runtime_c.tess`)
-  using `extern_linkage = true` (`TESS_RT_API` / `TESS_RT_TLS`), ensuring 100%
-  behavioral parity between them.
-- **Pure-Tess compilation pipeline (zero external assembler):**
+- **100% pure-Tess native runtime (`tess/runtime/*.tess`):** On `--backend=native`,
+  all native runtime primitives (unaligned/bulk memory ops, freestanding
+  `memcpy`/`memmove`/`memset`/`memcmp`, hardware atomics, 128-bit & 256-bit
+  integer and `F16`/`F128`/transcendental soft math, TLS, exception handling,
+  `.tess_trace` backtraces, `__tess_dbg_rt` debugger anchor, WasmFX one-shot
+  fibers with naked context-switch stubs, freestanding slab/bump heap, and
+  Linux/macOS/Windows OS shims) are written in pure Tess and compiled directly
+  via `granite/` + `mica/` into a cached relocatable object (`tess_rt_<hash>.o`)
+  and static archive (`libtess_rt_<hash>.a`).
+- **Hybrid Linux OS layer:** Shared Linux direct syscalls (`os_linux.tess`)
+  power both `--libc=none` and `--libc=system`, delegating to host libc only for
+  `malloc`/`calloc`/`realloc`/`free`, `pthread_*`, `dlopen`/`dlsym`/`dlclose`/`dlerror`,
+  and `getenv` under `--libc=system`.
+- **Portable C11 shim retained strictly for `--backend=c` and Stage 0:**
+  `tess/runtime/tess_rt.{h,c}` is used exclusively when targeting `--backend=c`
+  (including the single-file `stage0/tess0.c.xz` bootstrap seed); `--backend=c --libc=none`
+  is rejected (use `--backend=native --libc=none` for freestanding binaries).
+- **Pure-Tess compilation pipeline (zero external assembler, zero `ar`, zero runtime `cc -c`):**
   - Maps Tess target + OS (`TargetOs`: `.host`, `.linux`, `.macos`, `.windows`)
     to the `granite/` target (`x86_64-linux-elf`, `x86_64-macos-macho`,
     `x86_64-windows-coff`, `aarch64-linux-elf`, `aarch64-macos-macho`), compiles
-    MIR → `granite/` → `.o`/`.obj` directly in-process, and links the emitted object
-    with the precompiled cached `libtess_rt_<hash>.a` and thin `.rt.c` companion
-    to produce executables, `.a` static libraries, or `.so`/`.dylib`/`.dll`
-    shared libraries.
+    MIR → `granite/` → `.o`/`.obj` directly in-process, emits GNU/BSD `.a`
+    static archives natively via `granite/src/obj/archive.tess`, and links
+    executables or shared libraries against the cached pure-Tess `libtess_rt_<hash>.a`.
   - On Windows (`x86_64-windows`), emits Win64 SEH `.pdata`/`.xdata` unwind
-    tables and 4 KiB `__chkstk` stack probes, accessing TLS evidence heads via
-    `tess_rt_ev_heads_ptr`.
+    tables and 4 KiB `___chkstk_ms` / `__chkstk` stack probes, accessing TLS
+    evidence heads via `tess_rt_ev_heads_ptr`.
   - When cross-targeting `--target=x86_64-windows` on Linux/macOS, the native
-    driver resolves the Windows linker/C compiler in order `$TESS_WIN_CC` →
-    `zig cc -target x86_64-windows-gnu` → `x86_64-w64-mingw32-gcc` (and matching
-    archiver `$TESS_WIN_AR` → `zig ar` → `x86_64-w64-mingw32-ar`), and `tess run`
-    / `tess test` execute `.exe` artifacts automatically under `$TESS_WINE`
-    (default `wine` with `WINEDEBUG=-all`).
+    driver resolves the Windows linker in order `$TESS_WIN_CC` →
+    `zig cc -target x86_64-windows-gnu` → `x86_64-w64-mingw32-gcc` (no external
+    `ar` needed for `.a` archives), and `tess run` / `tess test` execute `.exe`
+    artifacts automatically under `$TESS_WINE` (default `wine` with `WINEDEBUG=-all`).
 
 ### Native C11 Code Generation
 

@@ -12,7 +12,7 @@ irm https://tess-lang.dev/install.ps1 | iex
 
 ## Building from Source
 
-The compiler is self-hosted and bootstraps from a single portable C11 seed (`tess0.c.xz`) using only `cc`, `ar`, and `xz`:
+The compiler is self-hosted and bootstraps from a single portable C11 seed (`tess0.c.xz`) using only `cc` (linker + Stage 0 seed) and `xz`:
 
 ```bash title=bootstrap
 git clone https://github.com/tess-lang/tess.git
@@ -222,6 +222,9 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 | `/attr/backing B` | `enum` | Underlying `bit_int` representation (required for explicit discriminants) |
 | `/attr/abi name` | `effect` | Compiler-lowered Wasm/host boundary capability namespace (`effect [/attr/abi "ns.cap"].`) |
 | `/attr/target t` | `shader` | Inline shader SPIR-V target (`.spirv32` default, `.spirv64` opt-in for `'Device` BDA) |
+| `/attr/naked` | `fun` (`with [...]`) | Emit a naked function without compiler prologue/epilogue (body must be `/unsafe/asm`) |
+| `/attr/threadLocal` | `shared` | Emit a thread-local storage (`.tbss`/`.tdata` / Mach-O TLV) static global |
+| `/attr/variadic n` | `external "c"` `fun` | C variadic FFI import with `n` fixed leading parameters |
 
 ### Value Construction & 3-Tier Conversions
 
@@ -405,6 +408,75 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
     - Comparison & indexing: `Eq` (`==`, `!=`), `Ord` (`<`, `<=`, `>`, `>=`), `Index` (`xs[i]` via `getChecked` + default trapping `get`)
 
 
+## Low-Level & Inline Assembly
+
+Tess exposes typed inline assembly (`/unsafe/asm`), naked functions (`/attr/naked`), thread-local globals (`/attr/threadLocal`), hardware atomics (`/instr/atomic*`), and compile-time target queries (`/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`) directly in-process via `mica/` and `granite/`—with no external assembler.
+
+### Inline Assembly (`/unsafe/asm`)
+
+Unlike GCC/Rust string-list inline assembly, Tess inline assembly takes an explicit **return type** and a single **specification table**, and emits `/unsafe/Transmute` (which must be propagated in `with [/unsafe/Transmute]` or discharged with `/unsafe/eraseAction`):
+
+> ```tess noplay
+> ;; Single output with fixed register constraints (Linux x86_64/aarch64 syscall)
+> sys1 = fun n: I64, a1: I64 -> I64 with [/unsafe/Transmute].
+>     if /comptime/targetArch == .x86_64.
+>         /unsafe/asm I64 {
+>             .template = "syscall"
+>             .outputs = { .r = "=rax" }
+>             .inputs = { .n = ("rax", n), .a1 = ("rdi", a1) }
+>             .clobbers = ["rcx", "r11", "memory"]
+>         }
+>     else
+>         /unsafe/asm I64 {
+>             .template = "svc #0"
+>             .outputs = { .r = "=x0" }
+>             .inputs = { .n = ("x8", n), .a1 = ("x0", a1) }
+>             .clobbers = ["memory"]
+>         }
+>
+> ;; Allocatable register operands (`"=r"` / `"r"`) and `{name}` substitution
+> addAsm = fun a: U64, b: U64 -> U64 with [/unsafe/Transmute].
+>     /unsafe/asm U64 {
+>         .template = "mov {out}, {x}; add {out}, {y}"
+>         .outputs = { .out = "=&r" }
+>         .inputs = { .x = ("r", a), .y = ("r", b) }
+>         .clobbers = ["cc"]
+>     }
+>
+> ;; Multiple outputs return a struct whose fields match `.outputs` keys
+> RdtscPair = struct { .lo: U64, .hi: U64 }
+> rdtsc = fun () -> RdtscPair with [/unsafe/Transmute].
+>     /unsafe/asm RdtscPair {
+>         .template = "rdtsc"
+>         .outputs = { .lo = "=rax", .hi = "=rdx" }
+>     }
+> ```
+
+* **Specification table fields:**
+    - `.template` *(required)*: compile-time string of instructions separated by `;` or `\n` (Intel syntax on `x86_64`, standard AAPCS64 syntax on `aarch64`). Substitute named operands and symbols with `{name}`; local numeric labels (`1:` with `1f` / `1b` branch targets) are supported.
+    - `.outputs`: optional table `{ .name = "=constraint", ... }`. Constraints begin with `=` (add `&` for early-clobber, e.g. `"=&r"`): `"=r"` (any GPR), `"=f"` (any FPR/XMM), or a fixed register name (`"=rax"`, `"=rdx"`, `"=xmm0"`, `"=x0"`, `"=v0"`, ...).
+    - `.inputs`: optional table `{ .name = ("constraint", expr), ... }`. Constraints are `"r"` (any GPR), `"f"` (any FPR/XMM), `"i"` (compile-time integer immediate), or a fixed register name (`"rdi"`, `"rsi"`, `"x8"`, ...). Input expressions must have scalar or pointer type.
+    - `.symbols`: optional table `{ .name = target, ... }` binding `{name}` to a function, `external "c"` symbol, `shared` global, or raw symbol name string (`"my_c_sym"`) for direct `call`/`bl`/RIP-relative relocations.
+    - `.clobbers`: optional list of compile-time strings naming clobbered GPRs/FPRs, `"memory"` (compiler memory barrier), or `"cc"` / `"flags"`.
+    - `.volatile`: optional compile-time `Bool` (defaults to `true`, preventing reordering or dead-code elimination).
+* **Return type mapping (`RetType` in `/unsafe/asm RetType { ... }`):**
+    - **0 outputs:** `()` or `Never` (inside `[/attr/naked]` functions, any declared return type is accepted).
+    - **1 output:** a scalar/pointer type directly, or a single-field struct `{ .out_name: T }`.
+    - **2+ outputs:** a struct whose field names match every key declared in `.outputs`.
+
+### Naked Functions (`[/attr/naked]`) & Thread-Local Storage
+
+* **Naked functions:** Add `/attr/naked` to a function's `with [...]` row to omit the compiler prologue and epilogue. The body must be `/unsafe/asm` (or `if /comptime/...` branches selecting `/unsafe/asm`) and cannot declare `.inputs` or `.outputs` — parameters and return values live directly in the target ABI registers:
+    > ```tess noplay
+    > entryStub = external "c"/"my_entry" fun () -> () with [/attr/naked, /unsafe/Transmute].
+    >     /unsafe/asm () {
+    >         .template = "xor rbp, rbp; mov rdi, r12; call {tramp}; ud2"
+    >         .symbols = { .tramp = "my_trampoline" }
+    >     }
+    > ```
+* **Thread-local globals:** `shared [/attr/threadLocal] T init` emits a per-thread static global (ELF `.tbss`/`.tdata`, COFF `.tls$`, Mach-O `__thread_vars` TLV).
+
+
 ## Base Library & Intrinsics
 
 Browse the full generated API documentation in the **[Base Library API Reference](base/index.md)** (generated via `tess doc --base`).
@@ -413,11 +485,11 @@ Browse the full generated API documentation in the **[Base Library API Reference
 
 | Namespace | Highlights |
 |---|---|
-| **`/instr/*`** | Explicit-type low-level ops (`add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`mulAdd`, `*Checked`, `*Wrap`, `*Sat`, `min`/`max`/`floor`/`round`/`ceil`/`trunc`/`sin`/`cos`/`tan`, `bitAnd`/`bitOr`/`bitXor`/`bitNot`/`rotl`/`rotr`/`clz`/`ctz`/`popcnt`, `shl`/`shr`/`*Checked`/`*Wrap`, `castWrap`/`castChecked`/`castSat`/`intToFloat`/`floatToInt*`, Wasm `wasmHeapBase`/`wasmMemorySize`/`wasmMemoryGrow`) |
+| **`/instr/*`** | Explicit-type low-level ops (`add`/`sub`/`mul`/`div`/`rem`/`neg`/`abs`/`mulAdd`, `*Checked`, `*Wrap`, `*Sat`, `min`/`max`/`floor`/`round`/`ceil`/`trunc`/`sin`/`cos`/`tan`, `bitAnd`/`bitOr`/`bitXor`/`bitNot`/`rotl`/`rotr`/`clz`/`ctz`/`popcnt`, `shl`/`shr`/`*Checked`/`*Wrap`, `castWrap`/`castChecked`/`castSat`/`intToFloat`/`floatToInt*`, hardware atomics `atomicLoad`/`atomicStore`/`atomicXchg`/`atomicRmw`/`atomicCas`/`atomicFence`, low-level `trap`/`unreachable`/`frameAddress`/`returnAddress`, Wasm `wasmHeapBase`/`wasmMemorySize`/`wasmMemoryGrow`) |
 | **`/refl/*`** | `sizeOf`, `bitSizeOf`, `alignOf`, `offsetOf`, `bitOffsetOf`, `layoutHash`, `strify`, `convert`, `convertChecked`, `bitCast`, `defaults`, `TypeInfo`/`FieldInfo`/`VariantInfo`, `typeInfo`, `typeName`, `fields`, `variants`, `underlying`, `implements`, `mapRow`, `packLen`, `packGet`, `field`, `fieldPtr`, `asVariant`, `makeVariant`, `tagName`, `fieldCount`, `variantCount`, `hasField`, `fieldConstraints`, `variantConstraints` |
-| **`/attr/*`** | `align`, `bitSize`, `host`, `sentinel`, `bitpacked`, `tagged`, `tag`, `backing`, `std140`, `std430`, `scalar`, `stage`, `workgroupSize`, `location`, `binding`, `builtin`, `pushConstant`, `flat`, `noPerspective`, `minPages`, `maxPages`, `abi`, `target` |
+| **`/attr/*`** | `align`, `bitSize`, `host`, `sentinel`, `bitpacked`, `tagged`, `tag`, `backing`, `std140`, `std430`, `scalar`, `stage`, `workgroupSize`, `location`, `binding`, `builtin`, `pushConstant`, `flat`, `noPerspective`, `minPages`, `maxPages`, `abi`, `target`, `naked`, `threadLocal`, `variadic` |
 | **`/ops/*`** | Operator interfaces (`Add`..`Index`) and pure-Tess derivers (`Eq.derive`/`deriveEq`, `Ord.derive`/`deriveOrd`) defined in `base/ops.tess` |
-| **`/unsafe/*`, `/comptime/*`** | `/unsafe/Transmute`, `/unsafe/eraseAction`, `/comptime/bitInt`, `/comptime/bitFloat`, `/comptime/rangeInt`, `/comptime/rangeFloat`, `/comptime/embedFile`, `/comptime/embedAsset` |
+| **`/unsafe/*`, `/comptime/*`** | `/unsafe/Transmute`, `/unsafe/eraseAction`, `/unsafe/asm`, `/comptime/bitInt`, `/comptime/bitFloat`, `/comptime/rangeInt`, `/comptime/rangeFloat`, `/comptime/embedFile`, `/comptime/embedAsset`, `/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`, `/comptime/enableDl`, `/comptime/enableFibers` |
 | **`/ctrl/*`** | `Unwind`, `Return`, `Cont`, `Error`, `Reject`, `Err` (`Unwind Error`), `Failure`, `BuiltinEffects`, `fail`, `assert`, `branchHint`, `Result E T`, `try`, `Some` (`patt`), `State T`, `Fail E`, `Yield T` |
 | **`/mem/*`** | `Read R`, `Write R`, `ReadWrite R`, `EndRegion R`, `Alignment/page`, `move`/`moveChecked`, `Map/*`, `len`, `isEmpty`, `copy`, `copyFromBytes`, `fill`, `eql`, `startsWith`, `endsWith`, `indexOf`, `sort`, `BoundedArray T N`, `VArray R T N`, `ArrayList R T` (`fromSlice`, `clone`), `HashMap R K V`, `SlotMap R T` (`SlotHandle`), `BitSet R`, `FreeListAllocator R`, `WasmAllocator`, `SystemAllocator R` / `systemAllocator R` / `system_allocator` (freestanding OS heap), `rtAllocRaw`/`rtFreeRaw`, `StringInterner R` |
 | **`/math/*`** | `pi`, `tau`, `e`, `min`, `max`, `clamp`, `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `rsqrt`, `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `pow`, `fma`, `isNan`, `isInf`, `radians`, `degrees`, `fract`, `lerp`, `mix`, `step`, `smoothstep`, `Vec2`..`UVec4`, `vec2`..`uvec4`, `splat`, `dot`, `length`, `distance`, `normalize`, `normalizeFast`, `reflect`, `refract`, `cross`, `Mat2`, `Mat3`, `Mat4`, `Quat`, `divCeil`, `gcd`, `lcm`, `isPowerOfTwo`, `log2Int`, `nextPowerOfTwo`, `minInt`, `maxInt` |
