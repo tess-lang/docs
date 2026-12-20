@@ -12,21 +12,21 @@ curl -fsSL https://tess-lang.dev/install.sh | sh
 irm https://tess-lang.dev/install.ps1 | iex
 ```
 
-This installs `tessup` and a single self-contained `tess` binary (self-hosted native SSA & C11 codegen, embedded Wasmtime, SPIR-V shaders, REPL, and `tess lsp`) alongside `std/` under `~/.tess`.
+This installs `tessup` and a single self-contained `tess` binary (self-hosted native SSA & C11 codegen, embedded Wasmtime, SPIR-V shaders, REPL, and `tess lsp`) alongside `base/` under `~/.tess`.
 
 Manage installed toolchains with `tessup`:
 
 ```sh
 tessup install latest         # install the latest release
-tessup install 0.1.0          # install a specific version
-tessup default 0.1.0          # switch the default toolchain
+tessup install 0.3.0          # install a specific version
+tessup default 0.3.0          # switch the default toolchain
 tessup list                   # list installed toolchains (--remote for releases)
 tessup show                   # inspect active toolchain and home directory
 tessup update                 # update to the newest release
-tess +0.1.0 version           # run a single command with a specific toolchain
+tess +0.3.0 version           # run a single command with a specific toolchain
 ```
 
-You can also pin a project's toolchain by placing a version name (such as `0.1.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
+You can also pin a project's toolchain by placing a version name (such as `0.3.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
 
 ## Howdy, Tess
 

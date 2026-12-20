@@ -1,6 +1,6 @@
 # Tess Grout Quick Reference
 
-Concise module-by-module quick reference for **`grout`** (`v0.3.0`), imported via `/grout/*` when `grout` is declared in `package.tess`.
+Concise module-by-module quick reference for **`grout`**, imported via `/grout/*` when `grout` is declared in `package.tess`.
 
 For narrative architecture walkthroughs see the **[Grout Architecture & Developer Guide](guide.md)**. For complete item-by-item signatures and field/method tables see the generated **[Grout API Reference](api/index.md)**.
 

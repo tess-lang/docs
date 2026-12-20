@@ -4962,9 +4962,9 @@ metadata from effectful build logic across two tiers:
         .json = "../tess-json",
         .geom = { .path = "./vendor/geom" },
         ;; hash-pinned Git dependency (at most one of `.rev`, `.tag`, `.branch`; optional `.subdir`)
-        .kit = {
-            .git = "https://github.com/tess-lang/kit.git",
-            .tag = "v0.2.0",
+        .grout = {
+            .git = "https://github.com/tess-lang/grout.git",
+            .tag = "v0.3.0",
             .hash = "sha256-...",
         },
         ;; hash-pinned archive/tarball dependency (`.tar.gz`, `.tgz`, `.tar.xz`, `.tar.zst`, `.tar.bz2`, `.tar`, `.zip`)
@@ -4977,7 +4977,7 @@ metadata from effectful build logic across two tiers:
         },
     },
     .overrides = {              ;; optional root-level local path overrides applied to direct & transitive deps
-        .kit = "../kit",
+        .grout = "../grout",
     },
     .vendor_dir = "vendor",     ;; optional vendor directory checked before `~/.tess/pkg/` (default: `<root>/vendor`)
     .mod = "mod.data.tess",     ;; optional mod manifest path or inline `{ .id, .version, .deps, .provides, .requested_caps, .assets }` embedded into `tess.mod` Wasm custom section
@@ -5465,7 +5465,7 @@ visibility, and safety mode match the CLI driver exactly.
 #### `tess version` & `tess help`
 
 - `tess version` (`-V`, `--version`): prints `tess <version>` (full release
-  build with Native SSA + Wasmtime, e.g. `tess 0.2.0`),
+  build with Native SSA + Wasmtime, e.g. `tess 0.3.0`),
   `tess <version> (core)` (dev pure-Tess core build with Native SSA, no Wasmtime), or
   `tess <version> (stage0)` (cold C11 Stage 0 bootstrap binary).
 - `tess help [command]` (`-h`, `--help`): prints general or per-command help
@@ -5773,7 +5773,7 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
   `std/` toolchains under `$TESSUP_HOME` (default `~/.tess`), exposes a
   multi-call `tess` proxy on `PATH` supporting `+<toolchain>` overrides,
   `$TESSUP_TOOLCHAIN`, per-directory `.tess-version` files, local dev
-  `tessup link`, SHA-256 verification, and `tessup self-update`. Prebuilt v0.1.0
+  `tessup link`, SHA-256 verification, and `tessup self-update`. Prebuilt
   release targets: `linux-x86_64`, `linux-aarch64`, `macos-aarch64`, and
   `windows-x86_64`.
 
