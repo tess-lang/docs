@@ -349,10 +349,10 @@ Target-invariant 24-byte stat layout shared with `tess_rt/fs_stat`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.size` | `U64` |  |
-| `.mtime_sec` | `I64` |  |
-| `.mtime_nsec` | `U32` |  |
-| `.kind` | `U32` |  |
+| `.size` | `U64` | File size in bytes. |
+| `.mtime_sec` | `I64` | Whole seconds of the last modification timestamp since the Unix epoch. |
+| `.mtime_nsec` | `U32` | Sub-second nanosecond offset of the last modification timestamp. |
+| `.kind` | `U32` | Raw entry kind tag (`1` for file, `2` for directory, `3` for symlink, `0` for unknown). |
 
 ### `StatResult`
 

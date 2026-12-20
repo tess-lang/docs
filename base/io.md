@@ -220,7 +220,7 @@ Fixed-size stack byte chunk allowing region-agnostic `In Tag` / `Out Tag` effect
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.data` | `Sha256Hex` | Fixed-capacity 64-byte payload storage. |
+| `.data` | `array 64 U8` | Fixed-capacity 64-byte payload storage. |
 | `.len` | `U8` | Number of valid payload bytes in `.data` (at most 64). |
 
 ### `FixedBufferStream`

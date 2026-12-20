@@ -34,7 +34,7 @@ mods and browser hosts incur zero Wasmtime/compiler dependency overhead.
 ### `EmbedCompiler`
 
 ```tess
-EmbedCompiler = newtype struct { .compiler: Compiler 'C, .default_manifest: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 }, .mod_manifests: ArrayList 'C ModManifestEntry = ArrayList 'C ModManifestEntry { .data: null, .count: 0, .capacity: 0 } }
+EmbedCompiler = newtype struct { .compiler: Compiler 'C, .default_manifest: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 }, .mod_manifests: ArrayList 'C struct { .mod_id: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 }, .manifest_path: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 } } = ArrayList 'C struct { .mod_id: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 }, .manifest_path: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 } } { .data: null, .count: 0, .capacity: 0 } }
 ```
 
 In-process `/tess/embed` compiler wrapper supporting per-mod `package.tess` manifests
@@ -46,13 +46,13 @@ and both Wasm32 guest and `.tesspack` asset hot reload.
 | --- | --- | --- |
 | `.compiler` | `Compiler 'C` | Underlying Layer 1 in-process compiler instance. |
 | `.default_manifest` | `ArrayList 'C U8` | Default `package.tess` manifest path used when no per-mod override is registered. |
-| `.mod_manifests` | `ArrayList 'C ModManifestEntry` | Per-mod manifest overrides keyed by `mod_id`. |
+| `.mod_manifests` | `ArrayList 'C struct { .mod_id: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 }, .manifest_path: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 } }` | Per-mod manifest overrides keyed by `mod_id`. |
 
 **Methods & Associates**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun $Rs: Region, stdlib_root: ptr Rs slice U8, $Rm: Region, manifest_path: ptr Rm slice U8, mode: BuildMode -> EmbedCompiler with [/ctrl/Err, /mem/Read Rs, /mem/Read Rm, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize an in-process Wasm32/asset compiler configured with `stdlib_root` and `manifest_path`. |
+| `init` | `fun $Rs: Region, stdlib_root: ptr Rs slice U8, $Rm: Region, manifest_path: ptr Rm slice U8, mode: enum { .debug, .release_safe, .release_fast } -> EmbedCompiler with [/ctrl/Err, /mem/Read Rs, /mem/Read Rm, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize an in-process Wasm32/asset compiler configured with `stdlib_root` and `manifest_path`. |
 | `deinit` | `fun $R: Region, self: ptr R EmbedCompiler -> () with [/mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Release all owned manifest paths and the underlying compiler instance. |
 | `registerModManifest` | `fun $R: Region, self: ptr R EmbedCompiler, $Ri: Region, mod_id: ptr Ri slice U8, $Rm: Region, manifest_path: ptr Rm slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Ri, /mem/Read Rm, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Register a per-mod `package.tess` manifest path so in-process reloads embed that mod's `tess.mod` section. |
 | `setModManifestJson` | `fun $R: Region, self: ptr R EmbedCompiler, $Rj: Region, json_bytes: ptr Rj slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rj, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Override the embedded `tess.mod` JSON payload for subsequent compilations. |
@@ -107,7 +107,7 @@ Per-mod `/ext/PolicySpec 'C` override stored on `WasmHostContext`.
 ### `NativeHostRunner`
 
 ```tess
-NativeHostRunner = newtype struct { .world: ptr 'C World, .time: opt ptr 'C FrameTime = null, .input: opt ptr 'C InputState = null, .owner_id: U32 = 1 }
+NativeHostRunner = newtype struct { .world: ptr 'C (World 'C 'C), .time: opt ptr 'C FrameTime = null, .input: opt ptr 'C InputState = null, .owner_id: U32 = 1 }
 ```
 
 Zero-overhead native `where` runner composing Layer 2 `GroutEcs`, `GroutEcsSlab`, `GroutEvents`,
@@ -117,7 +117,7 @@ Zero-overhead native `where` runner composing Layer 2 `GroutEcs`, `GroutEcsSlab`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.world` | `ptr 'C World` | Active simulation ECS world. |
+| `.world` | `ptr 'C (World 'C 'C)` | Active simulation ECS world. |
 | `.time` | `opt ptr 'C FrameTime` | Optional attached `FrameTime` state. |
 | `.input` | `opt ptr 'C InputState` | Optional attached `InputState`. |
 | `.owner_id` | `U32` | Owner ID assigned to native ECS event handlers. |
@@ -126,7 +126,7 @@ Zero-overhead native `where` runner composing Layer 2 `GroutEcs`, `GroutEcsSlab`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun world: ptr 'C World, owner_id: U32 -> NativeHostRunner` | Initialize a `NativeHostRunner` bound to `world` and `owner_id`. |
+| `init` | `fun world: ptr 'C (World 'C 'C), owner_id: U32 -> NativeHostRunner` | Initialize a `NativeHostRunner` bound to `world` and `owner_id`. |
 | `attachTime` | `fun $R: Region, self: ptr R NativeHostRunner, t: ptr 'C FrameTime -> () with [/mem/Write R]` | Attach `FrameTime` for `runTime` / `runAll`. |
 | `attachInput` | `fun $R: Region, self: ptr R NativeHostRunner, inp: ptr 'C InputState -> () with [/mem/Write R]` | Attach `InputState` for `runInput` / `runAll`. |
 | `setOwnerId` | `fun $R: Region, self: ptr R NativeHostRunner, owner_id: U32 -> () with [/mem/Write R]` | Update the owner ID assigned to newly registered native event handlers. |
@@ -175,15 +175,15 @@ Unified Layer 2 native Wasmtime + ECS + Mod + Asset + Hot-Reload host container.
 | --- | --- | --- |
 | `init` | `fun () -> WasmHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `WasmHost` with default 16..1024 Wasm pages for the shared `("grout", "ecs")` memory. |
 | `initWithPages` | `fun initial_pages: U32, max_pages: U32 -> WasmHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `WasmHost` with explicit initial and max Wasm 64 KiB page counts for `("grout", "ecs")`. |
-| `initReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: GuestReloaderConfig -> ptr 'C (GuestReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/GuestReloader 'C` using ambient `/time/Clock`. |
-| `initAssetReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: AssetReloaderConfig -> ptr 'C (AssetReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/AssetReloader 'C` using ambient `/time/Clock`. |
+| `initReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: struct { .poll_interval: Duration = Duration.fromMs 250, .debounce_window: Duration = /op/convert Duration 0, .migration_policy: struct { .allow_field_addition: Bool = true, .allow_field_removal: Bool = true, .allow_field_reorder: Bool = true, .allow_numeric_widening: Bool = true, .allow_int_to_float_widening: Bool = true, .reset_incompatible_to_default: Bool = false } = struct { .allow_field_addition: Bool = true, .allow_field_removal: Bool = true, .allow_field_reorder: Bool = true, .allow_numeric_widening: Bool = true, .allow_int_to_float_widening: Bool = true, .reset_incompatible_to_default: Bool = false } { .allow_field_addition: true, .allow_field_removal: true, .allow_field_reorder: true, .allow_numeric_widening: true, .allow_int_to_float_widening: true, .reset_incompatible_to_default: false }, .dev_mode: Bool = true } -> ptr 'C (GuestReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/GuestReloader 'C` using ambient `/time/Clock`. |
+| `initAssetReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: struct { .poll_interval: Duration = Duration.fromMs 400, .debounce_window: Duration = /op/convert Duration 0 } -> ptr 'C (AssetReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/AssetReloader 'C` using ambient `/time/Clock`. |
 | `deinit` | `fun $R: Region, self: ptr R WasmHost -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Release all guests, reloaders, ECS world, app subsystems, and Wasmtime runtime. |
 | `statePtr` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C WasmHostState with [/ctrl/Err, /mem/Read R]` | Borrow the heap-pinned `WasmHostState`. |
 | `world` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (World 'C 'C) with [/ctrl/Err, /mem/Read R]` | Borrow the simulation `World 'C 'C`. |
 | `app` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (App 'C 'C) with [/ctrl/Err, /mem/Read R]` | Borrow the concrete Layer 2 `App 'C 'C`. |
-| `metaWorld` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C HostMetaWorld with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the Host `MetaWorld`. |
+| `metaWorld` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (MetaWorld 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the Host `MetaWorld`. |
 | `hooks` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (HookRegistry 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the shared Layer 1 `HookRegistry 'C`. |
-| `assets` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C DefaultAssetServer with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the Layer 2 `AssetServer 'C`. |
+| `assets` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (AssetServer 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the Layer 2 `AssetServer 'C`. |
 | `orchestrator` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (ModOrchestrator 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the Layer 2 `ModOrchestrator 'C`. |
 | `reloader` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (GuestReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the initialized `GuestReloader 'C`. |
 | `assetReloader` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C (AssetReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the initialized `AssetReloader 'C`. |
@@ -193,13 +193,13 @@ Unified Layer 2 native Wasmtime + ECS + Mod + Asset + Hot-Reload host container.
 | `time` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C FrameTime with [/ctrl/Err, /mem/Read R]` | Borrow the per-frame `FrameTime`. |
 | `input` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C InputState with [/ctrl/Err, /mem/Read R]` | Borrow the portable `InputState`. |
 | `nativeRunner` | `fun $R: Region, self: ptr R WasmHost -> ptr 'C NativeHostRunner with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Borrow the `NativeHostRunner`. |
-| `setExtraEnvHook` | `fun $R: Region, self: ptr R WasmHost, hook_fn: opt ExtraEnvConfigFn, user_data: DynLibHandle -> () with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` | Register an extra Layer 3 capability callback invoked during `EnvBuilder` setup. |
+| `setExtraEnvHook` | `fun $R: Region, self: ptr R WasmHost, hook_fn: opt ExtraEnvConfigFn, user_data: opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` | Register an extra Layer 3 capability callback invoked during `EnvBuilder` setup. |
 | `ensureEcsHeadroom` | `fun $R: Region, self: ptr R WasmHost, min_free_bytes: U32 -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Ensure the shared `("grout", "ecs")` linear memory has at least `min_free_bytes` free. |
 | `flush` | `fun $R: Region, self: ptr R WasmHost -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Ensure ECS headroom and atomically flush all staged world commands. |
 | `advanceFrame` | `fun $R: Region, self: ptr R WasmHost, dt: F32, now_ns: I128 -> () with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` | Advance frame timing state for a new frame. |
 | `registerWasmMod` | `fun $R: Region, self: ptr R WasmHost, $Rw: Region, wasm_bytes: ptr Rw slice U8, policy: PolicySpec 'C -> ModHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rw, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Register a Wasm32 mod (auto-reading embedded `tess.mod` + `tess.abi` custom sections). |
 | `registerWasmModWithManifest` | `fun $R: Region, self: ptr R WasmHost, manifest: ModManifest 'C, $Rw: Region, wasm_bytes: ptr Rw slice U8, policy: PolicySpec 'C -> ModHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rw, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Register a Wasm32 mod with an explicit `ModManifest 'C` (for fixtures without a `tess.mod` section). |
-| `registerNativeMod` | `fun $R: Region, self: ptr R WasmHost, desc: struct { .manifest: ModManifest 'C, .kind: ExtensionKind = .native, .policy: PermissionPolicy = PermissionPolicy { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr 'C Opaque = null, .on_declare: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_wire: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_ready: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_unload: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null } -> ModHandle with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Register a trusted native extension into `ModOrchestrator`. |
+| `registerNativeMod` | `fun $R: Region, self: ptr R WasmHost, desc: struct { .manifest: ModManifest 'C, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr 'C Opaque = null, .on_declare: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_wire: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_ready: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null, .on_unload: opt ptr 'Constant (fun ptr 'C (ModPhaseCtx 'C), opt ptr 'C Opaque -> () with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ModWasmBackend 'C]) = null } -> ModHandle with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Register a trusted native extension into `ModOrchestrator`. |
 | `bootstrap` | `fun $R: Region, self: ptr R WasmHost -> OrchestratorReport 'C with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Resolve DAG dependencies, validate capabilities, instantiate Wasm mods via `EnvBuilder`, and run deterministic `declare` -> `wire` -> `ready` bootstrap + `app.startup`. |
 | `unloadMod` | `fun $R: Region, self: ptr R WasmHost, $Rm: Region, mod_id: ptr Rm slice U8, cascade: Bool -> USize with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R, /mem/Read Rm, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Unload a mod cleanly using Meta-World `DependsOn` / `OwnedBy` queries. |
 | `findGuest` | `fun $R: Region, self: ptr R WasmHost, $Rm: Region, mod_id: ptr Rm slice U8 -> opt ptr 'C (WasmGuest 'C) with [/ctrl/Err, /mem/Read R, /mem/Read Rm, /mem/Read 'C]` | Look up the live `WasmGuest` instance for loaded mod `mod_id`. |
@@ -215,7 +215,7 @@ Unified Layer 2 native Wasmtime + ECS + Mod + Asset + Hot-Reload host container.
 ### `WasmHostContext`
 
 ```tess
-WasmHostContext = newtype struct { .rt: ptr 'C WasmRuntime, .hook_bridge: ptr 'C HookHostBridge, .world: ptr 'C World, .ecs_mem_id: U32, .time: ptr 'C FrameTime, .input: ptr 'C InputState, .extra_env_fn: opt ExtraEnvConfigFn = null, .extra_env_user_data: DynLibHandle = null, .current_guest_id: U32 = 0, .current_owner_id: U32 = 0, .active_ev_ctxs: array 32 opt ptr 'C EventContext = /op/repeat (array 32 opt ptr 'C EventContext) (array 1 opt ptr 'C EventContext [null]) 32, .ev_depth: U32 = 0, .cursors: QueryCursorTable 'C = QueryCursorTable 'C { .cursors: ArrayList 'C QueryCursor { .data: null, .count: 0, .capacity: 0 } }, .wasm_handlers: WasmHandlerBoxList = ArrayList 'C (ptr 'C WasmHandlerBox) { .data: null, .count: 0, .capacity: 0 }, .guests: GuestSlotList = ArrayList 'C GuestSlot { .data: null, .count: 0, .capacity: 0 }, .policies: PolicyEntryList = ArrayList 'C ModPolicyEntry { .data: null, .count: 0, .capacity: 0 }, .next_guest_id: U32 = 1, .staged_active: Bool = false, .staged_guest: opt ptr 'C (WasmGuest 'C) = null, .staged_env: opt ptr 'C (EnvBuilder 'C) = null, .staged_owner_id: U32 = 0, .staged_mod_id: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 } }
+WasmHostContext = newtype struct { .rt: ptr 'C WasmRuntime, .hook_bridge: ptr 'C HookHostBridge, .world: ptr 'C (World 'C 'C), .ecs_mem_id: U32, .time: ptr 'C FrameTime, .input: ptr 'C InputState, .extra_env_fn: opt ExtraEnvConfigFn = null, .extra_env_user_data: opt ptr 'C Opaque = null, .current_guest_id: U32 = 0, .current_owner_id: U32 = 0, .active_ev_ctxs: array 32 opt ptr 'C (EventContext 'C 'C) = /op/repeat (array 32 opt ptr 'C (EventContext 'C 'C)) (array 1 opt ptr 'C (EventContext 'C 'C) [null]) 32, .ev_depth: U32 = 0, .cursors: QueryCursorTable 'C = QueryCursorTable 'C { .cursors: ArrayList 'C struct { .active: Bool = false, .spec: struct { .n_comps: U32 = 0, .c0: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c1: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c2: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c3: IdU32 'Component = /op/convert (IdU32 'Component) 0, .filter: QueryFilter = QueryFilter { .with_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } } } = struct { .n_comps: U32 = 0, .c0: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c1: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c2: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c3: IdU32 'Component = /op/convert (IdU32 'Component) 0, .filter: QueryFilter = QueryFilter { .with_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } } } { .n_comps: 0, .c0: /op/convert (IdU32 'Component) 0, .c1: /op/convert (IdU32 'Component) 0, .c2: /op/convert (IdU32 'Component) 0, .c3: /op/convert (IdU32 'Component) 0, .filter: QueryFilter { .with_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } } }, .next_arch: U32 = 0 } { .data: null, .count: 0, .capacity: 0 } }, .wasm_handlers: ArrayList 'C (ptr 'C WasmHandlerBox) = ArrayList 'C (ptr 'C WasmHandlerBox) { .data: null, .count: 0, .capacity: 0 }, .guests: ArrayList 'C GuestSlot = ArrayList 'C GuestSlot { .data: null, .count: 0, .capacity: 0 }, .policies: ArrayList 'C ModPolicyEntry = ArrayList 'C ModPolicyEntry { .data: null, .count: 0, .capacity: 0 }, .next_guest_id: U32 = 1, .staged_active: Bool = false, .staged_guest: opt ptr 'C (WasmGuest 'C) = null, .staged_env: opt ptr 'C (EnvBuilder 'C) = null, .staged_owner_id: U32 = 0, .staged_mod_id: ArrayList 'C U8 = ArrayList 'C U8 { .data: null, .count: 0, .capacity: 0 } }
 ```
 
 Shared native host state referenced by Wasmtime callbacks, `ModWasmBackend`, and `GuestSwapBackend`.
@@ -226,20 +226,20 @@ Shared native host state referenced by Wasmtime callbacks, `ModWasmBackend`, and
 | --- | --- | --- |
 | `.rt` | `ptr 'C WasmRuntime` | Backing Wasmtime runtime. |
 | `.hook_bridge` | `ptr 'C HookHostBridge` | Shared Hook Chain guest bridge. |
-| `.world` | `ptr 'C World` | Active simulation ECS world backed by the `("grout", "ecs")` linear memory. |
+| `.world` | `ptr 'C (World 'C 'C)` | Active simulation ECS world backed by the `("grout", "ecs")` linear memory. |
 | `.ecs_mem_id` | `U32` | Wasmtime memory ID for `("grout", "ecs")`. |
 | `.time` | `ptr 'C FrameTime` | Active per-frame timing state. |
 | `.input` | `ptr 'C InputState` | Active portable keyboard/mouse input state. |
 | `.extra_env_fn` | `opt ExtraEnvConfigFn` | Optional Layer 3 hook to attach custom capabilities during `EnvBuilder` setup. |
-| `.extra_env_user_data` | `DynLibHandle` | Opaque user pointer forwarded to `extra_env_fn`. |
+| `.extra_env_user_data` | `opt ptr 'C Opaque` | Opaque user pointer forwarded to `extra_env_fn`. |
 | `.current_guest_id` | `U32` | Currently executing guest ID (used by re-entrant callbacks). |
 | `.current_owner_id` | `U32` | Currently executing owner ID (used by `GroutEvents.onEvent`). |
-| `.active_ev_ctxs` | `array 32 opt ptr 'C EventContext` | Stack of active re-entrant ECS `EventContext` pointers. |
+| `.active_ev_ctxs` | `array 32 opt ptr 'C (EventContext 'C 'C)` | Stack of active re-entrant ECS `EventContext` pointers. |
 | `.ev_depth` | `U32` | Current depth of `active_ev_ctxs`. |
 | `.cursors` | `QueryCursorTable 'C` | Shared ECS batch query cursor table. |
-| `.wasm_handlers` | `WasmHandlerBoxList` | Allocated `WasmHandlerBox` records owned by this host context. |
-| `.guests` | `GuestSlotList` | Active and retired Wasm guest slots. |
-| `.policies` | `PolicyEntryList` | Registered per-mod `PolicySpec` overrides. |
+| `.wasm_handlers` | `ArrayList 'C (ptr 'C WasmHandlerBox)` | Allocated `WasmHandlerBox` records owned by this host context. |
+| `.guests` | `ArrayList 'C GuestSlot` | Active and retired Wasm guest slots. |
+| `.policies` | `ArrayList 'C ModPolicyEntry` | Registered per-mod `PolicySpec` overrides. |
 | `.next_guest_id` | `U32` | Next monotonic guest ID counter. |
 | `.staged_active` | `Bool` | `true` while a hot-reload candidate is staged awaiting `commitSwap`. |
 | `.staged_guest` | `opt ptr 'C (WasmGuest 'C)` | Staged candidate `WasmGuest 'C`. |
@@ -252,14 +252,14 @@ Shared native host state referenced by Wasmtime callbacks, `ModWasmBackend`, and
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `deinit` | `fun $R: Region, self: ptr R WasmHostContext -> () with [/host/Interop, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Release all guests, policies, staged instances, cursors, and event handler boxes. |
-| `setExtraEnvHook` | `fun $R: Region, self: ptr R WasmHostContext, hook_fn: opt ExtraEnvConfigFn, user_data: DynLibHandle -> () with [/mem/Write R]` | Register or replace the extra Layer 3 capability hook invoked during `EnvBuilder` setup. |
+| `setExtraEnvHook` | `fun $R: Region, self: ptr R WasmHostContext, hook_fn: opt ExtraEnvConfigFn, user_data: opt ptr 'C Opaque -> () with [/mem/Write R]` | Register or replace the extra Layer 3 capability hook invoked during `EnvBuilder` setup. |
 | `setModPolicy` | `fun $R: Region, self: ptr R WasmHostContext, $Rm: Region, mod_id: ptr Rm slice U8, policy: PolicySpec 'C -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rm, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Store or replace the explicit `/ext/PolicySpec 'C` for `mod_id`. |
 | `findModPolicy` | `fun $R: Region, self: ptr R WasmHostContext, $Rm: Region, mod_id: ptr Rm slice U8 -> opt ptr 'C (PolicySpec 'C) with [/mem/Read R, /mem/Read Rm, /mem/Read 'C]` | Look up an explicit `/ext/PolicySpec 'C` registered for `mod_id`, or `null`. |
 | `clearStaged` | `fun $R: Region, self: ptr R WasmHostContext -> () with [/host/Interop, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Discard any staged hot-reload candidate instance. |
 | `findGuestSlotPtr` | `fun $R: Region, self: ptr R WasmHostContext, guest_id: U32 -> opt ptr 'C GuestSlot with [/mem/Read R, /mem/Read 'C]` | Look up an active `GuestSlot` by host-assigned `guest_id`. |
 | `findGuestSlotByModId` | `fun $R: Region, self: ptr R WasmHostContext, $Rm: Region, mod_id: ptr Rm slice U8 -> opt ptr 'C GuestSlot with [/mem/Read R, /mem/Read Rm, /mem/Read 'C]` | Look up an active `GuestSlot` by `mod_id`. |
-| `activeEvCtx` | `fun $R: Region, self: ptr R WasmHostContext -> opt ptr 'C EventContext with [/mem/Read R]` | Borrow the innermost active ECS `EventContext`, or `null` outside event dispatch. |
-| `pushEvCtx` | `fun $R: Region, self: ptr R WasmHostContext, ctx: ptr 'C EventContext -> () with [/mem/Read R, /mem/Write R]` | Push a re-entrant ECS `EventContext` onto the active stack. |
+| `activeEvCtx` | `fun $R: Region, self: ptr R WasmHostContext -> opt ptr 'C (EventContext 'C 'C) with [/mem/Read R]` | Borrow the innermost active ECS `EventContext`, or `null` outside event dispatch. |
+| `pushEvCtx` | `fun $R: Region, self: ptr R WasmHostContext, ctx: ptr 'C (EventContext 'C 'C) -> () with [/mem/Read R, /mem/Write R]` | Push a re-entrant ECS `EventContext` onto the active stack. |
 | `popEvCtx` | `fun $R: Region, self: ptr R WasmHostContext -> () with [/mem/Read R, /mem/Write R]` | Pop the innermost ECS `EventContext` from the active stack. |
 | `ensureEcsHeadroom` | `fun $R: Region, self: ptr R WasmHostContext, min_free_bytes: U32 -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Ensure the Wasmtime `("grout", "ecs")` linear memory has at least `min_free_bytes` available. |
 
@@ -277,8 +277,8 @@ Heap-pinned state owned by `WasmHost`.
 | --- | --- | --- |
 | `.rt` | `WasmRuntime` | Wasmtime runtime instance. |
 | `.ecs_mem_id` | `U32` | Wasmtime memory ID backing `("grout", "ecs")`. |
-| `.app` | `App` | Concrete Layer 2 `App 'C 'C` (`MetaWorld`, `HookRegistry`, `AssetServer`, `ModOrchestrator`). |
-| `.world` | `World` | Primary simulation ECS world backed by `ecs_mem_id`. |
+| `.app` | `App 'C 'C` | Concrete Layer 2 `App 'C 'C` (`MetaWorld`, `HookRegistry`, `AssetServer`, `ModOrchestrator`). |
+| `.world` | `World 'C 'C` | Primary simulation ECS world backed by `ecs_mem_id`. |
 | `.time` | `FrameTime` | Per-frame timing snapshot. |
 | `.input` | `InputState` | Portable keyboard/mouse input state. |
 | `.hook_bridge` | `opt ptr 'C HookHostBridge` | Shared Hook Chain bridge between native and Wasm guests. |
@@ -375,7 +375,7 @@ Return `true` when `policy` permits capability namespace `cap` (not denied and p
 
 ```tess
 readCallerMem0 : fun
-    caller: DynLibHandle
+    caller: opt ptr 'C Opaque
     ptr_off: U32
     len: U32
 -> ptr 'C slice U8
@@ -437,7 +437,7 @@ Discharge Layer 2 `/grout/mod/ModWasmBackend 'C` against `hctx` using Layer 1 `E
 summarizePolicy : fun
     $Rp: Region
     spec: ptr Rp (PolicySpec 'C)
--> PermissionPolicy
+-> struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 }
     with [/mem/Read Rp, /mem/Read 'C]
 ```
 

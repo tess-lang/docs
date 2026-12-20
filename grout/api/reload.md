@@ -96,10 +96,10 @@ so `NativeReloader` remains 100% freestanding and mock-testable on `native` and 
 | `dlClose` | `fun U64 -> Bool with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Unload dynamic library `handle`, returning `true` on success. |
 | `dlLastError` | `fun ptr Self (ArrayList Self U8) -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Append the most recent dynamic-loader error string into `out`. |
 | `callAbiVersion` | `fun U64 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `abi_version` symbol `sym_token` (`fun () -> U32`). |
-| `callLifecycle` | `fun U64, DynLibHandle -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_load` or `on_unload` symbol `sym_token` (`fun shell -> I32`). |
-| `callOnReload` | `fun U64, DynLibHandle, ptr Self slice U8 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_reload` symbol `sym_token` passing `state_bytes` (`fun shell, ptr, len -> I32`). |
-| `callExportState` | `fun U64, DynLibHandle, ptr Self (ArrayList Self U8), USize -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `export_state` symbol `sym_token`, writing captured bytes into `out_state`; return status (`0` = ok). |
-| `callStep` | `fun U64, DynLibHandle, F32 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `step` symbol `sym_token` (`fun shell, dt -> I32`). |
+| `callLifecycle` | `fun U64, opt ptr 'C Opaque -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_load` or `on_unload` symbol `sym_token` (`fun shell -> I32`). |
+| `callOnReload` | `fun U64, opt ptr 'C Opaque, ptr Self slice U8 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_reload` symbol `sym_token` passing `state_bytes` (`fun shell, ptr, len -> I32`). |
+| `callExportState` | `fun U64, opt ptr 'C Opaque, ptr Self (ArrayList Self U8), USize -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `export_state` symbol `sym_token`, writing captured bytes into `out_state`; return status (`0` = ok). |
+| `callStep` | `fun U64, opt ptr 'C Opaque, F32 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `step` symbol `sym_token` (`fun shell, dt -> I32`). |
 
 ### `GuestCompiler`
 
@@ -127,7 +127,7 @@ Algebraic effect abstracting Wasmtime/JS instance staging, state transfer, and a
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `stageWasm` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self (AbiManifest Self), PermissionPolicy, U32, I32 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Compile and link a candidate Wasm instance on an isolated linker before tearing down the old instance. |
+| `stageWasm` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self (AbiManifest Self), struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 }, U32, I32 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Compile and link a candidate Wasm instance on an isolated linker before tearing down the old instance. |
 | `discardStaged` | `fun U32 -> () with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Drop an uncommitted staged instance on rollback. |
 | `exportState` | `fun U32, ptr Self (ArrayList Self U8) -> Bool with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Capture outgoing guest state via `export_state` into `out_state`; return `true` if state was captured. |
 | `callLifecycle` | `fun U32, ptr 'Constant slice U8 -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke a zero-argument lifecycle or phase export on `guest_id` (e.g. `"on_unload"`, `"mod_declare"`, `"on_reload"`). |
@@ -441,7 +441,7 @@ and release-mode static trusted native linkage.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.native_desc` | `struct { .manifest: ModManifest RM, .kind: ExtensionKind = .native, .policy: PermissionPolicy = PermissionPolicy { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null }` | Trusted native extension descriptor used when `GuestReloaderConfig.dev_mode` is `false`. |
+| `.native_desc` | `struct { .manifest: ModManifest RM, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null }` | Trusted native extension descriptor used when `GuestReloaderConfig.dev_mode` is `false`. |
 | `.wasm_source_path` | `ArrayList RM U8` | Source `.tess` entry path compiled to `.wasm` when `dev_mode` is `true`. |
 | `.dep_paths` | `ArrayList RM (ArrayList RM U8)` | Additional watched dependency paths (shared types, inline shaders, manifests) in dev mode. |
 
@@ -643,7 +643,7 @@ Read-only snapshot of one watched guest mod's reload statistics.
 ### `LibTessCCompiler`
 
 ```tess
-LibTessCCompiler = newtype struct { .handle: DynLibHandle = null }
+LibTessCCompiler = newtype struct { .handle: opt ptr 'C Opaque = null }
 ```
 
 In-process `libtess.a` C-ABI compiler adapter discharging `GuestCompiler 'C` with zero subprocesses.
@@ -653,7 +653,7 @@ Unused by `wasm32` or hosts that do not link `libtess.a` (eliminated by DCE).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.handle` | `DynLibHandle` | Opaque `TessCompiler*` handle allocated by `tess_compiler_new`. |
+| `.handle` | `opt ptr 'C Opaque` | Opaque `TessCompiler*` handle allocated by `tess_compiler_new`. |
 
 **Methods & Associates**
 
@@ -892,8 +892,8 @@ Thin persistent host shell owning long-lived references and state handoff storag
 | `.meta` | `opt ptr RM (MetaWorld RM)` | Optional pointer to the long-lived Host `MetaWorld`. |
 | `.hooks` | `opt ptr RM (HookRegistry RM)` | Optional pointer to the shared Layer 1 `HookRegistry`. |
 | `.assets` | `opt ptr RM (AssetServer RM)` | Optional pointer to the Layer 2 `AssetServer`. |
-| `.primary_world_opaque` | `DynLibHandle` | Opaque pointer to the primary Simulation World or host subsystem bundle. |
-| `.user_context` | `DynLibHandle` | Opaque user-defined host context (e.g., OS window, GPU device, swapchain). |
+| `.primary_world_opaque` | `opt ptr 'C Opaque` | Opaque pointer to the primary Simulation World or host subsystem bundle. |
+| `.user_context` | `opt ptr 'C Opaque` | Opaque user-defined host context (e.g., OS window, GPU device, swapchain). |
 | `.generation` | `U64` | Monotonic reload generation counter incremented on each native module swap. |
 | `.state_handoff` | `ArrayList RM U8` | Persistent host-owned scratch buffer transferring `export_state` bytes into `on_reload`. |
 | `.handoff_cap` | `USize` | Maximum capacity in bytes allocated for `export_state` handoff. |
@@ -902,9 +902,9 @@ Thin persistent host shell owning long-lived references and state handoff storag
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun user_context: DynLibHandle -> PersistentShell RM` | Initialize an empty persistent shell with optional `user_context`. |
+| `init` | `fun user_context: opt ptr 'C Opaque -> PersistentShell RM` | Initialize an empty persistent shell with optional `user_context`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release the state handoff buffer owned by this shell. |
-| `callbackShellPtr` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> DynLibHandle with [/mem/Read Rs]` | Borrow the shell pointer passed to native module lifecycle callbacks (defaults to `user_context` or `primary_world_opaque`). |
+| `callbackShellPtr` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> opt ptr 'C Opaque with [/mem/Read Rs]` | Borrow the shell pointer passed to native module lifecycle callbacks (defaults to `user_context` or `primary_world_opaque`). |
 
 ### `ResourceMigrationResult`
 
@@ -990,7 +990,7 @@ deserializeWorldMigrating : fun
     policy: MigrationPolicy
     $RRep: Region
     report_out: ptr RRep MigrationReport
--> SnapshotHeader
+-> struct { .version: U32 = 0, .world_id: WorldId = /op/convert WorldId 0, .flags: U32 = 0, .entity_count: U32 = 0 }
     with [
         /ctrl/Err
         /mem/Read Rw
@@ -1167,7 +1167,9 @@ Discharge `ShaderPipelineSwapper RM` as a no-op for headless or non-GPU hosts.
 ### `sharedLibExtension`
 
 ```tess
-sharedLibExtension : fun os: HostOs -> ptr 'Constant slice U8
+sharedLibExtension : fun
+    os: enum { .unknown, .linux, .macos, .windows }
+-> ptr 'Constant slice U8
 ```
 
 Return the canonical dynamic shared library file extension for `os` (`".so"`, `".dylib"`, or `".dll"`).
@@ -1181,7 +1183,7 @@ validateCandidatePolicy : fun
     old_manifest: opt ptr Ro (AbiManifest RM)
     $Rn: Region
     new_manifest: ptr Rn (AbiManifest RM)
-    policy: PermissionPolicy
+    policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 }
     $Re: Region
     err_out: ptr Re (ArrayList RM U8)
 -> Bool

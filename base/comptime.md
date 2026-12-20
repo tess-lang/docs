@@ -8,8 +8,13 @@ Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`).
 | [`bitInt`](#bitint) | Type | Constructs a fixed-width integer type with the given signedness and bit width (`1..=256`). |
 | [`embedAsset`](#embedasset) | Constant | Compiles a pure data file (`*.data.tess`/`*.asset.tess`) into a zero-copy `'Constant` value (`ptr 'Constant T`) or embeds a `.tesspack` bundle as `/asset/PackView 'Constant`. |
 | [`embedFile`](#embedfile) | Constant | Embeds the raw bytes of a file at compile time (path resolved relative to the current source file) as `ptr 'Constant (array N [/attr/sentinel 0] U8)`. |
+| [`enableDl`](#enabledl) | Constant | True when OS dynamic library loading (`dlopen`/`LoadLibraryA`) is enabled. |
+| [`enableFibers`](#enablefibers) | Constant | True when native WasmFX one-shot fibers are enabled. |
+| [`noLibc`](#nolibc) | Constant | True when compiling in freestanding `--libc=none` mode. |
 | [`rangeFloat`](#rangefloat) | Type | Constructs a bounded floating-point range type `lo ..= hi` (normalizes to `Never` when `lo > hi`; rejects `NaN` bounds). |
 | [`rangeInt`](#rangeint) | Type | Constructs a bounded integer range type `lo ..= hi` (normalizes to `Never` when `lo > hi`). |
+| [`targetArch`](#targetarch) | Constant | Compile-time target architecture (`.x86_64`, `.aarch64`, `.wasm32`, `.spirv32`, or `.spirv64`). |
+| [`targetOs`](#targetos) | Constant | Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestanding`). |
 
 ## Types
 
@@ -62,4 +67,44 @@ embedFile : Any
 ```
 
 Embeds the raw bytes of a file at compile time (path resolved relative to the current source file) as `ptr 'Constant (array N [/attr/sentinel 0] U8)`.
+
+### `enableDl`
+
+```tess
+enableDl : Bool
+```
+
+True when OS dynamic library loading (`dlopen`/`LoadLibraryA`) is enabled.
+
+### `enableFibers`
+
+```tess
+enableFibers : Bool
+```
+
+True when native WasmFX one-shot fibers are enabled.
+
+### `noLibc`
+
+```tess
+noLibc : Bool
+```
+
+True when compiling in freestanding `--libc=none` mode.
+
+### `targetArch`
+
+```tess
+targetArch : enum { .x86_64, .aarch64, .wasm32, .spirv32, .spirv64 }
+```
+
+Compile-time target architecture (`.x86_64`, `.aarch64`, `.wasm32`, `.spirv32`, or `.spirv64`).
+
+### `targetOs`
+
+```tess
+targetOs : enum { .linux, .macos, .windows, .wasi, .freestanding }
+```
+
+Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestanding`).
 

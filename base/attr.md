@@ -16,6 +16,7 @@ Compile-time type, layout, alignment, and representation attributes.
 | [`location`](#location) | Function | Assigns a SPIR-V stage interface `Location` index to an `'Input` or `'Output` global. |
 | [`maxPages`](#maxpages) | Function | Sets the maximum Wasm memory size (in 64 KiB pages) for an `external` imported `Region`. |
 | [`minPages`](#minpages) | Function | Sets the minimum initial Wasm memory size (in 64 KiB pages) for an `external` imported `Region`. |
+| [`naked`](#naked) | Constant | Marks a function as naked (zero prologue/epilogue; body must be a single `/unsafe/asm` block). |
 | [`scalar`](#scalar) | Constant | Enforces Vulkan `VK_EXT_scalar_block_layout` scalar alignment rules on a `struct`. |
 | [`sentinel`](#sentinel) | Function | Marks a slice or buffer as terminated by a sentinel element value. |
 | [`stage`](#stage) | Function | Marks a function as a GPU shader entry point (`.vertex`, `.fragment`, or `.compute`). |
@@ -24,6 +25,8 @@ Compile-time type, layout, alignment, and representation attributes.
 | [`tag`](#tag) | Function | Attaches an explicit enum tag type to a `union` type. |
 | [`tagged`](#tagged) | Constant | Attaches an automatically generated discriminant tag to a `union` type. |
 | [`target`](#target) | Function | Selects the SPIR-V compilation target (`.spirv32` or `.spirv64`) for an inline `shader` block. |
+| [`threadLocal`](#threadlocal) | Constant | Places a `shared` mutable global in thread-local storage (`.tdata`/`.tbss`, Mach-O `__thread_vars`, or COFF `.tls$`). |
+| [`variadic`](#variadic) | Function | Marks an `external "c"` function as C variadic with `N` fixed leading parameters. |
 | [`workgroupSize`](#workgroupsize) | Function | Specifies the compute shader workgroup dimensions `(X, Y, Z)`. |
 
 ## Constants
@@ -43,6 +46,14 @@ flat : Attr
 ```
 
 Marks an `'Input` or `'Output` stage interface global with `Flat` (no interpolation) decoration.
+
+### `naked`
+
+```tess
+naked : Attr
+```
+
+Marks a function as naked (zero prologue/epilogue; body must be a single `/unsafe/asm` block).
 
 ### `scalar`
 
@@ -75,6 +86,14 @@ tagged : Attr
 ```
 
 Attaches an automatically generated discriminant tag to a `union` type.
+
+### `threadLocal`
+
+```tess
+threadLocal : Attr
+```
+
+Places a `shared` mutable global in thread-local storage (`.tdata`/`.tbss`, Mach-O `__thread_vars`, or COFF `.tls$`).
 
 ## Functions
 
@@ -191,6 +210,14 @@ target : fun erase .spirv32 | .spirv64 -> Attr
 ```
 
 Selects the SPIR-V compilation target (`.spirv32` or `.spirv64`) for an inline `shader` block.
+
+### `variadic`
+
+```tess
+variadic : fun erase Nat -> Attr
+```
+
+Marks an `external "c"` function as C variadic with `N` fixed leading parameters.
 
 ### `workgroupSize`
 

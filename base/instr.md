@@ -11,6 +11,12 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`addChecked`](#addchecked) | Function | Adds `a` and `b` of type `T`, unwinding with `/ctrl/Reject` on overflow. |
 | [`addSat`](#addsat) | Function | Saturating addition of `a` and `b` of type `T`, clamping on overflow. |
 | [`addWrap`](#addwrap) | Function | Two's-complement wrapping addition of `a` and `b` of type `T`. |
+| [`atomicCas`](#atomiccas) | Constant | Atomically compares `*p` against `*expected`, replacing with `desired` on match or updating `*expected` on failure, returning `Bool`. |
+| [`atomicFence`](#atomicfence) | Function | Emits a hardware memory fence with ordering `order` (`0..4`). |
+| [`atomicLoad`](#atomicload) | Constant | Atomically loads a scalar integer of type `T` from pointer `p` with memory ordering `order` (`0..4`). |
+| [`atomicRmw`](#atomicrmw) | Constant | Atomically performs a read-modify-write (`0=add, 1=sub, 2=and, 3=or, 4=xor`) on `*p` with `v`, returning the previous value. |
+| [`atomicStore`](#atomicstore) | Constant | Atomically stores a scalar integer `v` of type `T` to pointer `p` with memory ordering `order` (`0..4`). |
+| [`atomicXchg`](#atomicxchg) | Constant | Atomically exchanges a scalar integer of type `T` at pointer `p` with `v`, returning the previous value. |
 | [`bitAnd`](#bitand) | Function | Bitwise AND of `a` and `b` of type `T`. |
 | [`bitNot`](#bitnot) | Function | Bitwise NOT (one's complement) of `a` of type `T`. |
 | [`bitOr`](#bitor) | Function | Bitwise OR of `a` and `b` of type `T`. |
@@ -30,6 +36,7 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`floatToIntChecked`](#floattointchecked) | Function | Converts a floating-point value to integer type `T`, unwinding with `/ctrl/Reject` if out of range or NaN. |
 | [`floatToIntSat`](#floattointsat) | Function | Saturating conversion from a floating-point value to integer type `T`. |
 | [`floor`](#floor) | Function | Rounds floating-point `a` down toward negative infinity. |
+| [`frameAddress`](#frameaddress) | Function | Returns the current function's hardware frame pointer (`rbp` / `x29`) as a `USize`. |
 | [`intToFloat`](#inttofloat) | Function | Converts an integer to floating-point type `T`. |
 | [`log`](#log) | Function | Computes the natural logarithm `ln(a)`. |
 | [`log2`](#log2) | Function | Computes the base-2 logarithm `log2(a)`. |
@@ -47,6 +54,7 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`popcnt`](#popcnt) | Function | Counts the number of set (`1`) bits in `a`. |
 | [`rem`](#rem) | Function | Computes the remainder of `a / b` of type `T`, trapping on division by zero. |
 | [`remChecked`](#remchecked) | Function | Computes `a % b` of type `T`, unwinding with `/ctrl/Reject` on division by zero. |
+| [`returnAddress`](#returnaddress) | Function | Returns the current function's return address as a `USize`. |
 | [`rotl`](#rotl) | Function | Rotates the bits of `a` left by `b` positions. |
 | [`rotr`](#rotr) | Function | Rotates the bits of `a` right by `b` positions. |
 | [`round`](#round) | Function | Rounds floating-point `a` to the nearest integer. |
@@ -66,7 +74,9 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`subSat`](#subsat) | Function | Saturating subtraction of `b` from `a` of type `T`, clamping on overflow. |
 | [`subWrap`](#subwrap) | Function | Two's-complement wrapping subtraction of `b` from `a` of type `T`. |
 | [`tan`](#tan) | Function | Computes the tangent of `a` (in radians). |
+| [`trap`](#trap) | Function | Immediately executes a hardware trap instruction (`ud2` / `brk #0` / `unreachable`). |
 | [`trunc`](#trunc) | Function | Truncates floating-point `a` toward zero. |
+| [`unreachable`](#unreachable) | Function | Marks a control-flow path as statically unreachable. |
 | [`wasmHeapBase`](#wasmheapbase) | Function | Returns the Wasm32 linear memory 0 `$__heap_base` byte address. |
 | [`wasmMemoryGrow`](#wasmmemorygrow) | Function | Grows Wasm32 linear memory 0 by `delta_pages` 64 KiB pages (`memory.grow 0`), returning the previous page count or `-1` on failure. |
 | [`wasmMemorySize`](#wasmmemorysize) | Function | Returns the current size of Wasm32 linear memory 0 in 64 KiB pages (`memory.size 0`). |
@@ -89,6 +99,48 @@ Sampler = Sampler
 ```
 
 Opaque GPU texture sampler descriptor handle (SPIR-V `OpTypeSampler`).
+
+## Constants
+
+### `atomicCas`
+
+```tess
+atomicCas : Any
+```
+
+Atomically compares `*p` against `*expected`, replacing with `desired` on match or updating `*expected` on failure, returning `Bool`.
+
+### `atomicLoad`
+
+```tess
+atomicLoad : Any
+```
+
+Atomically loads a scalar integer of type `T` from pointer `p` with memory ordering `order` (`0..4`).
+
+### `atomicRmw`
+
+```tess
+atomicRmw : Any
+```
+
+Atomically performs a read-modify-write (`0=add, 1=sub, 2=and, 3=or, 4=xor`) on `*p` with `v`, returning the previous value.
+
+### `atomicStore`
+
+```tess
+atomicStore : Any
+```
+
+Atomically stores a scalar integer `v` of type `T` to pointer `p` with memory ordering `order` (`0..4`).
+
+### `atomicXchg`
+
+```tess
+atomicXchg : Any
+```
+
+Atomically exchanges a scalar integer of type `T` at pointer `p` with `v`, returning the previous value.
 
 ## Functions
 
@@ -131,6 +183,14 @@ addWrap : fun T: Type, T, T -> T
 ```
 
 Two's-complement wrapping addition of `a` and `b` of type `T`.
+
+### `atomicFence`
+
+```tess
+atomicFence : fun U32 -> ()
+```
+
+Emits a hardware memory fence with ordering `order` (`0..4`).
 
 ### `bitAnd`
 
@@ -284,6 +344,14 @@ floor : fun T: Type, T -> T
 
 Rounds floating-point `a` down toward negative infinity.
 
+### `frameAddress`
+
+```tess
+frameAddress : fun () -> USize
+```
+
+Returns the current function's hardware frame pointer (`rbp` / `x29`) as a `USize`.
+
 ### `intToFloat`
 
 ```tess
@@ -419,6 +487,14 @@ remChecked : fun T: Type, T, T -> T with [/ctrl/Reject]
 ```
 
 Computes `a % b` of type `T`, unwinding with `/ctrl/Reject` on division by zero.
+
+### `returnAddress`
+
+```tess
+returnAddress : fun () -> USize
+```
+
+Returns the current function's return address as a `USize`.
 
 ### `rotl`
 
@@ -572,6 +648,14 @@ tan : fun T: Type, T -> T
 
 Computes the tangent of `a` (in radians).
 
+### `trap`
+
+```tess
+trap : fun () -> Never
+```
+
+Immediately executes a hardware trap instruction (`ud2` / `brk #0` / `unreachable`).
+
 ### `trunc`
 
 ```tess
@@ -579,6 +663,14 @@ trunc : fun T: Type, T -> T
 ```
 
 Truncates floating-point `a` toward zero.
+
+### `unreachable`
+
+```tess
+unreachable : fun () -> Never
+```
+
+Marks a control-flow path as statically unreachable.
 
 ### `wasmHeapBase`
 

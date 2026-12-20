@@ -1010,7 +1010,7 @@ Component recording capability permission policy attached to an extension entity
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.owner_id` | `U32` | Owner extension identifier. |
-| `.default_policy` | `CapPolicy` | Default policy applied to unmentioned capabilities. |
+| `.default_policy` | `enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 }` | Default policy applied to unmentioned capabilities. |
 | `.allow_fs_read` | `Bool` | Whether filesystem read capability is permitted. |
 | `.allow_fs_write` | `Bool` | Whether filesystem write capability is permitted. |
 | `.allow_net` | `Bool` | Whether network capability is permitted. |
@@ -1029,7 +1029,7 @@ Handler execution priority (lower runs earlier; ties break by registration order
 ### `Propagation`
 
 ```tess
-Propagation = newtype struct { .kind: PropagationKind = .self_only, .rels: RelBuf = BoundedArray (IdU32 'Relation) 8 { .buffer: undefined, .count: 0 }, .include_self: Bool = true, .max_depth: U32 = 64 }
+Propagation = newtype struct { .kind: PropagationKind = .self_only, .rels: BoundedArray RelationId 8 = BoundedArray (IdU32 'Relation) 8 { .buffer: undefined, .count: 0 }, .include_self: Bool = true, .max_depth: U32 = 64 }
 ```
 
 Propagation policy attached to every `World.fire` / `EventContext.fire` call.
@@ -1039,7 +1039,7 @@ Propagation policy attached to every `World.fire` / `EventContext.fire` call.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.kind` | `PropagationKind` | Traversal direction along relationship edges. |
-| `.rels` | `RelBuf` | Relationship identifiers traversed during propagation (up to 8). |
+| `.rels` | `BoundedArray RelationId 8` | Relationship identifiers traversed during propagation (up to 8). |
 | `.include_self` | `Bool` | Whether the origin target entity itself receives the event. |
 | `.max_depth` | `U32` | Maximum edge hop depth from the origin entity. |
 
@@ -1118,7 +1118,7 @@ Reusable query cursor table shared by native `runWithWorld` and Wasm host bridge
 ### `QueryFilter`
 
 ```tess
-QueryFilter = newtype struct { .with_ids: CompBuf = BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: CompBuf = BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } }
+QueryFilter = newtype struct { .with_ids: BoundedArray ComponentId 8 = BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: BoundedArray ComponentId 8 = BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } }
 ```
 
 Optional `.with` / `.without` archetype signature filter for batch queries.
@@ -1127,8 +1127,8 @@ Optional `.with` / `.without` archetype signature filter for batch queries.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.with_ids` | `CompBuf` | Required component identifiers (up to 8). |
-| `.without_ids` | `CompBuf` | Excluded component identifiers (up to 8). |
+| `.with_ids` | `BoundedArray ComponentId 8` | Required component identifiers (up to 8). |
+| `.without_ids` | `BoundedArray ComponentId 8` | Excluded component identifiers (up to 8). |
 
 **Methods & Associates**
 
@@ -1174,7 +1174,7 @@ Component representing a hook entry registered in a Layer 1 `HookRegistry`.
 | --- | --- | --- |
 | `.hook_point_hash` | `U64` | FNV-1a hash of the target hook point name. |
 | `.hook_name` | `ShortName` | Target hook point name. |
-| `.phase` | `HookPhase` | Hook execution phase (`.before`, `.around`, `.after`). |
+| `.phase` | `enum [Attr backing U8] { .before = 0, .around = 1, .after = 2 }` | Hook execution phase (`.before`, `.around`, `.after`). |
 | `.priority` | `I32` | Priority within the extension's dependency rank. |
 | `.reg_seq` | `U64` | Monotonic registration sequence assigned by `HookRegistry`. |
 | `.owner_id` | `U32` | Owner extension identifier. |

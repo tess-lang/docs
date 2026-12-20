@@ -225,7 +225,7 @@ Reflected metadata for one shader entry point.
 ### `sample2d`
 
 ```tess
-sample2d : fun img: Image2D, samp: Sampler, uv: Vec2 -> Vec4
+sample2d : fun img: Image2D, samp: Sampler, uv: vec 2 F32 -> vec 4 F32
 ```
 
 Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv`.

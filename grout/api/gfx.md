@@ -91,7 +91,7 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `registerShader` | `fun $R: Region, ptr R slice U8, ShaderTarget, U64, $R1: Region, ptr R1 slice U8, $R2: Region, ptr R2 slice U8 -> ShaderHandle with [/mem/Read R, /mem/Read R2, /mem/Read R1]` | Register a compiled SPIR-V 1.6 shader binary and reflection manifest, returning a `ShaderHandle`. |
+| `registerShader` | `fun $R: Region, ptr R slice U8, enum [Attr backing U8] { .spirv32 = 0, .spirv64 = 1 }, U64, $R1: Region, ptr R1 slice U8, $R2: Region, ptr R2 slice U8 -> ShaderHandle with [/mem/Read R, /mem/Read R2, /mem/Read R1]` | Register a compiled SPIR-V 1.6 shader binary and reflection manifest, returning a `ShaderHandle`. |
 | `replaceShader` | `fun ShaderHandle, U64, $R: Region, ptr R slice U8, $R1: Region, ptr R1 slice U8 -> Bool with [/mem/Read R, /mem/Read R1]` | Replace an existing shader's SPIR-V bytecode and manifest in place for live `HotPipeline` reload. |
 | `destroyShader` | `fun ShaderHandle -> ()` | Release a registered shader handle. |
 | `createBuffer` | `fun BufferDesc -> BufferHandle` | Allocate a GPU buffer matching `desc`. |
@@ -300,7 +300,7 @@ Freestanding in-memory `GroutGfx` recording and validation backend for native an
 | `.pipelines` | `ArrayList RM RecordedPipeline` | Registered pipeline records. |
 | `.commands` | `ArrayList RM RecordedCommand` | Recorded render/compute commands. |
 | `.last_buffer_write` | `ArrayList RM U8` | Last bytes written via `writeBuffer` (useful for uniform layout assertions). |
-| `.last_clear_color` | `Vec4` | Last clear color observed in `beginRenderPass`. |
+| `.last_clear_color` | `vec 4 F32` | Last clear color observed in `beginRenderPass`. |
 | `.next_shader_id` | `U32` | Next monotonic handle counters. |
 | `.next_buffer_id` | `U32` |  |
 | `.next_texture_id` | `U32` |  |
@@ -516,7 +516,7 @@ Recorded metadata for one shader registered with `GfxRecorder`.
 | --- | --- | --- |
 | `.handle` | `ShaderHandle` | Allocated shader handle. |
 | `.name` | `ShortName` | Short UTF-8 shader name. |
-| `.target` | `ShaderTarget` | SPIR-V target architecture (`.spirv32` or `.spirv64`). |
+| `.target` | `enum [Attr backing U8] { .spirv32 = 0, .spirv64 = 1 }` | SPIR-V target architecture (`.spirv32` or `.spirv64`). |
 | `.spv_hash` | `U64` | Latest deterministic 64-bit `spv_hash`. |
 | `.spv_byte_len` | `U32` | Byte length of the latest SPIR-V payload. |
 | `.manifest_byte_len` | `U32` | Byte length of the latest `.tess-spv.json` reflection manifest. |
@@ -980,7 +980,7 @@ Invoke `plugin.on_unload` natively inside `ctx` (no-op when `on_unload == null`)
 ```tess
 makeDualModeExtension : fun
     RM: Region
-    native_desc: struct { .manifest: ModManifest RM, .kind: ExtensionKind = .native, .policy: PermissionPolicy = PermissionPolicy { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null }
+    native_desc: struct { .manifest: ModManifest RM, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null }
     $Rp: Region
     wasm_source_path: ptr Rp slice U8
 -> DualModeExtension RM
@@ -1030,7 +1030,10 @@ Register a decoded `tess.shaders` Wasm custom-section entry through `GroutGfx`.
 ### `registerShaderBlob`
 
 ```tess
-registerShaderBlob : fun blob: ShaderBlob -> ShaderHandle with [GroutGfx]
+registerShaderBlob : fun
+    blob: struct { .name: ptr 'Constant slice U8 = "", .target: enum [Attr backing U8] { .spirv32 = 0, .spirv64 = 1 } = .spirv32, .spirv: ptr 'Constant slice U32 = (fun R: Region, T: Type -> ptr R slice T. do a = /op/alloc_local 'local USize (/op/convert USize ((fun Type -> Alignment. /op/align_of U) T)); do p = /op/bit_cast (ptr R buffer T) a; (ptr R slice T)[p ..< 0 ..< 0]) 'Constant U32, .stages: ptr 'Constant slice struct { .name: ptr 'Constant slice U8 = "", .stage: enum [Attr backing U8] { .vertex = 0, .fragment = 1, .compute = 2 } = .compute, .workgroup_size: array 3 U32 = array 3 U32 [/op/convert U32 1, 1, 1] } = (fun R: Region, T: Type -> ptr R slice T. do a = /op/alloc_local 'local USize (/op/convert USize ((fun Type -> Alignment. /op/align_of U) T)); do p = /op/bit_cast (ptr R buffer T) a; (ptr R slice T)[p ..< 0 ..< 0]) 'Constant struct { .name: ptr 'Constant slice U8 = "", .stage: enum [Attr backing U8] { .vertex = 0, .fragment = 1, .compute = 2 } = .compute, .workgroup_size: array 3 U32 = array 3 U32 [/op/convert U32 1, 1, 1] }, .bindings: ptr 'Constant slice struct { .name: ptr 'Constant slice U8 = "", .set: U32 = 0, .binding: U32 = 0, .kind: enum [Attr backing U8] { .uniform_buffer = 0, .storage_buffer = 1, .sampled_image = 2, .sampler = 3, .sampled_image_array = 4, .sampler_array = 5, .uniform_constant = 6, .uniform_constant_array = 7 } = .uniform_buffer, .runtime_array: Bool = false, .non_writable: Bool = false, .type_name: ptr 'Constant slice U8 = "", .size_bytes: U64 = 0, .align_bytes: U64 = 0, .layout_hash: U64 = 0 } = (fun R: Region, T: Type -> ptr R slice T. do a = /op/alloc_local 'local USize (/op/convert USize ((fun Type -> Alignment. /op/align_of U) T)); do p = /op/bit_cast (ptr R buffer T) a; (ptr R slice T)[p ..< 0 ..< 0]) 'Constant struct { .name: ptr 'Constant slice U8 = "", .set: U32 = 0, .binding: U32 = 0, .kind: enum [Attr backing U8] { .uniform_buffer = 0, .storage_buffer = 1, .sampled_image = 2, .sampler = 3, .sampled_image_array = 4, .sampler_array = 5, .uniform_constant = 6, .uniform_constant_array = 7 } = .uniform_buffer, .runtime_array: Bool = false, .non_writable: Bool = false, .type_name: ptr 'Constant slice U8 = "", .size_bytes: U64 = 0, .align_bytes: U64 = 0, .layout_hash: U64 = 0 }, .push_constant: opt struct { .name: ptr 'Constant slice U8 = "", .type_name: ptr 'Constant slice U8 = "", .offset: U32 = 0, .size_bytes: U32 = 0, .align_bytes: U32 = 0, .layout_hash: U64 = 0 } = null, .manifest_json: ptr 'Constant slice U8 = "", .spv_hash: U64 = 0 }
+-> ShaderHandle
+    with [GroutGfx]
 ```
 
 Register an inline `shader.` or `/gpu/ShaderBlob` through `GroutGfx` (zero-copy over SPIR-V words).

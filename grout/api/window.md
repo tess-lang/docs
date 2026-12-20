@@ -173,7 +173,7 @@ Scoped main-thread handle owning the global GLFW 3.4 runtime initialization life
 | `deinit` | `fun $R: Region, self: ptr R GlfwRuntime -> () with [/host/Interop, /mem/Read R, /mem/Write R, Affinity 'Main]` | Terminate GLFW on the main thread when initialized. |
 | `activePlatform` | `fun $R: Region, self: ptr R GlfwRuntime -> WindowPlatform with [/mem/Read R]` | Return the active GLFW platform selected at initialization. |
 | `vulkanSupported` | `fun $R: Region, self: ptr R GlfwRuntime -> Bool with [/host/Interop, /mem/Read R]` | Return `true` when GLFW dynamically located a Vulkan loader and ICD. |
-| `requiredVulkanExtensions` | `fun $R: Region, self: ptr R GlfwRuntime -> ptr 'C slice CStr with [/host/Interop, /ctrl/Err, /mem/Read R]` | Return the Vulkan instance extension C-strings required by GLFW to create window surfaces. |
+| `requiredVulkanExtensions` | `fun $R: Region, self: ptr R GlfwRuntime -> ptr 'C slice opt ptr 'C buffer [Attr sentinel 0] U8 with [/host/Interop, /ctrl/Err, /mem/Read R]` | Return the Vulkan instance extension C-strings required by GLFW to create window surfaces. |
 | `pollEvents` | `fun $R: Region, self: ptr R GlfwRuntime -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Process all pending OS window and input events on the main thread. |
 
 ### `GlfwVersion`
@@ -215,7 +215,7 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 | --- | --- | --- |
 | `create` | `fun cfg: WindowConfig -> GlfwWindow with [/host/Interop, /ctrl/Err, Affinity 'Main]` | Create a new client-API-free (`GLFW_NO_API`) desktop window on the main thread. |
 | `destroy` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, /mem/Write R, Affinity 'Main]` | Destroy the underlying GLFW window on the main thread. |
-| `createVulkanSurfaceRaw` | `fun $R: Region, self: ptr R GlfwWindow, vk_instance: DynLibHandle, $Rs: Region, out_surface: ptr Rs DynLibHandle -> I32 with [/host/Interop, /mem/Read R, /mem/Write Rs, Affinity 'Main]` | Create a Vulkan `VkSurfaceKHR` via GLFW using opaque handles, returning the raw `VkResult` code. |
+| `createVulkanSurfaceRaw` | `fun $R: Region, self: ptr R GlfwWindow, vk_instance: opt ptr 'C Opaque, $Rs: Region, out_surface: ptr Rs opt ptr 'C Opaque -> I32 with [/host/Interop, /mem/Read R, /mem/Write Rs, Affinity 'Main]` | Create a Vulkan `VkSurfaceKHR` via GLFW using opaque handles, returning the raw `VkResult` code. |
 | `nativeHandleU64` | `fun $R: Region, self: ptr R GlfwWindow -> U64 with [/mem/Read R]` | Return an opaque 64-bit integer token representing the native `GLFWwindow*` pointer. |
 | `show` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Make the window visible on the main thread. |
 | `hide` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Hide the window on the main thread. |
@@ -223,8 +223,8 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 | `setShouldClose` | `fun $R: Region, self: ptr R GlfwWindow, close: Bool -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Set the window close request flag. |
 | `setTitle` | `fun $R: Region, self: ptr R GlfwWindow, $Rt: Region, title: ptr Rt slice U8 -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Update the OS window title on the main thread. |
 | `setSize` | `fun $R: Region, self: ptr R GlfwWindow, width: U32, height: U32 -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Resize the logical window dimensions on the main thread. |
-| `windowSize` | `fun $R: Region, self: ptr R GlfwWindow -> UVec2 with [/host/Interop, /mem/Read R]` | Query the logical window size `[width, height]` in screen coordinates. |
-| `framebufferSize` | `fun $R: Region, self: ptr R GlfwWindow -> UVec2 with [/host/Interop, /mem/Read R]` | Query the physical framebuffer size `[width, height]` in pixels. |
+| `windowSize` | `fun $R: Region, self: ptr R GlfwWindow -> vec 2 U32 with [/host/Interop, /mem/Read R]` | Query the logical window size `[width, height]` in screen coordinates. |
+| `framebufferSize` | `fun $R: Region, self: ptr R GlfwWindow -> vec 2 U32 with [/host/Interop, /mem/Read R]` | Query the physical framebuffer size `[width, height]` in pixels. |
 | `contentScale` | `fun $R: Region, self: ptr R GlfwWindow -> F32 with [/host/Interop, /mem/Read R]` | Query the horizontal display DPI content scale (`1.0` fallback). |
 | `pollInput` | `fun $R: Region, self: ptr R GlfwWindow, $Ri: Region, dst: ptr Ri InputState -> () with [/host/Interop, /mem/Read R, /mem/Read Ri, /mem/Write Ri, Affinity 'Main]` | Sample GLFW keyboard and mouse state into portable `InputState`. |
 | `syncState` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, dst: ptr Rs WindowState -> () with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Synchronize window dimensions, DPI scale, close flag, and native handle into `WindowState`. |
@@ -260,7 +260,7 @@ Portable fixed-width keyboard and pointer state polled once per frame.
 | `isKeyDown` | `fun $R: Region, self: ptr R InputState, key: U16 -> Bool with [/mem/Read R]` | Return `true` while `key` is held down. |
 | `isKeyPressed` | `fun $R: Region, self: ptr R InputState, key: U16 -> Bool with [/mem/Read R]` | Return `true` on the frame `key` transitioned from up to down. |
 | `setMousePos` | `fun $R: Region, self: ptr R InputState, x: F32, y: F32 -> () with [/mem/Write R]` | Update the pointer coordinates `(x, y)`. |
-| `mousePos` | `fun $R: Region, self: ptr R InputState -> Vec2 with [/mem/Read R]` | Return the current pointer coordinates as a `Vec2`. |
+| `mousePos` | `fun $R: Region, self: ptr R InputState -> vec 2 F32 with [/mem/Read R]` | Return the current pointer coordinates as a `Vec2`. |
 | `setMouseButton` | `fun $R: Region, self: ptr R InputState, btn: U8, down: Bool -> () with [/mem/Read R, /mem/Write R]` | Update whether mouse button `btn` is pressed. |
 | `isMouseDown` | `fun $R: Region, self: ptr R InputState, btn: U8 -> Bool with [/mem/Read R]` | Return `true` while mouse button `btn` is held down. |
 | `addScroll` | `fun $R: Region, self: ptr R InputState, dx: F32, dy: F32 -> () with [/mem/Read R, /mem/Write R]` | Accumulate a scroll wheel delta `(dx, dy)` for the current frame. |
@@ -314,7 +314,7 @@ Portable window creation configuration for desktop GLFW and browser canvas hosts
 | `.title` | `ptr 'Constant slice U8` | Initial window title or HTML document/canvas label. |
 | `.width` | `U32` | Initial logical width in screen coordinates / CSS pixels. |
 | `.height` | `U32` | Initial logical height in screen coordinates / CSS pixels. |
-| `.position` | `opt IVec2` | Optional initial screen position `(x, y)` on desktop backends. |
+| `.position` | `opt vec 2 I32` | Optional initial screen position `(x, y)` on desktop backends. |
 | `.vsync` | `Bool` | Enable vertical synchronization when supported by the presentation surface. |
 | `.flags` | `WindowFlags` | Desktop boolean window creation flags. |
 | `.strings` | `WindowStrings` | Optional platform-specific string hints. |
@@ -423,7 +423,7 @@ Portable runtime state snapshot of a window and its input device state.
 | `setSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update logical window dimensions. |
 | `setFramebufferSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update physical framebuffer dimensions. |
 | `setTitle` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, title: ptr Rt slice U8 -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored window title. |
-| `toMetaWindowHandle` | `fun $R: Region, self: ptr R WindowState -> WindowHandle with [/mem/Read R]` | Project this window state into a Host Meta-World `ecs/WindowHandle` component. |
+| `toMetaWindowHandle` | `fun $R: Region, self: ptr R WindowState -> struct { .window_id: U32 = 0, .width: U32 = 0, .height: U32 = 0, .is_primary: Bool = false, .is_open: Bool = true, .native_handle: U64 = 0 } with [/mem/Read R]` | Project this window state into a Host Meta-World `ecs/WindowHandle` component. |
 
 ### `WindowStrings`
 
@@ -828,7 +828,7 @@ Map a browser `KeyboardEvent.code` string (for example `"KeyW"`, `"Space"`, `"Ar
 ### `framebufferSize`
 
 ```tess
-framebufferSize : fun () -> UVec2 with [GroutWindow]
+framebufferSize : fun () -> vec 2 U32 with [GroutWindow]
 ```
 
 Return the physical framebuffer dimensions `[width, height]` via `GroutWindow`.
@@ -860,7 +860,7 @@ Return `true` while mouse button `btn` is held down via `GroutInput`.
 ### `mousePos`
 
 ```tess
-mousePos : fun () -> Vec2 with [GroutInput]
+mousePos : fun () -> vec 2 F32 with [GroutInput]
 ```
 
 Return the current pointer position `[x, y]` via `GroutInput`.
@@ -945,7 +945,7 @@ Return the accumulated vertical scroll wheel delta for the current frame via `Gr
 ### `windowSize`
 
 ```tess
-windowSize : fun () -> UVec2 with [GroutWindow]
+windowSize : fun () -> vec 2 U32 with [GroutWindow]
 ```
 
 Return the logical window dimensions `[width, height]` via `GroutWindow`.
