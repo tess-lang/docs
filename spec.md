@@ -4674,25 +4674,32 @@ Native C interop rules:
       invoking the C compiler.
 - **C-header → Tess bindgen:**
   - Triggered by `tess bindgen --lang=tess <header.h>` (or automatically when
-    the input path ends with `.h`).
-  - Shells out to optional external `zig translate-c -lc` (passing any `-I`
-    include directories) and translates the parsed C declarations into a typed
-    Tess module (with optional JSON bind-and-patch overrides via `--config`):
-    - Integer constants → `public Name = ...`
-    - Opaque structs (`opaque { ... }`, `opaque {}`) →
-      `public Name = newtype Opaque`, and opaque pointer handles
-      (`?*struct_Foo_T`) → `public Handle = opt ptr 'C Foo_T`
-    - `void*` / `anyopaque` pointers → `[opt] ptr 'C Opaque`
-    - `extern struct`s / `extern union`s →
-      `public Name = [newtype] struct/union { .field: Type, ... }`
-    - Non-variadic `extern fn`s →
+    the input path ends with `.h`/`.hpp`).
+  - Runs the built-in self-hosted C99/C11 preprocessor (`preproc.tess`) and
+    declaration parser (`parser.tess`) with target-aware predefined macros,
+    built-in virtual freestanding C headers (`<stdint.h>`, `<stddef.h>`,
+    `<stdbool.h>`, `<limits.h>`, `<float.h>`, `<stdarg.h>`, `<inttypes.h>`,
+    `<stdalign.h>`), `-I` include directories, and `-D` defines, translating the
+    parsed C declarations directly into a typed Tess module (with optional
+    `.bindgen.tess` or JSON bind-and-patch overrides via `--config`):
+    - Integer and string constants (`enum` items, `static const` integer
+      constants, and object-like `#define` macros) → `public Name = ...`
+    - Forward-declared opaque structs (`struct Foo;`) →
+      `public Foo = newtype Opaque`, and opaque pointer handles
+      (`typedef struct Foo_T* Handle;`) → `public Handle = opt ptr 'C Foo_T`
+    - `void*` pointers and pointers to skipped/filtered records →
+      `[opt] ptr 'C Opaque`
+    - `struct`s / `union`s →
+      `public Name = [newtype] struct/union { .field: Type, ... }` (detecting
+      recursive cycles for `newtype` and skipping bitfield / transitively-skipped
+      by-value structs)
+    - Non-variadic external C function prototypes →
       `public Name = external "c"/"Name" fun (...) -> Ret with [/host/Interop]`
-      (mapping C strings to `[opt] ptr 'C buffer [/attr/sentinel 0] U8` and
-      `void*` to `[opt] ptr 'C Opaque`)
-    - C function pointers (`?*const fn (...) [callconv(.c)] Ret` /
-      `*const fn (...) [callconv(.c)] Ret`, e.g. `PFN_vk*`) →
-      `[opt] ptr 'C (fun (...) -> Ret with [/host/Interop])` (with
-      balanced-parenthesis parsing for nested/inline callbacks; variadic `...` C
+      (mapping `char*` / `const char*` C strings to
+      `[opt] ptr 'C buffer [/attr/sentinel 0] U8`, `uint8_t*` to
+      `[opt] ptr 'C U8`, and `void*` to `[opt] ptr 'C Opaque`)
+    - C function pointers (`Ret (*PFN)(...)`, e.g. `PFN_vk*`) →
+      `[opt] ptr 'C (fun (...) -> Ret with [/host/Interop])` (variadic `...` C
       function pointers fall back to `[opt] ptr 'C Opaque`)
     - Optional repeatable `--prefix <pfx>` filters emitted symbols by name
       prefix (e.g. `--prefix=vk --prefix=Vk`).
@@ -5415,16 +5422,22 @@ Generates typed foreign bindings in either direction:
 - **Host bindings from `.tess-abi.json` (`--lang=zig|ts|c|rust|tess`, default
   `zig`):** Generates typed host wrappers with compile-time layout assertions
   from a Tess ABI manifest (`tess build --emit-abi` or `tess dump abi`).
-- **Tess C-FFI bindings from a C header (`--lang=tess` or `.h` input):** Invokes
-  optional external `zig translate-c` to emit a typed Tess module containing
-  constants, opaque handle `newtype`s, `struct`s, and `external "c"` function
-  declarations with `with [/host/Interop]`.
+- **Tess C-FFI bindings from a C header (`--lang=tess` or `.h`/`.hpp` input):**
+  Runs the built-in self-hosted pure-Tess C99/C11 preprocessor and declaration
+  parser (zero external C/Zig toolchain dependency) to emit a typed Tess module
+  containing constants, opaque handle `newtype`s, `struct`s/`union`s, function
+  pointer typedefs, and `external "c"` function declarations with
+  `with [/host/Interop]`.
 
 - **Options:**
   - `--lang <lang>` — target language: `zig` (default), `ts`, `c`, `rust`, or
     `tess`
   - `-o`, `--output <path>` — write generated bindings to file (default: stdout)
+  - `--target <name>` — target ABI/predefined macros (`x86_64-linux`,
+    `x86_64-windows`, `aarch64`, `wasm32`, etc.) for C header bindgen
   - `-I`, `--include-dir <dir>` — C header include directory for `--lang=tess`
+    (repeatable)
+  - `-D<NAME>[=<VAL>]` — preprocessor macro definition for C header bindgen
     (repeatable)
   - `--prefix <pfx>` — keep only C symbols starting with `<pfx>` for
     `--lang=tess` (repeatable)
