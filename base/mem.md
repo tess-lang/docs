@@ -202,7 +202,7 @@ Unmanaged heap-backed growable array in region `R` using ambient `/mem/Alloc R` 
 | `ensureCapacity` | `fun $R2: Region, self: ptr R2 (ArrayList R T), needed: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Grow the backing buffer if needed to hold at least `needed` elements. |
 | `resizeFill` | `fun $R2: Region, self: ptr R2 (ArrayList R T), new_len: USize, fill_val: T -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Resize the list to `new_len` elements, filling any newly added slots with `fill_val`. |
 | `append` | `fun $R2: Region, self: ptr R2 (ArrayList R T), item: T -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Append `item` to the end of the list, growing capacity as needed. |
-| `appendSlice` | `fun $R2: Region, self: ptr R2 (ArrayList R T), $R3: Region, items: ptr R3 slice T -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, /mem/Read R3]` | Append all elements of `items` to the end of the list. |
+| `appendSlice` | `fun $R2: Region, self: ptr R2 (ArrayList R T), $R3: Region, items: ptr R3 slice T -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R3, Alloc R]` | Append all elements of `items` to the end of the list. |
 | `pop` | `fun $R2: Region, self: ptr R2 (ArrayList R T) -> opt T with [/mem/Read R, /mem/Write R2, /mem/Read R2]` | Remove and return the last element, or `null` if empty. |
 | `getChecked` | `fun $R2: Region, self: ptr R2 (ArrayList R T), index: USize -> T with [/ctrl/Reject, /mem/Read R, /mem/Read R2]` | Return the element at `index`, unwinding `/ctrl/Reject` if out of bounds. |
 | `getPtrChecked` | `fun $R2: Region, self: ptr R2 (ArrayList R T), index: USize -> ptr R T with [/ctrl/Reject, /mem/Read R2]` | Return a pointer to the element at `index`, unwinding `/ctrl/Reject` if out of bounds. |
@@ -240,7 +240,7 @@ Growable dense bitset backed by `ArrayList R U64`.
 | `unset` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Clear bit `bit` to `0` if within current capacity. |
 | `toggle` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Flip bit `bit`, growing the bitset if needed. |
 | `count` | `fun $R2: Region, self: ptr R2 (BitSet R) -> USize with [/mem/Read R, /mem/Read R2]` | Return the total number of set bits (population count). |
-| `unionWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, /mem/Read R3]` | Update this bitset in place to the bitwise union with `other`. |
+| `unionWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R3, Alloc R]` | Update this bitset in place to the bitwise union with `other`. |
 | `intersectWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R3]` | Update this bitset in place to the bitwise intersection with `other`. |
 
 ### `BoundedArray`
@@ -523,7 +523,7 @@ Contiguous arena-backed byte-slice interner with region-polymorphic lookup and O
 | `get` | `fun $R2: Region, self: ptr R2 (StringInterner R), id: InternId -> ptr R slice U8 with [/mem/Read R, /mem/Read R2]` | Resolve `id` to its interned byte slice in O(1) time. |
 | `rehash` | `fun $R2: Region, self: ptr R2 (StringInterner R), new_cap: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Resize the hash bucket table to `new_cap` slots and reindex all interned strings. |
 | `lookup` | `fun $R2: Region, self: ptr R2 (StringInterner R), $RS: Region, s: ptr RS slice U8 -> opt InternId with [/mem/Read R, /mem/Read R2, /mem/Read RS]` | Look up `s` without inserting and return its `InternId`, or `null` if not interned. |
-| `intern` | `fun $R2: Region, self: ptr R2 (StringInterner R), $RS: Region, s: ptr RS slice U8 -> InternId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, /mem/Read RS]` | Return the existing `InternId` for `s`, or copy and intern `s` into the arena. |
+| `intern` | `fun $R2: Region, self: ptr R2 (StringInterner R), $RS: Region, s: ptr RS slice U8 -> InternId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RS, Alloc R]` | Return the existing `InternId` for `s`, or copy and intern `s` into the arena. |
 
 ### `SystemAllocator`
 

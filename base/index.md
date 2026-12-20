@@ -17,6 +17,7 @@ Generated with `tess doc --base`.
 | [`/comptime`](comptime.md) | Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`). |
 | [`/ctrl`](ctrl.md) | Standard control-flow, error-handling, pattern-extraction, and algebraic-effect utilities (`/ctrl/*`). |
 | [`/ext`](ext.md) | Layer 1 extension ABI manifest parser, declarative capability policy validator, and deterministic cross-boundary Hook Chains (`/ext/*`). |
+| [`/fixed`](fixed.md) | Cross-platform-deterministic pure-integer fixed-point math and linear algebra (`/fixed/*`). |
 | [`/fs`](fs.md) | Split read-only (`FsRead`) and write-only (`FsWrite`) filesystem effects, streaming `FileReader`/`FileWriter` adapters discharging `/io/In` and `/io/Out`, metadata queries (`stat`/`mtimeNs`), and an in-memory `MemoryFs` virtual filesystem. |
 | [`/gpu`](gpu.md) | GPU shader barriers, texture sampling, device pointers, and inline shader reflection (`/gpu/*`). |
 | [`/hash`](hash.md) | Standard hashing utilities (`/hash/*`), SHA-256, and the `/hash/Hash` interface. |
@@ -24,7 +25,7 @@ Generated with `tess doc --base`.
 | [`/instr`](instr.md) | Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vector intrinsics. |
 | [`/io`](io.md) | Algebraic byte-stream effects (`In Tag`, `Out Tag`), buffered stream transformers, concrete host/memory handles, and value formatting (`Format`). |
 | [`/json`](json.md) | Lightweight RFC 8259 JSON scanner, flat single-deinit DOM (`Document R`), and streaming JSON writer helpers over `/io/Out Tag`. |
-| [`/math`](math.md) | Standard mathematical constants, rounding, transcendentals, SIMD vector/matrix linear algebra, and integer helpers (`/math/*`). |
+| [`/math`](math.md) | Cross-platform-deterministic floating-point math, canonical float wrappers (`DetF32`, `DetF64`), SIMD vector/matrix/quaternion linear algebra, and integer helpers (`/math/*`). |
 | [`/mem`](mem.md) | Standard memory, slice, alignment, and region-aware container utilities (`/mem/*`). |
 | [`/ops`](ops.md) | Standard operator interfaces (`/ops/*`) and compile-time derivers for `/ops/Eq` and `/ops/Ord`. |
 | [`/process`](process.md) | Effect-first subprocess execution (`Process R`, `Command R`, `HostProcess R`, `MockProcess R`) (`/process/*`). |
