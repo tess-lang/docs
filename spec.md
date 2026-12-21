@@ -5491,7 +5491,7 @@ visibility, and safety mode match the CLI driver exactly.
 #### `tess version` & `tess help`
 
 - `tess version` (`-V`, `--version`): prints `tess <version>` (full release
-  build with Native SSA + Wasmtime, e.g. `tess 0.3.0`),
+  build with Native SSA + Wasmtime, e.g. `tess 0.4.0`),
   `tess <version> (core)` (dev pure-Tess core build with Native SSA, no Wasmtime), or
   `tess <version> (stage0)` (cold C11 Stage 0 bootstrap binary).
 - `tess help [command]` (`-h`, `--help`): prints general or per-command help
@@ -6157,9 +6157,8 @@ lexing fails:
 - **Semantic Tokens (`full`):**
   - Uses lenient lexing so mid-edit unclosed strings or hard tabs do not blank
     highlighting, enriched by `SemanticIndex` when available (including
-    `interface`, `region`, `readonly` on immutable bindings, and `/ops/`
-    intrinsics). Splits multi-line tokens per line and delta-encodes into
-    monotonic 5-tuples.
+    `interface`, `region`, and `/ops/` intrinsics). Splits multi-line tokens
+    per line and delta-encodes into monotonic 5-tuples.
 - **Folding Ranges:** Emits folding ranges for standalone contiguous multi-line
   `;;` comment blocks and multi-line AST constructs (keeping standalone closing
   delimiters visible when folded).
