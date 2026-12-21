@@ -24,6 +24,10 @@ Canonical language documentation for the **Tess** programming language (`https:/
 - **[Mosaic Plugin & Event Specification](mosaic/plugins-and-events.md)** — `PluginHost`, capability policies, `"mosaic.render"` ABI, reworked unified synchronous/global/queued `/mosaic/events` API, and built-in portable `EngineEvents`.
 - **[Mosaic API Reference](mosaic/api/index.md)** — Generated Markdown API documentation for Mosaic's public subsystems (`/mosaic/api`, `/mosaic/client`, `/mosaic/events`, `/mosaic/frame`, `/mosaic/gpu`, `/mosaic/plugin/host`, `/mosaic/render2d`, `/mosaic/sdk/render`, `/mosaic/window`).
 
+## Standalone UI Framework (Slate)
+
+- **[Slate Design Document](slate/design.md)** — Architectural specification for the standalone freestanding immediate-mode UI framework (`slate/`): 6-pass layout solver (logical LTR/RTL flex, flex-wrap, rich BiDi inline flow, floating overlays with collision & modal focus trapping), single-class `StyleSheet` inheritance, pure-Tess UAX #9/14/24 & OpenType GSUB/GPOS shaping (HarfBuzz dev oracle), pure-Tess `.ttf` rasterization, starter widgets, Mosaic Vulkan & Grout WebGPU SDF renderers, and Phase 4 UI DSL baseline.
+
 ## License
 
 Licensed under the **zlib License** — see [LICENSE](LICENSE).
