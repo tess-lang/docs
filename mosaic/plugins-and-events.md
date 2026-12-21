@@ -1,24 +1,24 @@
-# Mosaic Plugin & Event Specification
+# Mosaic Plugins & Event System
 
-Mosaic combines Layer 1's capability-gated Wasmtime embedding (`EnvBuilder`, Hook Chains, Schema v2 `tess.abi`), Layer 2's Multi-World ECS and two-tier `ModOrchestrator` (`/grout/mod`), and Mosaic's reworked unified event system (`/mosaic/events`) so host systems and sandboxed Wasm32 extensions share **identical source code and event ergonomics**.
+Mosaic pairs Layer 1's capability-gated Wasmtime embedding (`EnvBuilder`, Hook Chains, and Schema v2 `tess.abi`) with Layer 2's Multi-World ECS, `ModOrchestrator`, and `/mosaic/events`. The result is a single programming model where host code and sandboxed Wasm32 extensions compile from identical Tess source files and interact through typed events rather than ad-hoc string callbacks.
 
----
+## `PluginHost` and Capability Isolation
 
-## 1. `PluginHost` & Capability Isolation
+`PluginHost` (`mosaic/src/plugin/host.tess`) wraps `/grout/host/WasmHost`, attaches Mosaic's `"mosaic.render"` boundary capability (`RenderQueue 'C`), and drives automatic `EngineEvents` emission every frame.
 
-`PluginHost` (`mosaic/src/plugin/host.tess`) wraps `/grout/host/WasmHost` and attaches Mosaic's `"mosaic.render"` boundary capability (`RenderQueue 'C`) plus automatic `EngineEvents` tracking.
+Because every guest's required capabilities are declared statically in its `tess.abi` manifest, the host grants only the permissions a mod actually needs and rejects unauthorized imports deterministically at load time.
 
 ### Standard Policy Presets
 
 | Preset | Allowed Capabilities | Denied Capabilities | Typical Role |
 |---|---|---|---|
-| `gameplayModPolicy ()` | `grout.ecs`, `grout.ecs.slab`, `grout.events`, `grout.time`, `grout.mod`, `tess.hook`, `("grout", "ecs")` RW | `grout.input`, `grout.gfx`, `mosaic.render` | Pure rules/behavior mods (damage, status effects, hooks) |
-| `gameplayPluginPolicy ()` | All of `gameplayModPolicy` + `grout.input` | `grout.gfx`, `mosaic.render` | Player-controlled gameplay & AI simulation mods |
-| `appPluginPolicy ()` | All Layer 2 caps + `mosaic.render` | None | Render/UI/camera mods submitting quads |
+| `gameplayModPolicy ()` | `grout.ecs`, `grout.ecs.slab`, `grout.events`, `grout.time`, `grout.mod`, `tess.hook`, `("grout", "ecs")` RW | `grout.input`, `grout.gfx`, `mosaic.render` | Pure rules and behavior mods (combat rules, status effects, hooks) |
+| `gameplayPluginPolicy ()` | All of `gameplayModPolicy` + `grout.input` | `grout.gfx`, `mosaic.render` | Player-controlled gameplay and AI simulation mods |
+| `appPluginPolicy ()` | All Layer 2 capabilities + `mosaic.render` | None | Render, camera, and UI mods submitting 2D quads |
 
-Unauthorized capability imports are rejected deterministically at instantiation time by Layer 1's `EnvBuilder`.
+### The `"mosaic.render"` Boundary Effect
 
-### `"mosaic.render"` Boundary Effect (`mosaic/src/sdk/render.tess`)
+Mods that hold the `"mosaic.render"` capability submit quads and camera updates through `mosaic/src/sdk/render.tess`:
 
 ```tess noplay
 public Render = effect [/attr/abi "mosaic.render"].
@@ -32,27 +32,27 @@ public Render = effect [/attr/abi "mosaic.render"].
     defaultSampler : fun () -> U32
 ```
 
-Ergonomic wrappers (`setClearColor`, `setCamera`, `submitQuad`, `submitRect`, `viewportSize`, `atlasImage`, `whiteImage`, `defaultSampler`) compile identically to Wasm32 imports and to zero-overhead native `where` handlers (`runRender` / `PluginHost.runAllNative`).
+Higher-level wrappers (`setClearColor`, `setCamera`, `submitQuad`, `submitRect`, `viewportSize`, `atlasImage`, `whiteImage`, `defaultSampler`) compile to Wasm32 imports in sandboxed builds and to direct `where` handlers (`runRender` and `PluginHost.runAllNative`) in native builds.
 
-### Mod Lifecycle & Reload Safety
+### Mod Lifecycle and Safe Hot Reload
 
-Every Wasm32 mod embeds a declarative `mod.data.tess` (`tess.mod`) manifest and Schema v2 `tess.abi` section:
+Every Wasm32 mod embeds a declarative `mod.data.tess` (`tess.mod`) manifest alongside its Schema v2 `tess.abi` section:
 
-1. **Tier-1 DAG resolution:** `ModOrchestrator` topologically sorts mods by SemVer dependencies and wires direct cross-guest ABI capabilities.
-2. **Tier-2 staged registration:** `bootstrap ()` executes `mod_declare` → `mod_wire` → `mod_ready` across all mods in topological order, avoiding cyclic linking while allowing mutual ECS/event/hook interactions.
-3. **Live hot reload:** `GuestReloader` (`PluginHost.pollHotReloads` / `reloadModNow`) recompiles modified mods in-process via `EmbedCompiler`, verifies ABI compatibility against live schemas (`validateReload`), stages the candidate Wasm instance on an isolated linker, deactivates prior event handlers and hooks by `owner_id`, commits the swap atomically, and rolls back if compilation or ABI verification fails.
+1. **DAG dependency linking:** `ModOrchestrator` topologically sorts mods by SemVer dependencies and wires direct cross-guest ABI capabilities.
+2. **Staged initialization:** `bootstrap ()` executes `mod_declare`, then `mod_wire`, then `mod_ready` across all mods in topological order. Separating schema declaration from handler wiring lets mutually interacting mods bind each other's components and events without cyclic module links.
+3. **Transactional hot reload:** `GuestReloader` (`PluginHost.pollHotReloads` and `reloadModNow`) recompiles modified mods in-process through `EmbedCompiler`, checks ABI compatibility against live schemas (`validateReload`), instantiates the replacement on an isolated linker, deactivates prior event handlers and hooks by `owner_id`, commits the swap atomically, and rolls back if compilation or ABI validation fails.
 
----
+## The Mosaic Event System (`/mosaic/events`)
 
-## 2. Reworked Mosaic Event System (`/mosaic/events`)
+Different engine interactions have different timing and ownership needs. A combat damage modifier needs to intercept and mutate a hit synchronously before health is subtracted, whereas a key-press listener should never miss an event just because its mod ticked after input polling.
 
-`/mosaic/events` (`mosaic/src/events.tess`) builds on Layer 2's extended `EventBus` and `GroutEvents` (`effect [/attr/abi "grout.events"]`) to provide **three complementary event patterns** with identical APIs across native host code and Wasm32 mods:
+`/mosaic/events` (`mosaic/src/events.tess`) builds on Layer 2's `EventBus` and `GroutEvents` (`effect [/attr/abi "grout.events"]`) to cover all three patterns with identical APIs across native host code and Wasm32 mods:
 
-1. **Synchronous Hierarchical Component Cascades** — archetype-cached, prioritized, relation-propagated, in-place mutable events with `.continue` / `.stop` / `.veto` control flow (combat modifiers, movement permission checks, visual tint stacks).
-2. **Synchronous Global (World-Level) Events** — entity-less world broadcast handlers ordered by `(priority, registration_order)` with `.continue` / `.stop` / `.veto` control flow and automatic `owner_id` cleanup.
-3. **Double-Buffered Cursor-Tracked Queued Event Channels** — decoupled producer/consumer per-frame event queues where multiple independent readers consume events without stealing from each other or losing events to system tick ordering.
+1. **Synchronous hierarchical component cascades:** Archetype-cached, prioritized, relation-propagated events that mutate a payload in place with `.continue`, `.stop`, and `.veto` control flow (for example damage reduction, movement checks, or visual tint stacks).
+2. **Synchronous global (world-level) events:** Entity-less broadcast handlers ordered by `(priority, registration_order)` with `.continue`, `.stop`, and `.veto` control flow and automatic `owner_id` cleanup on mod unload.
+3. **Double-buffered cursor-tracked queued event channels:** Decoupled producer/consumer channels where multiple independent readers consume events across frames without stealing from each other or depending on system execution order.
 
-### 2.1 `"grout.events"` Boundary Effect ABI
+### The `"grout.events"` Boundary Effect ABI
 
 ```tess noplay
 public GroutEvents = effect [/attr/abi "grout.events"].
@@ -70,17 +70,15 @@ public GroutEvents = effect [/attr/abi "grout.events"].
     clearQueue : fun ev_id: EventId -> ()
 ```
 
-Wasm32 mods that register component or global handlers export a single one-line trampoline:
+Any Wasm32 mod that registers component or global handlers exports a single one-line trampoline that dispatches both component handlers (`comp_addr != 0`) and global/tag handlers (`comp_addr == 0`):
 
 ```tess noplay
 public grout_dispatch_event = /mosaic/events/dispatch
 ```
 
-Both component handlers (`comp_addr != 0`) and global/tag handlers (`comp_addr == 0`) dispatch through this single export.
+### Stateful Handlers (`Ev/onWith` and `Ev/onGlobalWith`)
 
-### 2.2 Stateful Handlers (`Ev/onWith` & `Ev/onGlobalWith`)
-
-Instead of mirroring raw `U32` component/event IDs into global `shared` variables, mods pass a typed `'Shared` state pointer (such as their registered handle bundle `@g_handles`) directly at registration time:
+Handlers frequently need access to the mod's registered component and event handles. Passing a typed `'Shared` state pointer (such as `@g_handles`) directly into `Ev/onWith` or `Ev/onGlobalWith` keeps callback signatures clean and strongly typed:
 
 ```tess noplay
 Ev = /mosaic/events
@@ -105,31 +103,32 @@ public mod_wire = fun () -> () with [Ecs/GroutEcs, Ecs/GroutEvents, /mem/ReadWri
 
 Inside both native (`nativeEventTrampoline`) and Wasm32 handlers, callbacks have full access to `GroutEcs` (`sdkSpawn`, `sdkDespawn`, `sdkAdd`, `sdkRemove`, `sdkRead`, `sdkWrite`, `sdkHas`, `sdkReadResource`, `sdkLink`, `sdkUnlink`, `sdkEntityCount`) and `GroutEvents` (re-entrant `Ev/fire*`, `Ev/fireGlobal`, `Ev/send`, `Ev/read`).
 
-### 2.3 Synchronous Hierarchical & Global Firing
+### Synchronous Hierarchical and Global Firing
 
 | Helper | Semantics |
 |---|---|
-| `Ev/fire ev target @payload prop` | Synchronous dispatch with explicit `Propagation` |
+| `Ev/fire ev target @payload prop` | Synchronous dispatch with an explicit `Propagation` policy |
 | `Ev/fireSelf ev target @payload` | Fires only on `target` (`Propagation.selfOnly ()`) |
-| `Ev/fireDown ev target @payload rel` | Cascades down incoming edges of `rel` (e.g. equipment, status effects) |
-| `Ev/fireDown2 ev target @payload r0 r1` | Cascades down two relations in BFS order (cycle-safe) |
-| `Ev/fireUp ev target @payload rel` | Bubbles up outgoing edges of `rel` (including `target`) |
+| `Ev/fireDown ev target @payload rel` | Cascades down incoming edges of `rel` (such as equipment or status effects) |
+| `Ev/fireDown2 ev target @payload r0 r1` | Cascades down two relations in cycle-safe BFS order |
+| `Ev/fireUp ev target @payload rel` | Bubbles up outgoing edges of `rel`, including `target` |
 | `Ev/fireUpExcludeSelf ev target @payload rel` | Bubbles up outgoing edges of `rel`, skipping `target` |
-| `Ev/fireGlobal ev @payload` | Fires world-level global handlers registered via `Ev/onGlobal` / `Ev/onGlobalWith` |
+| `Ev/fireGlobal ev @payload` | Fires world-level global handlers registered with `Ev/onGlobal` or `Ev/onGlobalWith` |
 
 Every synchronous fire returns an `EventResult`:
-- `.continue` — keep running remaining handlers and propagation hops.
-- `.stop` — halt remaining handlers/propagation (consumed, not vetoed).
-- `.veto` — halt remaining handlers/propagation and report rejection to the caller.
 
-Handlers execute in ascending `Priority` (`priority_first = -1000`, `priority_early = -100`, `priority_normal = 0`, `priority_late = 100`, `priority_last = 1000`) with deterministic registration-order tie-breaking.
+- `.continue`: keep running remaining handlers and propagation hops.
+- `.stop`: halt remaining handlers and propagation (event handled, not rejected).
+- `.veto`: halt remaining handlers and propagation and signal rejection to the caller.
 
-### 2.4 Double-Buffered Queued Event Channels (`Ev/send` & `Ev/EventReader`)
+Handlers run in ascending `Priority` (`priority_first = -1000`, `priority_early = -100`, `priority_normal = 0`, `priority_late = 100`, `priority_last = 1000`) with deterministic registration-order tie-breaking.
 
-Each `EventId` has an independent double-buffered channel (`prev` + `curr` buffers) with a monotonic 64-bit sequence counter (`next_seq`):
+### Double-Buffered Queued Event Channels
 
-- **Double-buffer lifecycle:** `WasmHost.advanceFrame` (called automatically by `PluginHost.beginFrame`) calls `world.swapEventQueues ()`, clearing old `prev` and swapping `curr` → `prev` with zero heap deallocation. Every emitted event therefore remains visible for a **full two-frame window** regardless of mod topological execution order.
-- **Multi-reader cursors:** Each consumer maintains its own `EventCursor` (or `Ev/EventReader T`). Calling `reader.read` delivers only events with `seq >= cursor` and advances `cursor` automatically, so multiple independent host systems and Wasm32 mods can read the same channel without duplicates or interference:
+Each `EventId` owns an independent double-buffered queue (`prev` and `curr`) stamped with a monotonic 64-bit sequence counter (`next_seq`):
+
+- **Two-frame visibility:** At the start of each frame, `PluginHost.beginFrame` calls `world.swapEventQueues ()`, clearing the older `prev` buffer and promoting `curr` to `prev` with no heap deallocation. Every sent event stays readable for a full two-frame window regardless of mod tick order.
+- **Independent multi-reader cursors:** Each consumer keeps its own `EventCursor` (or `Ev/EventReader T`). Calling `reader.read` yields only events with `seq >= cursor` and advances `cursor` automatically, so multiple host systems and Wasm32 mods can observe the same event stream independently:
 
 ```tess noplay
 private g_key_reader : Ev/EventReader Ev/KeyEvent = shared (Ev/EventReader Ev/KeyEvent).init ((Ev/Event Ev/KeyEvent).fromId (Ev/EventId 0))
@@ -141,15 +140,13 @@ g_key_reader <- (Ev/EventReader Ev/KeyEvent).init eng.key
 ;; Inside on_tick:
 _ = (@g_key_reader).read. fun ke.
     when ke.pressed, ke.key == /grout/window/key_space.
-        ;; handle jump / fire trigger
+        ;; trigger jump or projectile
         ()
 ```
 
----
+## Built-In Portable `EngineEvents`
 
-## 3. Built-In Portable `EngineEvents`
-
-`PluginHost.init` automatically registers all 8 canonical engine/lifecycle events on the simulation world. Mods bind the exact same handles via `eng = /mosaic/events/register ()`, and hosts access them via `host.engineEvents ()`. Every payload satisfies `[/refl/isPortableLayout]` for identical native and Wasm32 layouts.
+`PluginHost.init` registers 8 canonical engine and lifecycle events on the simulation world automatically. Mods bind the exact same handles via `eng = /mosaic/events/register ()`, and host code reads them via `host.engineEvents ()`. Every payload satisfies `[/refl/isPortableLayout]` for identical native and Wasm32 memory layouts:
 
 | Handle Field | Registered Name | Payload Type | Emitted When | Delivery |
 |---|---|---|---|---|
@@ -158,7 +155,7 @@ _ = (@g_key_reader).read. fun ke.
 | `window_resize` | `"mosaic.event.WindowResize"` | `WindowResizeEvent` (`width`, `height`, `prev_width`, `prev_height`) | `PluginHost.beginFrame` on viewport change | Queued + Global fire |
 | `key` | `"mosaic.event.Key"` | `KeyEvent` (`key`, `pressed`, `down`, `released`) | `PluginHost.beginFrame` on key edge transitions | Queued |
 | `mouse_button` | `"mosaic.event.MouseButton"` | `MouseButtonEvent` (`button`, `pressed`, `released`, `x`, `y`) | `PluginHost.beginFrame` on button edge transitions | Queued |
-| `mouse_scroll` | `"mosaic.event.MouseScroll"` | `MouseScrollEvent` (`scroll_x`, `scroll_y`, `x`, `y`) | `PluginHost.beginFrame` when scroll delta != 0 | Queued |
+| `mouse_scroll` | `"mosaic.event.MouseScroll"` | `MouseScrollEvent` (`scroll_x`, `scroll_y`, `x`, `y`) | `PluginHost.beginFrame` when scroll delta is non-zero | Queued |
 | `mod_reloaded` | `"mosaic.event.ModReloaded"` | `ModReloadedEvent` (`mod_id_hash`, `generation`, `outcome`, `shaders_swapped`) | `PluginHost.pollHotReloads` / `reloadModNow` | Queued + Global fire |
 | `asset_reloaded` | `"mosaic.event.AssetReloaded"` | `AssetReloadedEvent` (`mount_id`, `generation`, `outcome`) | `PluginHost.pollAssetReloads` | Queued + Global fire |
 

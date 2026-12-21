@@ -4820,7 +4820,7 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
   - Compiles `Stage 0 (C11 seed or prior tess) -> Stage 1 -> Stage 2 -> Stage 3`
     and verifies byte-for-byte identity between Stage 2 and Stage 3 emitted
     `.ssa`, `_rt.c`, and `.text` machine code.
-- **Playground & site smoke suite (`site/` `tess build test`):** Verifies
+- **Playground & site smoke suite (`tess-lang.dev/` `tess build test`):** Verifies
   `tess.wasm`, curated `examples/`, Markdown documentation snippets (`reference.md`,
   `walkthrough.md`), specification anchors, live hover, SPIR-V/opt sidecars,
   generated site pages/links, and JS multi-memory hot-reload in Node.js.

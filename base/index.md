@@ -25,6 +25,7 @@ Generated with `tess doc --base`.
 | [`/instr`](instr.md) | Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vector intrinsics. |
 | [`/io`](io.md) | Algebraic byte-stream effects (`In Tag`, `Out Tag`), buffered stream transformers, concrete host/memory handles, and value formatting (`Format`). |
 | [`/json`](json.md) | Lightweight RFC 8259 JSON scanner, flat single-deinit DOM (`Document R`), and streaming JSON writer helpers over `/io/Out Tag`. |
+| [`/markdown`](markdown.md) | Freestanding CommonMark and GitHub Flavored Markdown (GFM) to HTML and TOC renderer (`/markdown/*`). |
 | [`/math`](math.md) | Cross-platform-deterministic floating-point math, canonical float wrappers (`DetF32`, `DetF64`), SIMD vector/matrix/quaternion linear algebra, and integer helpers (`/math/*`). |
 | [`/mem`](mem.md) | Standard memory, slice, alignment, and region-aware container utilities (`/mem/*`). |
 | [`/ops`](ops.md) | Standard operator interfaces (`/ops/*`) and compile-time derivers for `/ops/Eq` and `/ops/Ord`. |
