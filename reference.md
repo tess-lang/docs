@@ -130,7 +130,7 @@ Tess uses byte-adjacency (`L` = touches left, `R` = touches right) to disambigua
 
 | Token | Meaning by Spacing | Examples |
 |---|---|---|
-| `.` | Prefix `R` = enumerant; Infix `L && R` = member select; Infix `L && !R` = trailing-dot block call | `.ok`, `p.x`, `f a. body` |
+| `.` | Prefix `R` = enumerant / `newtype` decl literal; Infix `L && R` = member select; Infix `L && !R` = trailing-dot block call | `.ok`, `.default`, `.fromU32 7`, `p.x`, `f a. body` |
 | `/` | Prefix `R` = root scope; Infix `L && R` = path select; Infix `!L && !R` = division | `/mem/copy`, `a / b` |
 | `~/`, `../` | Prefix `R` = package / parent scope | `~/util/log`, `../types` |
 | `'`, `$` | Prefix `R` = symbol literal / implicit `$T` binder | `'Shared`, `ptr $R U8` |
@@ -401,7 +401,7 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
     2. **Target `newtype`'s `with` scope:** default unnamed instances where `Self` is a direct argument.
     3. **Target `interface`'s `with` scope & built-in `/ops/*` primitive instances.**
 * **Compile-time instance deriving:** Standard derivers are ordinary pure-Tess comptime functions returning `Instance` values — invoked inside `newtype ... with` (bare `/ops/Eq.derive Self` or `use /ops/Eq.derive Self`, preserving `Self` ownership and duplicate checks) or in any lexical block via `use /ops/Eq.derive PlainStruct`. Built-in derivers: `/ops/Eq.derive` (`deriveEq`), `/ops/Ord.derive` (`deriveOrd`), `/hash/Hash.derive` (`deriveHash`), and `/io/Format.derive` (`deriveFormat`), supporting structs, tagged unions, enums, newtypes, generic conditional deriving, and effect propagation.
-* **Canonical `/ops/*` interfaces** (all accept associated `Result` and `Effects = []`):
+* **Canonical `/ops/*` interfaces** (arity-1 `Self : Type`, with symmetric bidirectional operand checking for check-sensitive forms like `.default`, `.some 5`, `{ .x = 1 }`, `[1, 2]`; all accept associated `Result` and `Effects = []`):
     - Arithmetic: `Add` (`+`), `Sub` (`-`), `Mul` (`*`), `Div` (`/`), `Rem` (`%`), `Pow` (`^`), `Neg` (`-x`), `Abs` (`+x`)
     - Logical: `Not` (`not`), `And` (`and`), `Or` (`or`)
     - Bitwise & shifts: `BitNot` (`bnot`), `BitAnd` (`band`), `BitOr` (`bor`), `BitXor` (`bxor`), `Shl` (`bshl`), `Shr` (`bshr`)

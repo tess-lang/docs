@@ -1263,8 +1263,10 @@ may appear in MIR).
     `Pack` (ordered positional comptime sequence), and `array` / `vec` / `ptr R slice` / `variadic` literals.
   - Parenthesized tuples `(a,)` / `(a, b)` — disambiguating tuple types vs. tuple values.
   - Function types (`fun (A, B) -> C`, `fun (A,) -> C`) — parenthesized unnamed tuples denote a single tuple parameter; multi-parameter function types omit outer parens (`fun A, B -> C`) or use parameter declarations (`fun (a: A, b: B) -> C`).
-  - Union variant shorthand `.tag payload` when checked against a `union` type.
+  - Union variant shorthand `.tag payload` (and bare `.tag` for unit variants) when checked against a `union` type (or single-level `opt`).
+  - `newtype` decl literals: bare `.member` and constructor calls `.ctor args...` checked against a concrete `newtype` (or single-level `opt`), resolving static members in the `newtype`'s `with` scope with full `private`/`protected` visibility enforcement and nominal type checking (accessible underlying `enum`/`union` variants take precedence on `newtype (enum ...)` / `newtype (union ...)`).
   - Numeric literals, `null`, and enumerants `.foo`.
+  - Symmetric peer checking across binary `/ops/*` operators (`==`, `!=`, `<`, `+`, `and`, `or`, etc.), `orelse`/`catch` fallbacks, and unannotated `if`/`else` branches: when one side is a check-sensitive form (`.member`, `.ctor args...`, `.tag payload`, `{ ... }`, `[...]`, `val x`, `/refl/convert` / `bitCast`) and the other resolves to a concrete peer type, that type is propagated into the check-sensitive side.
 - **Subsumption:** Falling back from `check(e, expected)` to `infer(e) ⇒ actual`
   asserts `Γ ⊢ actual <: expected`.
 - **Infer-mode defaults:**
@@ -2643,8 +2645,10 @@ Instance resolution searches strictly in three tiers:
 #### Canonical `/ops/*` Operator Dispatch & Static Monomorphization
 
 All overloadable operators dispatch through canonical arity-1 (`Self : Type`)
-interfaces under `/ops/*` (after peer-resolving binary operands cleanly so e.g.
-`vec * scalar` peers to `vec * coerce(scalar)`). Arithmetic, logical, bitwise,
+interfaces under `/ops/*` (with symmetric bidirectional operand checking when one
+side is a check-sensitive form such as `.default`, `.some 5`, `{ .x = 1 }`, or
+`[1, 2]`, and peer resolution across operands so e.g. `vec * scalar` peers to
+`vec * coerce(scalar)`). Arithmetic, logical, bitwise,
 and shift `/ops/*` interfaces are strictly pure (`with []`), while read-polymorphic
 value interfaces (`/ops/Eq`, `/ops/Ord`, `/ops/Index`, `/hash/Hash`, `/io/Format`)
 provide an associated `Effects : Row = []` (methods declared `with [...Effects]`),
