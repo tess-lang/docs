@@ -725,7 +725,7 @@ cannot be chained with any operator of the same precedence level (e.g.,
 | `90` | `exponentiation` | `^` | right |
 | `93` | `arrow` | `->` (handled in `fun`/`patt` continuations) | — |
 | `96` | `annotation` | `:` (infix, `!touches_right`; RHS binding floor `34` so `x: 0 ..< N` and `v: A \| B` parse without parens) | right |
-| `98` | `prefix_keyword` | `impl`, `val` (patterns), and constructors (`struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `select`) | prefix |
+| `98` | `prefix_keyword` | `impl`, `val` (patterns), and constructors (`struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `str`, `select`) | prefix |
 | `100` | `juxtaposition` | Function / type application (`f a b`) | left (flat `juxt`) |
 | `110` | `inline_prefix` | `+x`, `-x`, `...x`, `@x` (tight right) | prefix |
 | `120` | `member` | `x.y`, `x/y`, `x[y]`, `x{...}`, `x(...)`, `x...`, `x.*`, `x.?`, `'Sym`, `.tag`, `$T`, `/p`, `~/p`, `../p` | left / prefix / postfix |
@@ -848,7 +848,7 @@ Notes:
   a pointer or unwrap an optional (`p.* <- v`, `p.* + 1`, `opt_x.?.field`).
 - **Constructor keywords (`rbp = .prefix_keyword`, `is_constructor = true`):**
   `struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`,
-  `select`.
+  `str`, `select`.
   - Normally parse a following operand at `.prefix_keyword`.
   - Any keyword parsed at `bp == .member` (after `.`, `'`, or `/`) degrades
     cleanly into an atomic member/enumerant/symbol/path name (so `.continue`,
@@ -1239,7 +1239,8 @@ may appear in MIR).
 | `range_float(lo, hi)` | Float literals, `inf`, `nan`, bounded range types `lo ..= hi`, `/comptime/rangeFloat lo hi`, `Float` | `f128` interval (empty/inverted normalizes to `Never`; float `..<` and `NaN` bounds are rejected); defaults to `F32` at runtime ([Runtime Numeric Concretization](#runtime-numeric-concretization)). |
 | `Enumerant` | `Enumerant` supertype; singleton `.foo` in type position; `null` | Singleton tag type `.foo <: Enumerant`; subtype of matching `enum` (or `opt T` for `null`). |
 | `Range(T)` | `Range T` (Prelude); value expressions `lo ..< hi`, `lo ..= hi` | Exclusive / inclusive iterable range over element type `T` (covariant: `Range A <: Range B` iff `A <: B`). |
-| `ptr R [attrs] P` | `ptr R T`, `ptr R slice T`, `ptr R buffer T`, `ptr R Opaque` | Sole address/region-bearing type (string literals coerce to `ptr 'Constant slice U8`). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `ptr R [attrs] P` | `ptr R T`, `ptr R slice T`, `ptr R buffer T`, `ptr R Opaque` | Sole address/region-bearing type (string literals coerce to `str 'Constant` ≡ `ptr 'Constant slice U8`). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `str R` | `str 'Constant`, `str $R` | Transparent prefix shorthand definitionally equal to `ptr R slice U8` (first-class constructor `str : fun Region -> Type`). |
 | `slice [attrs] T` | Valid only behind `ptr` | Unsized DST fat-pointer pointee `{ ptr, len }`. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
 | `buffer [attrs] T` | Valid only behind `ptr` | Unsized DST thin-pointer pointee (unknown length). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
 | `Opaque` (`opaque`) | Valid only behind `ptr` | Unsized opaque thin-pointer pointee (unknown size/representation, natural alignment `1`; `ptr R Opaque` models C `void*`, and `newtype Opaque` creates distinct nominal opaque types). |
@@ -1263,6 +1264,7 @@ may appear in MIR).
     `Pack` (ordered positional comptime sequence), and `array` / `vec` / `ptr R slice` / `variadic` literals.
   - Parenthesized tuples `(a,)` / `(a, b)` — disambiguating tuple types vs. tuple values.
   - Function types (`fun (A, B) -> C`, `fun (A,) -> C`) — parenthesized unnamed tuples denote a single tuple parameter; multi-parameter function types omit outer parens (`fun A, B -> C`) or use parameter declarations (`fun (a: A, b: B) -> C`).
+  - **Inference holes (`_`):** In type and compile-time term positions (e.g. `array _ str 'Constant`, `vec _ F32`, `opt _`, `str _`, explicit compile-time call arguments), `_` elaborates to a fresh unification metavariable solved from surrounding context (such as an initializer literal or expected type). Any `_` hole that remains unsolved at its enclosing binding, signature, or type definition boundary is a compile-time error (implicit polymorphism uses `$Name`, never `_`). Attribute-drop wildcards (`Base -- [/attr/k _]`) retain their key-drop semantics.
   - Union variant shorthand `.tag payload` (and bare `.tag` for unit variants) when checked against a `union` type (or single-level `opt`).
   - `newtype` decl literals: bare `.member` and constructor calls `.ctor args...` checked against a concrete `newtype` (or single-level `opt`), resolving static members in the `newtype`'s `with` scope with full `private`/`protected` visibility enforcement and nominal type checking (accessible underlying `enum`/`union` variants take precedence on `newtype (enum ...)` / `newtype (union ...)`).
   - Numeric literals, `null`, and enumerants `.foo`.

@@ -118,7 +118,7 @@ Higher numbers bind tighter. Operators with associativity `none` cannot be chain
 | `90` | `exponentiation` | `^` | right |
 | `93` | `arrow` | `->` (in `fun` / `patt` signatures) | — |
 | `96` | `annotation` | `:` (`!touches_right`; RHS floor `34` so `x: 0 ..< N` and `v: A \| B` need no parens) | right |
-| `98` | `prefix_keyword` | `impl`, `val`, prefix `...`, constructors (`struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `select`) | prefix |
+| `98` | `prefix_keyword` | `impl`, `val`, prefix `...`, constructors (`struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `str`, `select`) | prefix |
 | `100` | `juxtaposition` | Function / type application (`f a b`) | left |
 | `110` | `inline_prefix` | `+x`, `-x`, `@x` (`touches_right`) | prefix |
 | `120` | `member` | `x.y`, `x/y`, `x[i]`, `x{...}`, `x(...)`, `x...`, `x.*`, `x.?`, `'Sym`, `.tag`, `$T`, `/p`, `~/p`, `../p` | left / pre / post |
@@ -191,6 +191,7 @@ Every collection/memory constructor has the uniform shape `<required leading arg
 | Constructor | Sized? | Default Form | Attributed Form | Notes |
 |---|:---:|---|---|---|
 | `ptr` | Yes | `ptr R P` | `ptr R [attrs] P` | Sole address- & region-bearing type |
+| `str` | Yes | `str R` | — | Transparent shorthand for `ptr R slice U8` (`str 'Constant`, `str $R`) |
 | `slice` | DST | `slice T` | `slice [attrs] T` | Fat pointer `{ ptr, len }` behind `ptr` |
 | `buffer` | DST | `buffer T` | `buffer [attrs] T` | Thin unknown-length pointer behind `ptr` |
 | `array` | Yes | `array N T` | `array N [attrs] T` | Fixed-length contiguous sequence value |
@@ -202,7 +203,8 @@ Every collection/memory constructor has the uniform shape `<required leading arg
 | `newtype` | Yes | `newtype [private\|protected] T [with ...]` | — | Distinct nominal type wrapping `T`, with `Self` and associated methods/instances; `private`/`protected` hides the underlying representation outside its module/package |
 
 * **Strings & Unicode:**
-    - A string literal `"hi"` (or Zig-style raw `\\...` multiline string literal, joining consecutive `\\` lines with `\n`) has type `ptr 'Constant array N [/attr/sentinel 0] U8`, which coerces implicitly to `ptr 'Constant slice [/attr/sentinel 0] U8` and `ptr 'Constant slice U8`.
+    - A string literal `"hi"` (or Zig-style raw `\\...` multiline string literal, joining consecutive `\\` lines with `\n`) has type `ptr 'Constant array N [/attr/sentinel 0] U8`, which coerces implicitly to `ptr 'Constant slice [/attr/sentinel 0] U8` and `str 'Constant` (`ptr 'Constant slice U8`).
+    - **`_` inference holes:** `_` in type and compile-time term positions creates a fresh unification hole inferred from context (e.g. `labels : array _ str 'Constant = ["a", "b"]`, `local (array _ U8) [1, 2, 3]`, `x : opt _ = I32 42`). Unsolved `_` holes are compile errors (use `$Name` for implicit generic parameters).
     - Full **Unicode 18.0.0 UCD** support is built into `/unicode/*` with zero external dependencies: UTF-8/UTF-16 codecs (`decodeUtf8`, `encodeUtf8`, `utf8Iter`, `decodeUtf16`, `encodeUtf16`), `GeneralCategory`, XID identifier predicates (`isXidStart`, `isXidContinue`), full case mapping & folding (`toUpper`, `toLower`, `toTitle`, `caseFold`, `eqlIgnoreCase`), UAX #11 East Asian display widths (`charWidth`, `strWidth`), UAX #29 extended grapheme clusters (`graphemeIter`, `graphemeCount`), canonical combining classes, and NFD/NFC normalization (`normalizeNfd`, `normalizeNfc`). Byte-oriented and ASCII helpers live in `/str/*`.
 * **Sequence projections:** `s.len` extracts length purely (for `array`, `vec`, `ptr R slice`); `s.ptr` extracts `ptr R buffer T` (preserving `/attr/sentinel`).
 * **Bounds checks & unchecked buffers:** Built-in `xs[i]` and `xs[lo ..< hi]` / `xs[lo ..= hi]` on `array`/`vec`/`slice` require unsigned/non-negative indices and trap out-of-bounds in `.safe` mode (no `/ctrl/Reject`); use `/mem/getChecked` / `/mem/sliceChecked` for recoverable checks. Indexing or slicing an unknown-length `ptr R buffer T` emits `/unsafe/Transmute`.

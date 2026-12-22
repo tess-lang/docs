@@ -391,8 +391,8 @@ Tess unifies all scope-exit cleanup under `defer`:
 
 Contiguous memory forms a 3-tier hierarchy where `slice` and `buffer` are unsized Dynamically Sized Types (DSTs) valid only behind `ptr`:
 
-- `array N [attrs] T` — statically sized value (`[1, 2, 3]`, `[U8 0] ** 64`)
-- `ptr R [pattrs] slice [sattrs] T` — fat pointer `{ ptr, len }` with runtime length (trapping bounds checks in `.safe` mode)
+- `array N [attrs] T` — statically sized value (`[1, 2, 3]`, `[U8 0] ** 64`); use `_` to infer length from an initializer (`labels : array _ str 'Constant = ["a", "b"]`)
+- `ptr R [pattrs] slice [sattrs] T` — fat pointer `{ ptr, len }` with runtime length (trapping bounds checks in `.safe` mode); `str R` is a transparent shorthand for `ptr R slice U8` (`str 'Constant`, `str $R`)
 - `ptr R [pattrs] buffer [battrs] T` — thin unknown-length pointer (C-style raw buffer; unchecked `buf[i]` / `buf[lo ..< hi]` indexing/slicing requires `/unsafe/Transmute`)
 
 Optional attributes are composed as first-class `Row`s of `/attr/*` values (`/attr/align`, `/attr/bitSize`, `/attr/sentinel`, `/attr/bitpacked`, `/attr/tagged`, `/attr/tag`, `/attr/backing`):
