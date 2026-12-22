@@ -48,6 +48,24 @@ jobs:
           repository: tess-lang/mosaic
           path: mosaic
 
+      - name: Checkout tess (manifest dep of grout & mosaic)
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/tess
+          path: tess
+
+      - name: Checkout mica (transitive manifest dep of tess)
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/mica
+          path: mica
+
+      - name: Checkout granite (transitive manifest dep of tess)
+        uses: actions/checkout@v4
+        with:
+          repository: tess-lang/granite
+          path: granite
+
       - name: Install Tess toolchain via tessup
         shell: bash
         env:
