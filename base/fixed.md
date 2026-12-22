@@ -463,16 +463,10 @@ Vec4Q32 = Vec4Q32
 
 ```tess
 convert : fun
-    DstS: Type
+    erase DstS: Type
     erase DstFrac: Nat
-    $SrcS: Type
-    $SrcFrac: Nat
-    x: Fixed SrcS SrcFrac
--> Fixed DstS DstFrac
-    with [
-        /op/match (/op/type_info DstS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. DstFrac >= 1 else false. DstFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-        /op/match (/op/type_info SrcS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. SrcFrac >= 1 else false. SrcFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-    ]
+    x: Fixed $SrcS $SrcFrac
+-> Fixed DstS DstFrac with [validFixedSpec SrcS SrcFrac, validFixedSpec DstS DstFrac]
 ```
 
 Convert `x` from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac` by exact bit-shift rescaling, trapping on overflow.
@@ -481,17 +475,10 @@ Convert `x` from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac` by exact bit-shift
 
 ```tess
 convertChecked : fun
-    DstS: Type
+    erase DstS: Type
     erase DstFrac: Nat
-    $SrcS: Type
-    $SrcFrac: Nat
-    x: Fixed SrcS SrcFrac
--> Fixed DstS DstFrac
-    with [
-        /ctrl/Reject
-        /op/match (/op/type_info DstS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. DstFrac >= 1 else false. DstFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-        /op/match (/op/type_info SrcS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. SrcFrac >= 1 else false. SrcFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-    ]
+    x: Fixed $SrcS $SrcFrac
+-> Fixed DstS DstFrac with [validFixedSpec SrcS SrcFrac, validFixedSpec DstS DstFrac, /ctrl/Reject]
 ```
 
 Checked conversion from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac`, unwinding `/ctrl/Reject` on overflow.
@@ -500,16 +487,10 @@ Checked conversion from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac`, unwinding 
 
 ```tess
 convertSat : fun
-    DstS: Type
+    erase DstS: Type
     erase DstFrac: Nat
-    $SrcS: Type
-    $SrcFrac: Nat
-    x: Fixed SrcS SrcFrac
--> Fixed DstS DstFrac
-    with [
-        /op/match (/op/type_info DstS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. DstFrac >= 1 else false. DstFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-        /op/match (/op/type_info SrcS) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. SrcFrac >= 1 else false. SrcFrac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool
-    ]
+    x: Fixed $SrcS $SrcFrac
+-> Fixed DstS DstFrac with [validFixedSpec SrcS SrcFrac, validFixedSpec DstS DstFrac]
 ```
 
 Saturating conversion from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac`.
@@ -517,8 +498,7 @@ Saturating conversion from `Fixed SrcS SrcFrac` to `Fixed DstS DstFrac`.
 ### `e`
 
 ```tess
-e : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+e : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Euler's number $e$ in fixed-point format `Fixed S Frac`.
@@ -526,8 +506,7 @@ Euler's number $e$ in fixed-point format `Fixed S Frac`.
 ### `fracPi2`
 
 ```tess
-fracPi2 : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+fracPi2 : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Half pi ($\pi / 2$) in fixed-point format `Fixed S Frac`.
@@ -535,8 +514,7 @@ Half pi ($\pi / 2$) in fixed-point format `Fixed S Frac`.
 ### `fracPi4`
 
 ```tess
-fracPi4 : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+fracPi4 : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Quarter pi ($\pi / 4$) in fixed-point format `Fixed S Frac`.
@@ -544,8 +522,7 @@ Quarter pi ($\pi / 4$) in fixed-point format `Fixed S Frac`.
 ### `ln2`
 
 ```tess
-ln2 : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+ln2 : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Natural logarithm of 2 ($\ln 2$) in fixed-point format `Fixed S Frac`.
@@ -553,8 +530,7 @@ Natural logarithm of 2 ($\ln 2$) in fixed-point format `Fixed S Frac`.
 ### `pi`
 
 ```tess
-pi : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+pi : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Archimedes' constant $\pi$ in fixed-point format `Fixed S Frac`.
@@ -562,8 +538,7 @@ Archimedes' constant $\pi$ in fixed-point format `Fixed S Frac`.
 ### `sqrt2`
 
 ```tess
-sqrt2 : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+sqrt2 : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Square root of 2 ($\sqrt{2}$) in fixed-point format `Fixed S Frac`.
@@ -571,8 +546,7 @@ Square root of 2 ($\sqrt{2}$) in fixed-point format `Fixed S Frac`.
 ### `tau`
 
 ```tess
-tau : fun S: Type, erase Frac: Nat -> Fixed S Frac
-    with [/op/match (/op/type_info S) [[/op/variant union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () } int ii, fun ii: struct { .signed: Bool, .bits: U16 } -> Bool. if if if if if ii.bits == 8. true else ii.bits == 16. true else ii.bits == 32. true else ii.bits == 64. Frac >= 1 else false. Frac <= (if ii.signed. /op/convert I256 (ii.bits - 2) else /op/convert I256 (ii.bits - 1)) else false, true], [/op/pat_wildcard, false, false]] Bool]
+tau : fun erase S: Type, erase Frac: Nat -> Fixed S Frac with [validFixedSpec S Frac]
 ```
 
 Full circle constant $\tau = 2\pi$ in fixed-point format `Fixed S Frac`.

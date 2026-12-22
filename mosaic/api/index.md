@@ -10,4 +10,5 @@
 | [`/mosaic/plugin/host`](plugin_host.md) | Mosaic Layer 3 `PluginHost` wrapping Layer 2 `/grout/host/WasmHost` with Mosaic's 2D `"mosaic.render"` Wasm capability callbacks, native `Render` discharge, and policy presets. |
 | [`/mosaic/render2d`](render2d.md) | Public `/mosaic/render2d` facade exporting the single-draw-call bindless `Renderer2D`, `Camera2D`, declarative `SpriteAtlas`, pure-Tess TGA codec, inline SPIR-V 2D shader, and hot-reloadable native `.so` `HotRenderPass`. |
 | [`/mosaic/sdk/render`](sdk_render.md) | Dual-target compiler-lowered `Render` SDK effect (`effect [/attr/abi "mosaic.render"]`), portable 2D instanced quad command queue, and native `runRender` handler. |
+| [`/mosaic/ui`](ui.md) | Public `/mosaic/ui` facade exporting Mosaic's bindless Vulkan 1.3 Slate SDF UI renderer, inline `.spirv64` SDF UI quad shader, and `Window` / `EngineEvents` input bridge. |
 | [`/mosaic/window`](window.md) | Primary desktop window, Vulkan surface, and SwapChain abstraction built on Layer 2 `/grout/window`. |

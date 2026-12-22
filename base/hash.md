@@ -10,6 +10,7 @@ Standard hashing utilities (`/hash/*`), SHA-256, and the `/hash/Hash` interface.
 | [`Sha256Hex`](#sha256hex) | Type | 64-byte lowercase hexadecimal SHA-256 digest string (`array 64 U8`). |
 | [`deriveHash`](#derivehash) | Function | Alias for `/hash/Hash.derive`. |
 | [`fnv1aBytes`](#fnv1abytes) | Function | Compute the 64-bit FNV-1a hash of a byte slice. |
+| [`fnv1aConst`](#fnv1aconst) | Function | Pure compile-time and runtime 64-bit FNV-1a hash over a `'Constant` byte slice. |
 | [`fnv1aValue`](#fnv1avalue) | Function | Compute the 64-bit FNV-1a hash over the raw bytes of a value `v` (suitable for scalars and padding-free structs). |
 | [`fnvMixByte`](#fnvmixbyte) | Function | Mix a single byte `b` into FNV-1a accumulator `h`. |
 | [`fnvMixU32`](#fnvmixu32) | Function | Mix a `U32` value into 64-bit hash accumulator `h`. |
@@ -19,6 +20,10 @@ Standard hashing utilities (`/hash/*`), SHA-256, and the `/hash/Hash` interface.
 | [`mixU64`](#mixu64) | Function | Splitmix64-style 64-bit avalanche mixer ensuring high bits affect low power-of-two bucket bits. |
 | [`sha256Bytes`](#sha256bytes) | Function | Compute the 32-byte raw SHA-256 digest of a byte slice. |
 | [`sha256Hex`](#sha256hex-1) | Function | Compute the 64-byte lowercase hexadecimal SHA-256 digest of a byte slice. |
+| [`uid`](#uid) | Function | Generate a unique deterministic non-zero 64-bit call-site UID using implicit `/comptime/SourceLoc`. Each distinct call site produces a distinct constant UID at both compile time and runtime. |
+| [`uidFromLoc`](#uidfromloc) | Function | Derive a deterministic non-zero 64-bit UID from a compile-time `/comptime/SourceLoc`. Pure at both compile time (`erase id = /hash/uidFromLoc loc`) and runtime. |
+| [`uidLabel`](#uidlabel) | Function | Generate a deterministic non-zero 64-bit call-site UID mixed with a UTF-8 `label`. |
+| [`uidWith`](#uidwith) | Function | Generate a deterministic non-zero 64-bit call-site UID mixed with a dynamic 64-bit `salt` (e.g. loop index). |
 
 ## Interfaces
 
@@ -124,6 +129,14 @@ fnv1aBytes : fun $R: Region, bytes: ptr R slice U8 -> U64 with [/mem/Read R]
 
 Compute the 64-bit FNV-1a hash of a byte slice.
 
+### `fnv1aConst`
+
+```tess
+fnv1aConst : fun bytes: ptr 'Constant slice U8 -> U64
+```
+
+Pure compile-time and runtime 64-bit FNV-1a hash over a `'Constant` byte slice.
+
 ### `fnv1aValue`
 
 ```tess
@@ -181,4 +194,50 @@ sha256Hex : fun $Rd: Region, data: ptr Rd slice U8 -> Sha256Hex
 ```
 
 Compute the 64-byte lowercase hexadecimal SHA-256 digest of a byte slice.
+
+### `uid`
+
+```tess
+uid : fun
+    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+-> U64
+```
+
+Generate a unique deterministic non-zero 64-bit call-site UID using implicit `/comptime/SourceLoc`.
+Each distinct call site produces a distinct constant UID at both compile time and runtime.
+
+### `uidFromLoc`
+
+```tess
+uidFromLoc : fun
+    loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+-> U64
+```
+
+Derive a deterministic non-zero 64-bit UID from a compile-time `/comptime/SourceLoc`.
+Pure at both compile time (`erase id = /hash/uidFromLoc loc`) and runtime.
+
+### `uidLabel`
+
+```tess
+uidLabel : fun
+    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    $R: Region
+    label: ptr R slice U8
+-> U64
+    with [/mem/Read R]
+```
+
+Generate a deterministic non-zero 64-bit call-site UID mixed with a UTF-8 `label`.
+
+### `uidWith`
+
+```tess
+uidWith : fun
+    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    salt: U64
+-> U64
+```
+
+Generate a deterministic non-zero 64-bit call-site UID mixed with a dynamic 64-bit `salt` (e.g. loop index).
 

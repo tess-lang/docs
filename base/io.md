@@ -137,8 +137,8 @@ Growable byte writer appending into a caller-owned `/mem/ArrayList RList U8`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun list: ptr RPtr (ArrayList RList U8) -> ArrayListWriter RList RPtr` | Construct an `ArrayListWriter` targeting `list`. |
-| `write` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append `bytes` to the underlying list and return `bytes.len`. |
-| `writeAll` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append all bytes in `bytes` to the underlying list. |
+| `write` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, /mem/Read Rs, Alloc RList, /mem/Write RPtr]` | Append `bytes` to the underlying list and return `bytes.len`. |
+| `writeAll` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, /mem/Read Rs, Alloc RList, /mem/Write RPtr]` | Append all bytes in `bytes` to the underlying list. |
 | `writeByte` | `fun self: ArrayListWriter RList RPtr, b: U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append a single byte `b` to the underlying list. |
 | `writeInt` | `fun self: ArrayListWriter RList RPtr, v: I64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append signed 64-bit integer `v` formatted in decimal to the underlying list. |
 | `writeUInt` | `fun self: ArrayListWriter RList RPtr, v: U64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append unsigned 64-bit integer `v` formatted in decimal to the underlying list. |
@@ -146,8 +146,8 @@ Growable byte writer appending into a caller-owned `/mem/ArrayList RList U8`.
 | `writeF64` | `fun self: ArrayListWriter RList RPtr, v: F64 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append 64-bit floating-point value `v` to the underlying list. |
 | `writeRepeat` | `fun self: ArrayListWriter RList RPtr, b: U8, count: USize -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append byte `b` repeated `count` times to the underlying list. |
 | `writeSpaces` | `fun self: ArrayListWriter RList RPtr, count: USize -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr]` | Append `count` ASCII space bytes to the underlying list. |
-| `print` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append byte slice `s` to the underlying list. |
-| `println` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Read Rs, /mem/Write RPtr]` | Append byte slice `s` followed by `\n` to the underlying list. |
+| `print` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, /mem/Read Rs, Alloc RList, /mem/Write RPtr]` | Append byte slice `s` to the underlying list. |
+| `println` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, /mem/Read Rs, Alloc RList, /mem/Write RPtr]` | Append byte slice `s` followed by `\n` to the underlying list. |
 | `printVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance and append the output to the underlying list. |
 | `printlnVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` and append the output to the underlying list. |
 | `runOut` | `fun self: ArrayListWriter RList RPtr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, ...Rest]` | Discharge ambient `Out Tag` by appending written chunks to the underlying list. |
@@ -582,8 +582,8 @@ withArrayListOut : fun
 -> O
     with [
         /ctrl/Err
-        /mem/Read RList
         /mem/Read RPtr
+        /mem/Read RList
         /mem/Write RPtr
         /mem/Write RList
         Alloc RList

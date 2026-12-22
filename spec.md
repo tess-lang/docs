@@ -2919,7 +2919,15 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
     `/refl/fields T -> Pack`, `/refl/variants T -> Pack`,
     `/refl/underlying T -> Type` (transparently value-convertible with `T`),
     `/refl/implements Iface T -> Bool`, `/refl/mapRow pack fn -> Row`,
-    `/refl/packLen pack -> Nat`, `/refl/packGet pack idx -> Any`.
+    `/refl/packLen pack -> Nat`, `/refl/packGet pack idx -> Any`,
+    `/refl/toPack seq -> Pack`, `/refl/mapPack pack fn -> Pack`,
+    `/refl/packFold pack init fn -> R`, `/refl/tableKeys tbl -> Pack`,
+    `/refl/tableHas tbl key -> Bool`, `/refl/tableGet tbl key -> Any`,
+    `/refl/tablePut tbl key val -> Table`, `/refl/mapTable tbl fn -> Table`,
+    `/refl/asSymbol x -> opt Symbol`, `/refl/asInt x -> opt I64`.
+  - Matching on `/refl/typeInfo T` refines `T` (and `/refl/typeInfo T`) inside
+    each arm so dependent generic functions over `T` (such as pure-Tess
+    `/ops/swizzle` in `base/ops.tess`) typecheck soundly without unsafe casts.
   - Base library helpers (`base/refl.tess`): `/refl/fieldCount T`,
     `/refl/variantCount T`, `/refl/hasField T 'name`,
     `/refl/fieldConstraints T C`, `/refl/variantConstraints T C`.
@@ -2930,6 +2938,11 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
   - `/refl/asVariant x v` — projects `opt v.ty` from tagged union `x` for
     `v : /refl/VariantInfo`.
   - `/refl/makeVariant U v payload` — constructs tagged union `U` at variant `v`.
+  - `/refl/buildVec pack fn`, `/refl/buildArray pack fn`,
+    `/refl/buildStruct tbl fn` — constructs a runtime `vec`, `array`, or
+    `struct` directly from a compile-time `Pack` or `Table` and element/field
+    builder function (lowering straight to `.make_vec` / `.make_array` /
+    `.make_struct` MIR).
   - `/refl/tagName x` — returns `ptr 'Constant slice U8` active variant name for
     an `enum` or tagged `union`.
 - **Compile-time unrolled loops (`erase while x in iter. body [else ...]`):**
@@ -3192,8 +3205,8 @@ for full rules.
 | `/refl/convertChecked` | Tier-2 checked value conversion (`canValueConvert`; unwinds `/ctrl/Reject` on failure). |
 | `/refl/bitCast` | Raw bit reinterpretation between equal-bit-size types (emits `/unsafe/Transmute` when crossing invariants). |
 | `/refl/defaults` | Table splice token (`.../refl/defaults`) expanding struct default field values. |
-| `/refl/typeInfo`, `/refl/typeName`, `/refl/underlying`, `/refl/fields`, `/refl/variants`, `/refl/implements`, `/refl/mapRow`, `/refl/packLen`, `/refl/packGet` | Structural type descriptors and comptime pack/row reflection. |
-| `/refl/field`, `/refl/fieldPtr`, `/refl/structInit`, `/refl/tag`, `/refl/tagName`, `/refl/asVariant`, `/refl/unionInit`, `/refl/layoutHash` | Typed runtime field/variant projection and construction (`/refl/layoutHash` hashes physical layout, erasing pointer regions and `newtype` wrappers; untagged `union` reads/writes emit `/unsafe/Transmute`). |
+| `/refl/typeInfo`, `/refl/typeName`, `/refl/underlying`, `/refl/fields`, `/refl/variants`, `/refl/implements`, `/refl/mapRow`, `/refl/packLen`, `/refl/packGet`, `/refl/toPack`, `/refl/mapPack`, `/refl/packFold`, `/refl/tableKeys`, `/refl/tableHas`, `/refl/tableGet`, `/refl/tablePut`, `/refl/mapTable`, `/refl/asSymbol`, `/refl/asInt` | Structural type descriptors and comptime pack/table/row/key reflection. |
+| `/refl/field`, `/refl/fieldPtr`, `/refl/buildVec`, `/refl/buildArray`, `/refl/buildStruct`, `/refl/structInit`, `/refl/tag`, `/refl/tagName`, `/refl/asVariant`, `/refl/makeVariant`, `/refl/unionInit`, `/refl/layoutHash` | Typed runtime field/variant/aggregate projection and construction (`/refl/layoutHash` hashes physical layout, erasing pointer regions and `newtype` wrappers; untagged `union` reads/writes emit `/unsafe/Transmute`). |
 
 #### `/attr/*` — Type, Pointer, Memory & Shader Attributes
 
@@ -5491,7 +5504,7 @@ visibility, and safety mode match the CLI driver exactly.
 #### `tess version` & `tess help`
 
 - `tess version` (`-V`, `--version`): prints `tess <version>` (full release
-  build with Native SSA + Wasmtime, e.g. `tess 0.4.0`),
+  build with Native SSA + Wasmtime, e.g. `tess 0.5.0`),
   `tess <version> (core)` (dev pure-Tess core build with Native SSA, no Wasmtime), or
   `tess <version> (stage0)` (cold C11 Stage 0 bootstrap binary).
 - `tess help [command]` (`-h`, `--help`): prints general or per-command help

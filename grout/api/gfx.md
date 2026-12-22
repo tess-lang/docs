@@ -99,6 +99,7 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `destroyBuffer` | `fun BufferHandle -> ()` | Release a GPU buffer handle. |
 | `createTexture` | `fun TextureDesc -> TextureHandle` | Allocate a 2D GPU texture matching `desc`. |
 | `writeTexture` | `fun TextureHandle, U32, U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload tightly packed RGBA/texel `pixels` into `handle`. |
+| `writeTextureRegion` | `fun TextureHandle, U32, U32, U32, U32, U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload a sub-rectangle `(x, y, width, height)` of texel `pixels` with row stride `bytes_per_row` into `handle`. |
 | `destroyTexture` | `fun TextureHandle -> ()` | Release a GPU texture handle. |
 | `createSampler` | `fun SamplerDesc -> SamplerHandle` | Create a GPU texture sampler matching `desc`. |
 | `destroySampler` | `fun SamplerHandle -> ()` | Release a GPU sampler handle. |
@@ -114,6 +115,7 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `setBindGroup` | `fun U32, BindGroupHandle -> ()` | Bind `group` to descriptor set / `@group(set_index)` inside the active pass. |
 | `setPushConstants` | `fun U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload inline push-constant bytes at `offset` (Vulkan native push constants / WebGPU uniform fallback). |
 | `setVertexBuffer` | `fun U32, BufferHandle, U32 -> ()` | Bind vertex buffer `buffer` at input `slot` starting at byte `offset`. |
+| `setScissorRect` | `fun U32, U32, U32, U32 -> ()` | Restrict fragment rasterization to physical pixel rectangle `(x, y, width, height)` inside the active render pass. |
 | `draw` | `fun U32, U32, U32, U32 -> ()` | Issue a non-indexed instanced draw call inside the active render pass. |
 | `endRenderPass` | `fun () -> ()` | Close the active render pass. |
 | `beginComputePass` | `fun () -> ()` | Open a compute pass. |
@@ -204,6 +206,7 @@ Color attachment blending preset for render pipelines.
 | `.opaque` | `0` | Overwrite destination color without blending. |
 | `.alpha` | `1` | Standard non-premultiplied alpha blending (`src_alpha`, `1 - src_alpha`). |
 | `.additive` | `2` | Additive blending (`src_alpha`, `1`). |
+| `.premultiplied` | `3` | Premultiplied alpha blending (`1`, `1 - src_alpha`). |
 
 ### `BufferDesc`
 
@@ -308,10 +311,13 @@ Freestanding in-memory `GroutGfx` recording and validation backend for native an
 | `.next_pipeline_id` | `U32` |  |
 | `.next_bind_group_id` | `U32` |  |
 | `.textures_created` | `U32` | Aggregate resource and pass counters. |
+| `.texture_region_writes` | `U32` |  |
+| `.texture_bytes_written` | `U64` |  |
 | `.samplers_created` | `U32` |  |
 | `.bind_groups_created` | `U32` |  |
 | `.draw_count` | `U32` |  |
 | `.dispatch_count` | `U32` |  |
+| `.scissor_count` | `U32` |  |
 | `.in_render_pass` | `Bool` |  |
 | `.in_compute_pass` | `Bool` |  |
 
@@ -483,6 +489,7 @@ Command classification recorded by `GfxRecorder` for pass and submission verific
 | `.begin_compute_pass` | `7` | `beginComputePass` command. |
 | `.dispatch` | `8` | `dispatch` command. |
 | `.end_compute_pass` | `9` | `endComputePass` command. |
+| `.set_scissor_rect` | `10` | `setScissorRect` command (`arg0=x`, `arg1=y`, `arg2=width`, `arg3=height`). |
 
 ### `RecordedPipeline`
 
@@ -867,11 +874,11 @@ invokeTrustedFrame : fun
         /mem/Read 'Shared
         /mem/Write 'Shared
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         /mem/Read Rw
         /mem/Read Rg
         Alloc RM
-        /mem/Read RSlab
         /mem/Write RSlab
         /mem/Read Rwin
         /mem/Write Rwin
@@ -898,11 +905,11 @@ invokeTrustedLoad : fun
         /mem/Read 'Shared
         /mem/Write 'Shared
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         /mem/Read Rw
         /mem/Read Rg
         Alloc RM
-        /mem/Read RSlab
         /mem/Write RSlab
         /mem/Read Rwin
         /mem/Write Rwin
@@ -930,11 +937,11 @@ invokeTrustedRender : fun
         /mem/Read 'Shared
         /mem/Write 'Shared
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         /mem/Read Rw
         /mem/Read Rg
         Alloc RM
-        /mem/Read RSlab
         /mem/Write RSlab
         /mem/Read Rwin
         /mem/Write Rwin
@@ -961,11 +968,11 @@ invokeTrustedUnload : fun
         /mem/Read 'Shared
         /mem/Write 'Shared
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         /mem/Read Rw
         /mem/Read Rg
         Alloc RM
-        /mem/Read RSlab
         /mem/Write RSlab
         /mem/Read Rwin
         /mem/Write Rwin
@@ -1059,8 +1066,8 @@ runPluginHost : fun
         /mem/Read 'Shared
         /mem/Write 'Shared
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1088,9 +1095,9 @@ runRecorderShaderSwapper : fun
     with [
         /ctrl/Err
         /mem/Read RM
+        /mem/Read Rr
         /mem/Write RM
         Alloc RM
-        /mem/Read Rr
         /mem/Write Rr
         ...Rest
     ]
@@ -1113,8 +1120,8 @@ runWithGfxRecorder : fun
     with [
         /ctrl/Err
         /mem/Read Rr
-        /mem/Write Rr
         /mem/Read RM
+        /mem/Write Rr
         /mem/Write RM
         Alloc RM
         ...Rest

@@ -965,10 +965,10 @@ buildVersionedLibPath : fun
     with [
         /ctrl/Err
         /mem/Read RM
+        /mem/Read Rc
         /mem/Write RM
         /mem/Read Rn
         Alloc RM
-        /mem/Read Rc
         /mem/Read Re
     ]
 ```
@@ -994,8 +994,8 @@ deserializeWorldMigrating : fun
     with [
         /ctrl/Err
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1027,8 +1027,8 @@ migrateComponent : fun
     with [
         /ctrl/Err
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1052,8 +1052,8 @@ migrateComponentSchema : fun
     with [
         /ctrl/Err
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1080,8 +1080,8 @@ migrateResource : fun
     with [
         /ctrl/Err
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1105,8 +1105,8 @@ migrateResourceSchema : fun
     with [
         /ctrl/Err
         /mem/Read Rw
-        /mem/Read RSlab
         /mem/Read RM
+        /mem/Read RSlab
         /mem/Write RM
         Alloc RM
         /mem/Write RSlab
@@ -1190,10 +1190,10 @@ validateCandidatePolicy : fun
     with [
         /ctrl/Err
         /mem/Read RM
+        /mem/Read Ro
         /mem/Write RM
         /mem/Read Rn
         Alloc RM
-        /mem/Read Ro
         /mem/Read Re
         /mem/Write Re
     ]

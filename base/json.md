@@ -222,7 +222,7 @@ RFC 8259 JSON lexical token discriminant.
 
 ```tess
 parse : fun R: Region, $RS: Region, src: ptr RS slice U8 -> Document R
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read RS]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RS, Alloc R]
 ```
 
 Parse a complete JSON document iteratively into a flat `Document R` allocated via ambient `/mem/Alloc R`.
@@ -250,8 +250,8 @@ unescapeInto : fun
         /mem/Read RO
         /mem/Write ROut
         /mem/Read ROut
-        Alloc ROut
         /mem/Read RS
+        Alloc ROut
         /mem/Write RO
     ]
 ```

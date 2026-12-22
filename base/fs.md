@@ -410,8 +410,8 @@ copyDirRecursive : fun
         /mem/Read RD
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read RS
+        Alloc R
         FsRead R
         FsWrite R
     ]
@@ -434,8 +434,8 @@ copyFile : fun
         /mem/Read RD
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read RS
+        Alloc R
         FsRead R
         FsWrite R
     ]
@@ -590,8 +590,8 @@ pathJoin : fun
         /mem/Read R2
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read R1
+        Alloc R
     ]
 ```
 
@@ -605,7 +605,7 @@ readDirPacked : fun
     $RP: Region
     path: ptr RP slice U8
 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read RP, FsRead R]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
 Read directory entry names packed as NUL-terminated UTF-8 strings in region `R` via ambient `FsRead R`.
@@ -615,7 +615,7 @@ Iterate over the returned slice with `DirIter`.
 
 ```tess
 readFile : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read RP, FsRead R]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
 Read an entire file into a newly allocated `ptr R slice U8` via ambient `/mem/Alloc R` and `FsRead R`.
@@ -625,7 +625,7 @@ The caller owns the returned slice and frees it via `/mem/free`.
 
 ```tess
 realpath : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read RP, FsRead R]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
 Resolve the canonical absolute path of `path` into an allocated slice in region `R` via ambient `FsRead R`.
@@ -647,8 +647,8 @@ removeTree : fun R: Region, $RP: Region, path: ptr RP slice U8 -> Bool
         /ctrl/Err
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read RP
+        Alloc R
         FsRead R
         FsWrite R
     ]
@@ -752,8 +752,8 @@ writeBytes : fun
         /mem/Read RD
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read RP
+        Alloc R
         FsWrite R
     ]
 ```

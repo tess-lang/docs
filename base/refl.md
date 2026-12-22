@@ -8,10 +8,15 @@ Compile-time reflection utilities (`/refl/*`) built atop compiler reflection pri
 | [`TypeInfo`](#typeinfo) | Type | Compile-time tagged union describing the structural kind and metadata of a type. |
 | [`VariantInfo`](#variantinfo) | Type | Compile-time descriptor for a union or enum variant (`name`, `ty`, `discriminant`). |
 | [`alignOf`](#alignof) | Function | Returns the required byte alignment of type `T`. |
+| [`asInt`](#asint) | Function | Extracts an `I64` from a compile-time integer value, returning `null` otherwise. |
+| [`asSymbol`](#assymbol) | Function | Extracts a `Symbol` from a compile-time `Symbol` or `Enumerant`, returning `null` otherwise. |
 | [`asVariant`](#asvariant) | Constant | Extracts a tagged union payload as `opt v.ty` for a compile-time `VariantInfo` descriptor. |
 | [`bitCast`](#bitcast) | Constant | Reinterprets the raw bit representation of a value as another type of equal bit size. |
 | [`bitOffsetOf`](#bitoffsetof) | Function | Returns the bit offset of `field` within struct type `T`. |
 | [`bitSizeOf`](#bitsizeof) | Function | Returns the exact bit size of type `T` for the current target. |
+| [`buildArray`](#buildarray) | Constant | Constructs an `array N R` by applying a compile-time-unrolled builder function to each element of a `Pack`. |
+| [`buildStruct`](#buildstruct) | Constant | Constructs an anonymous `struct` (or tuple) by applying a dependent builder function to each value of a compile-time `Table`. |
+| [`buildVec`](#buildvec) | Constant | Constructs a `vec N R` by applying a compile-time-unrolled builder function to each element of a `Pack`. |
 | [`convert`](#convert) | Constant | Performs a value conversion (trapping in `.safe` mode on out-of-range narrowing, float->int OOB/NaN, or invalid enum discriminant). |
 | [`convertChecked`](#convertchecked) | Constant | Performs a checked value conversion, unwinding with `/ctrl/Reject` on out-of-range narrowing, float->int OOB/NaN, or invalid enum discriminant. |
 | [`defaults`](#defaults) | Constant | Returns the table of default field values for a struct type. |
@@ -25,13 +30,21 @@ Compile-time reflection utilities (`/refl/*`) built atop compiler reflection pri
 | [`isPortableLayout`](#isportablelayout) | Function | Returns `true` if `T` has a target-invariant, portable memory layout (no target-width pointers, slices, or closures). |
 | [`layoutHash`](#layouthash) | Function | Returns the canonical 64-bit structural layout hash of type `T` for the current target. |
 | [`makeVariant`](#makevariant) | Constant | Constructs a tagged union value of type `T` for a compile-time `VariantInfo` descriptor and payload. |
+| [`mapPack`](#mappack) | Function | Maps a compile-time function over every element of a `Pack`, returning a new `Pack`. |
 | [`mapRow`](#maprow) | Type | Maps a compile-time function over a `Pack` and flattens the resulting elements/rows into a single `Row`. |
+| [`mapTable`](#maptable) | Function | Maps a compile-time function over every value of a `Table`, preserving keys. |
 | [`offsetOf`](#offsetof) | Function | Returns the byte offset of `field` within struct type `T`. |
+| [`packFold`](#packfold) | Constant | Folds a compile-time `Pack` left-to-right via `(acc, idx, elem) -> next_acc`, returning the accumulated value. |
 | [`packGet`](#packget) | Function | Returns the `i`-th element of a compile-time `Pack`. |
 | [`packLen`](#packlen) | Function | Returns the number of elements in a compile-time `Pack`. |
 | [`sizeOf`](#sizeof) | Function | Returns the byte size of type `T` for the current target. |
 | [`strify`](#strify) | Function | Formats a compile-time value as a `String`. |
+| [`tableGet`](#tableget) | Function | Looks up `key` (`Symbol`, `Enumerant`, or integer) in a compile-time `Table`. |
+| [`tableHas`](#tablehas) | Function | Returns `true` if compile-time `Table` `tbl` contains `key`. |
+| [`tableKeys`](#tablekeys) | Function | Returns a compile-time `Pack` of keys (`Symbol` or integer) in a `Table`. |
+| [`tablePut`](#tableput) | Function | Returns a new compile-time `Table` with `key` mapped to `val`. |
 | [`tagName`](#tagname) | Constant | Returns the active variant name string (`ptr 'Constant slice U8`) of an `enum` or tagged `union` value. |
+| [`toPack`](#topack) | Function | Normalizes a compile-time `Pack`, `Row`, or array literal into a closed `Pack`. |
 | [`typeInfo`](#typeinfo-1) | Function | Returns the compile-time `TypeInfo` descriptor for type `T`. |
 | [`typeName`](#typename) | Function | Returns the compile-time name string of type `T`. |
 | [`underlying`](#underlying) | Type | Unwraps one `newtype` layer from `T`, returning `T` unchanged if not a `newtype`. |
@@ -62,7 +75,7 @@ Compile-time descriptor for a struct field (`name`, `ty`, `offset`, `bit_offset`
 ### `TypeInfo`
 
 ```tess
-TypeInfo = union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+TypeInfo = union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Compile-time tagged union describing the structural kind and metadata of a type.
@@ -80,11 +93,11 @@ Compile-time tagged union describing the structural kind and metadata of a type.
 | `.union` | `struct { .variants: Pack, .is_tagged: Bool }` | Variant descriptors and tagged flag of a union type. |
 | `.enum` | `struct { .variants: Pack, .backing: Type }` | Variant descriptors and backing integer type of an enum. |
 | `.newtype` | `struct { .name: ptr 'Constant slice U8, .underlying: Type }` | Nominal name and underlying type of a newtype. |
-| `.array` | `struct { .len: U64, .elem: Type }` | Element count and element type of a fixed-size array. |
-| `.vec` | `struct { .len: U64, .elem: Type }` | Lane count and scalar element type of a SIMD vector. |
+| `.array` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Element count and element type of a fixed-size array. |
+| `.vec` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Lane count and scalar element type of a SIMD vector. |
 | `.slice` | `struct { .elem: Type }` | Element type of a dynamically sized slice. |
 | `.buffer` | `struct { .elem: Type }` | Element type of an unsized buffer. |
-| `.ptr` | `struct { .region: Region, .pointee: Type }` | Memory region and pointee type of a pointer. |
+| `.ptr` | `struct { .region: Region, .pointee: Type, .attrs: Row }` | Memory region and pointee type of a pointer. |
 | `.opt` | `struct { .elem: Type }` | Wrapped inner type of an optional `opt T`. |
 | `.fun` | `()` | A function or closure type. |
 | `.opaque` | `()` | An opaque FFI type (`Opaque`). |
@@ -156,6 +169,30 @@ bitCast : Any
 
 Reinterprets the raw bit representation of a value as another type of equal bit size.
 
+### `buildArray`
+
+```tess
+buildArray : Any
+```
+
+Constructs an `array N R` by applying a compile-time-unrolled builder function to each element of a `Pack`.
+
+### `buildStruct`
+
+```tess
+buildStruct : Any
+```
+
+Constructs an anonymous `struct` (or tuple) by applying a dependent builder function to each value of a compile-time `Table`.
+
+### `buildVec`
+
+```tess
+buildVec : Any
+```
+
+Constructs a `vec N R` by applying a compile-time-unrolled builder function to each element of a `Pack`.
+
 ### `convert`
 
 ```tess
@@ -204,6 +241,14 @@ makeVariant : Any
 
 Constructs a tagged union value of type `T` for a compile-time `VariantInfo` descriptor and payload.
 
+### `packFold`
+
+```tess
+packFold : Any
+```
+
+Folds a compile-time `Pack` left-to-right via `(acc, idx, elem) -> next_acc`, returning the accumulated value.
+
 ### `tagName`
 
 ```tess
@@ -221,6 +266,22 @@ alignOf : fun Type -> Alignment
 ```
 
 Returns the required byte alignment of type `T`.
+
+### `asInt`
+
+```tess
+asInt : fun erase Any -> opt I64
+```
+
+Extracts an `I64` from a compile-time integer value, returning `null` otherwise.
+
+### `asSymbol`
+
+```tess
+asSymbol : fun erase Any -> opt Symbol
+```
+
+Extracts a `Symbol` from a compile-time `Symbol` or `Enumerant`, returning `null` otherwise.
 
 ### `bitOffsetOf`
 
@@ -286,6 +347,22 @@ layoutHash : fun Type -> U64
 
 Returns the canonical 64-bit structural layout hash of type `T` for the current target.
 
+### `mapPack`
+
+```tess
+mapPack : fun Pack, erase (fun erase Any -> Any) -> Pack
+```
+
+Maps a compile-time function over every element of a `Pack`, returning a new `Pack`.
+
+### `mapTable`
+
+```tess
+mapTable : fun Table, erase (fun erase Any -> Any) -> Table
+```
+
+Maps a compile-time function over every value of a `Table`, preserving keys.
+
 ### `offsetOf`
 
 ```tess
@@ -326,12 +403,52 @@ strify : fun erase Any -> ptr 'Constant slice U8
 
 Formats a compile-time value as a `String`.
 
+### `tableGet`
+
+```tess
+tableGet : fun Table, erase Any -> Any
+```
+
+Looks up `key` (`Symbol`, `Enumerant`, or integer) in a compile-time `Table`.
+
+### `tableHas`
+
+```tess
+tableHas : fun Table, erase Any -> Bool
+```
+
+Returns `true` if compile-time `Table` `tbl` contains `key`.
+
+### `tableKeys`
+
+```tess
+tableKeys : fun Table -> Pack
+```
+
+Returns a compile-time `Pack` of keys (`Symbol` or integer) in a `Table`.
+
+### `tablePut`
+
+```tess
+tablePut : fun Table, erase Any, erase Any -> Table
+```
+
+Returns a new compile-time `Table` with `key` mapped to `val`.
+
+### `toPack`
+
+```tess
+toPack : fun erase Any -> Pack
+```
+
+Normalizes a compile-time `Pack`, `Row`, or array literal into a closed `Pack`.
+
 ### `typeInfo`
 
 ```tess
 typeInfo : fun
     Type
--> union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type }, .vec: struct { .len: U64, .elem: Type }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+-> union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Returns the compile-time `TypeInfo` descriptor for type `T`.

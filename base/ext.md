@@ -393,17 +393,17 @@ Typed handle for a named Hook Chain point with portable input type `In` and outp
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `define` | `fun $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Rn: Region, name: ptr Rn slice U8 -> HookPoint In Out with [/ctrl/Err, /mem/Read Rn, /mem/Write Rr, /mem/Read Rr, /mem/Read R, /mem/Write R, Alloc R]` | Define (or look up) this typed hook point in `reg` under `name`. |
-| `addBefore` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In -> In with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `before` interceptor `(In -> In)`. |
-| `addBeforeCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In -> In with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `before` interceptor `(ptr R Ctx, In -> In)`. |
-| `addAround` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun U32, In -> Out with [/ctrl/Err, HookNext]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `around` interceptor `(chain_token: U32, In -> Out with [HookNext])`. |
-| `addAroundCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, U32, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, HookNext, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `around` interceptor `(ptr R Ctx, chain_token: U32, In -> Out with [HookNext])`. |
-| `addAfter` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In, Out -> Out with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `after` interceptor `(In, Out -> Out)`. |
-| `addAfterCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In, Out -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `after` interceptor `(ptr R Ctx, In, Out -> Out)`. |
-| `addGuest` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: ptr Rn slice U8 -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook export on this point for `phase`. |
-| `invokeWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with an ambient `GuestHookDispatch R` handler. |
-| `invokeCtxWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Ctx: Type, ctx: ptr R Ctx, base_fn: ptr 'Constant (fun ptr R Ctx, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), input: In -> Out with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with a stateful base handler and an ambient `GuestHookDispatch R` handler. |
-| `invoke` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Execute this typed Hook Chain for native-only hooks (fails if any `.guest` hook is attached). |
-| `invokeCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Ctx: Type, ctx: ptr R Ctx, base_fn: ptr 'Constant (fun ptr R Ctx, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), input: In -> Out with [/ctrl/Err, /mem/Read R, /mem/Read Rr, /mem/Write Rr, /mem/Write R, Alloc R]` | Execute this typed Hook Chain with a stateful base handler for native-only hooks. |
+| `addBefore` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In -> In with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `before` interceptor `(In -> In)`. |
+| `addBeforeCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In -> In with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `before` interceptor `(ptr R Ctx, In -> In)`. |
+| `addAround` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun U32, In -> Out with [/ctrl/Err, HookNext]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `around` interceptor `(chain_token: U32, In -> Out with [HookNext])`. |
+| `addAroundCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, U32, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, HookNext, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `around` interceptor `(ptr R Ctx, chain_token: U32, In -> Out with [HookNext])`. |
+| `addAfter` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In, Out -> Out with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `after` interceptor `(In, Out -> Out)`. |
+| `addAfterCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In, Out -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `after` interceptor `(ptr R Ctx, In, Out -> Out)`. |
+| `addGuest` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: ptr Rn slice U8 -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook export on this point for `phase`. |
+| `invokeWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with an ambient `GuestHookDispatch R` handler. |
+| `invokeCtxWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Ctx: Type, ctx: ptr R Ctx, base_fn: ptr 'Constant (fun ptr R Ctx, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with a stateful base handler and an ambient `GuestHookDispatch R` handler. |
+| `invoke` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Execute this typed Hook Chain for native-only hooks (fails if any `.guest` hook is attached). |
+| `invokeCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Ctx: Type, ctx: ptr R Ctx, base_fn: ptr 'Constant (fun ptr R Ctx, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Execute this typed Hook Chain with a stateful base handler for native-only hooks. |
 
 ### `HookPointId`
 
@@ -841,7 +841,7 @@ parseShadersFromWasm : fun
     $Rw: Region
     wasm_bytes: ptr Rw slice U8
 -> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rw]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rw, Alloc R]
 ```
 
 Extract and decode all inline shaders embedded in a `.wasm` binary's `tess.shaders` custom section.
@@ -854,7 +854,7 @@ parseShadersSection : fun
     $Rw: Region
     sec_bytes: ptr Rw slice U8
 -> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rw]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rw, Alloc R]
 ```
 
 Decode all inline shader entries from a `tess.shaders` (`TSSH` v1) custom section payload.
@@ -959,9 +959,9 @@ validateManifest : fun
         /ctrl/Err
         /mem/Write R
         /mem/Read R
+        /mem/Read Rm
         /mem/Read R1
         Alloc R
-        /mem/Read Rm
         /mem/Read Rp
         /mem/Read R2
     ]
@@ -985,9 +985,9 @@ validateReload : fun
         /ctrl/Err
         /mem/Write R
         /mem/Read R
+        /mem/Read Ro
         /mem/Read R1
         Alloc R
-        /mem/Read Ro
         /mem/Read Rn
         /mem/Read R2
     ]

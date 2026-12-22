@@ -9,4 +9,5 @@
 | [`/grout/host`](host.md) | Opt-in Layer 2 native Wasmtime and `/tess/embed` host module (`/grout/host`). |
 | [`/grout/mod`](mod.md) | Public `/grout/mod` facade exporting pure-Tess mod manifests, SemVer constraints, and the two-tier `ModOrchestrator` (`declare` -> `wire` -> `ready`). |
 | [`/grout/reload`](reload.md) | Public `/grout/reload` facade exporting `/refl` `FieldSchema` migration, unified guest hot reload (`GuestReloader`), live asset pack reload (`AssetReloader`), and native `.so`/`.dylib`/`.dll` reload (`NativeReloader`). |
+| [`/grout/ui`](ui.md) | Layer 2 portable SDF UI backend (`/grout/ui`) bridging Slate (`slate/`) to `/grout/gfx` and `/grout/window` across native hosts and browser WebGPU hosts (`wasm32` + `naga.wasm`). |
 | [`/grout/window`](window.md) | Layer 2 portable windowing and input module (`/grout/window`). |

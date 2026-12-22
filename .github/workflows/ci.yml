@@ -10,9 +10,12 @@ concurrency:
   group: docs-ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  TESS_TOOLCHAIN: latest
+
 jobs:
   verify-docs:
-    name: Verify Runnable Documentation Examples
+    name: Verify Runnable Documentation & API Reference
     runs-on: ubuntu-latest
 
     steps:
@@ -21,35 +24,17 @@ jobs:
         with:
           path: docs
 
-      - name: Checkout tess
-        uses: actions/checkout@v4
-        with:
-          repository: tess-lang/tess
-          path: tess
-
       - name: Checkout base
         uses: actions/checkout@v4
         with:
           repository: tess-lang/base
           path: base
 
-      - name: Checkout mica
+      - name: Checkout slate
         uses: actions/checkout@v4
         with:
-          repository: tess-lang/mica
-          path: mica
-
-      - name: Checkout granite
-        uses: actions/checkout@v4
-        with:
-          repository: tess-lang/granite
-          path: granite
-
-      - name: Checkout stage0 seed
-        uses: actions/checkout@v4
-        with:
-          repository: tess-lang/stage0
-          path: stage0
+          repository: tess-lang/slate
+          path: slate
 
       - name: Checkout grout
         uses: actions/checkout@v4
@@ -63,13 +48,15 @@ jobs:
           repository: tess-lang/mosaic
           path: mosaic
 
-      - name: Bootstrap tess core compiler
+      - name: Install Tess toolchain via tessup
         shell: bash
-        working-directory: tess
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TESSUP_TOOLCHAIN: ${{ env.TESS_TOOLCHAIN }}
         run: |
-          mkdir -p tess-out/bin
-          xz -dc ../stage0/tess0.c.xz | ${CC:-cc} -std=c11 -O1 -x c - -lm -o tess-out/bin/tess-stage0
-          ./tess-out/bin/tess-stage0 build min -Dmode=release-safe
+          (curl -fsSL https://tess-lang.dev/install.sh || curl -fsSL https://raw.githubusercontent.com/tess-lang/tessup/main/scripts/install.sh) | sh -s -- --no-modify-path --version "$TESSUP_TOOLCHAIN"
+          echo "$HOME/.tess/bin" >> "$GITHUB_PATH"
+          "$HOME/.tess/bin/tess" version
 
       - name: Verify runnable Tess blocks in walkthrough.md & reference.md
         shell: bash
@@ -77,7 +64,6 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, subprocess, tempfile, sys
 
-          tess_bin = str(pathlib.Path("tess/tess-out/bin/tess-min").resolve())
           std_dir = str(pathlib.Path("base").resolve())
           checked = 0
           failed = 0
@@ -94,7 +80,7 @@ jobs:
                       f = pathlib.Path(tmp) / f"{pathlib.Path(md_name).stem}_{idx}.tess"
                       f.write_text(code, encoding="utf-8")
                       res = subprocess.run(
-                          [tess_bin, "check", "--stdlib-root", std_dir, str(f)],
+                          ["tess", "check", "--stdlib-root", std_dir, str(f)],
                           capture_output=True, text=True
                       )
                       checked += 1
@@ -111,17 +97,28 @@ jobs:
         run: |
           tmp_std="$(mktemp -d)"
           trap 'rm -rf "$tmp_std"' EXIT
-          ./tess/tess-out/bin/tess-min doc --base --stdlib-root base -o "$tmp_std"
+          tess doc --base --stdlib-root base -o "$tmp_std"
           diff -ruN docs/base "$tmp_std"
+
+      - name: Verify docs/slate/api/ matches tess doc
+        shell: bash
+        run: |
+          tmp_slate="$(mktemp -d)"
+          trap 'rm -rf "$tmp_slate"' EXIT
+          tess doc --manifest slate/package.tess --stdlib-root base --title "Slate API Reference" -o "$tmp_slate" \
+            slate/src/core.tess slate/src/widgets.tess slate/src/text.tess \
+            slate/src/font.tess slate/src/testing.tess
+          diff -ruN docs/slate/api "$tmp_slate"
 
       - name: Verify docs/grout/api/ matches tess doc
         shell: bash
         run: |
           tmp_kit="$(mktemp -d)"
           trap 'rm -rf "$tmp_kit"' EXIT
-          ./tess/tess-out/bin/tess-min doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" -o "$tmp_kit" \
+          tess doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" -o "$tmp_kit" \
             grout/src/app.tess grout/src/asset.tess grout/src/ecs.tess grout/src/gfx.tess \
-            grout/src/host.tess grout/src/mod.tess grout/src/reload.tess grout/src/window.tess
+            grout/src/host.tess grout/src/mod.tess grout/src/reload.tess grout/src/ui.tess \
+            grout/src/window.tess
           diff -ruN docs/grout/api "$tmp_kit"
 
       - name: Verify docs/mosaic/api/ matches tess doc
@@ -129,8 +126,8 @@ jobs:
         run: |
           tmp_mosaic="$(mktemp -d)"
           trap 'rm -rf "$tmp_mosaic"' EXIT
-          ./tess/tess-out/bin/tess-min doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" -o "$tmp_mosaic" \
+          tess doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" -o "$tmp_mosaic" \
             mosaic/src/api.tess mosaic/src/client.tess mosaic/src/events.tess mosaic/src/frame.tess \
             mosaic/src/gpu.tess mosaic/src/plugin/host.tess mosaic/src/render2d.tess \
-            mosaic/src/sdk/render.tess mosaic/src/window.tess
+            mosaic/src/sdk/render.tess mosaic/src/ui.tess mosaic/src/window.tess
           diff -ruN docs/mosaic/api "$tmp_mosaic"

@@ -4,6 +4,7 @@ Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`).
 
 | Item | Kind | Summary |
 | --- | --- | --- |
+| [`SourceLoc`](#sourceloc) | Type | Compile-time source location descriptor (`file`, `module`, `fn_name`, `line`, `column`, `byte_offset`). |
 | [`bitFloat`](#bitfloat) | Type | Constructs an IEEE 754 binary floating-point type with bit width `16`, `32`, `64`, or `128`. |
 | [`bitInt`](#bitint) | Type | Constructs a fixed-width integer type with the given signedness and bit width (`1..=256`). |
 | [`embedAsset`](#embedasset) | Constant | Compiles a pure data file (`*.data.tess`/`*.asset.tess`) into a zero-copy `'Constant` value (`ptr 'Constant T`) or embeds a `.tesspack` bundle as `/asset/PackView 'Constant`. |
@@ -13,10 +14,30 @@ Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`).
 | [`noLibc`](#nolibc) | Constant | True when compiling in freestanding `--libc=none` mode. |
 | [`rangeFloat`](#rangefloat) | Type | Constructs a bounded floating-point range type `lo ..= hi` (normalizes to `Never` when `lo > hi`; rejects `NaN` bounds). |
 | [`rangeInt`](#rangeint) | Type | Constructs a bounded integer range type `lo ..= hi` (normalizes to `Never` when `lo > hi`). |
+| [`srcLoc`](#srcloc) | Function | Returns the compile-time `SourceLoc` of the call site (also synthesized automatically for any `infer loc: /comptime/SourceLoc` parameter). |
 | [`targetArch`](#targetarch) | Constant | Compile-time target architecture (`.x86_64`, `.aarch64`, `.wasm32`, `.spirv32`, or `.spirv64`). |
 | [`targetOs`](#targetos) | Constant | Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestanding`). |
 
 ## Types
+
+### `SourceLoc`
+
+```tess
+SourceLoc = struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+```
+
+Compile-time source location descriptor (`file`, `module`, `fn_name`, `line`, `column`, `byte_offset`).
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.file` | `ptr 'Constant slice U8` | Source file path where the call site appears. |
+| `.module` | `ptr 'Constant slice U8` | Module path containing the call site. |
+| `.fn_name` | `ptr 'Constant slice U8` | Enclosing function name (empty at module top level). |
+| `.line` | `U32` | 1-based line number of the call site. |
+| `.column` | `U32` | 1-based byte column of the call site. |
+| `.byte_offset` | `U32` | 0-based byte offset of the call site within the source file. |
 
 ### `bitFloat`
 
@@ -107,4 +128,16 @@ targetOs : enum { .linux, .macos, .windows, .wasi, .freestanding }
 ```
 
 Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestanding`).
+
+## Functions
+
+### `srcLoc`
+
+```tess
+srcLoc : fun
+    $a: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+-> struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+```
+
+Returns the compile-time `SourceLoc` of the call site (also synthesized automatically for any `infer loc: /comptime/SourceLoc` parameter).
 

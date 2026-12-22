@@ -141,7 +141,7 @@ Append `text` into `out` with HTML text characters (`&`, `<`, `>`) escaped.
 
 ```tess
 decodeHtml : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Decode basic HTML entities (`&lt;`, `&gt;`, `&quot;`, `&amp;`) into a newly allocated buffer in `R`.
@@ -150,7 +150,7 @@ Decode basic HTML entities (`&lt;`, `&gt;`, `&quot;`, `&amp;`) into a newly allo
 
 ```tess
 escapeAttr : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Return an HTML-attribute-escaped copy of `text` allocated in region `R`.
@@ -159,7 +159,7 @@ Return an HTML-attribute-escaped copy of `text` allocated in region `R`.
 
 ```tess
 escapeHtml : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Return an HTML-escaped copy of `text` allocated in region `R`.
@@ -168,7 +168,7 @@ Return an HTML-escaped copy of `text` allocated in region `R`.
 
 ```tess
 makeSlug : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Compute a URL-safe heading anchor slug from plain heading text.
@@ -181,7 +181,7 @@ parseFenceInfo : fun
     $Ri: Region
     info: ptr Ri slice U8
 -> FenceMeta R
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Ri]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Ri, Alloc R]
 ```
 
 Parse a fenced code block info string into language, optional `title=...`, `noplay`, and `preview` flags.
@@ -195,7 +195,7 @@ render : fun
     src: ptr Rs slice U8
     opts: RenderOptions
 -> RenderedDoc R
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Render CommonMark + GFM Markdown source `src` into HTML and an optional TOC list.
@@ -204,7 +204,7 @@ Render CommonMark + GFM Markdown source `src` into HTML and an optional TOC list
 
 ```tess
 renderHtml : fun R: Region, $Rs: Region, src: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Render CommonMark + GFM Markdown source `src` to HTML using default options.

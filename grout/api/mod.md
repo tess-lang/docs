@@ -604,7 +604,7 @@ Semantic Version triple (`MAJOR.MINOR.PATCH`) matching `ExtensionMeta` version f
 | `zero` | `SemVer` | Zero sentinel version (`0.0.0`). |
 | `make` | `fun major: U16, minor: U16, patch: U16 -> SemVer` | Construct a `SemVer` directly from `(major, minor, patch)`. |
 | `parse` | `fun $Rs: Region, raw: ptr Rs slice U8 -> SemVer with [/ctrl/Err, /mem/Read Rs]` | Parse a `"MAJOR.MINOR.PATCH"` (or `"vMAJOR.MINOR.PATCH"`) version string. |
-| `formatInto` | `fun self: SemVer, $Ro: Region, $R: Region, out: ptr Ro (ArrayList R U8) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Ro, /mem/Write Ro, /mem/Write R, Alloc R]` | Format this `SemVer` as `"MAJOR.MINOR.PATCH"` into `out`. |
+| `formatInto` | `fun self: SemVer, $Ro: Region, $R: Region, out: ptr Ro (ArrayList R U8) -> () with [/ctrl/Err, /mem/Read Ro, /mem/Read R, /mem/Write Ro, /mem/Write R, Alloc R]` | Format this `SemVer` as `"MAJOR.MINOR.PATCH"` into `out`. |
 
 ### `ServiceEntry`
 
@@ -791,8 +791,8 @@ syncAssetRegistry : fun
     with [
         /ctrl/Err
         /mem/Read Rm
-        /mem/Read Ra
         /mem/Read RM
+        /mem/Read Ra
         /mem/Write RM
         Alloc RM
         /mem/Read Re

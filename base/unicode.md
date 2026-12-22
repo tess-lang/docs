@@ -593,7 +593,7 @@ Return `true` when `cp` has the Unicode `XID_Start` identifier start property.
 
 ```tess
 normalizeNfc : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Normalize UTF-8 string `s` to Unicode Canonical Composition form (NFC).
@@ -602,7 +602,7 @@ Normalize UTF-8 string `s` to Unicode Canonical Composition form (NFC).
 
 ```tess
 normalizeNfd : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
-    with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, /mem/Read Rs]
+    with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
 Normalize UTF-8 string `s` to Unicode Canonical Decomposition form (NFD).

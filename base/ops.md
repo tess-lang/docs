@@ -35,6 +35,7 @@ or in any lexical block via `use /ops/Eq.derive MyStruct`.
 | [`Sub`](#sub) | Interface | Operator interface for binary subtraction (`-`). |
 | [`deriveEq`](#deriveeq) | Function | Compile-time deriver for `/ops/Eq` supporting structs, tagged unions, and newtypes. |
 | [`deriveOrd`](#deriveord) | Function | Compile-time deriver for `/ops/Ord` supporting structs, tagged unions, and newtypes. Requires `/ops/Eq T` in scope (derive `/ops/Eq` before `/ops/Ord`). |
+| [`swizzle`](#swizzle) | Function | Universal compile-time-directed swizzle, permutation, duplication, and projection over vectors (`vec N T`), fixed arrays (`array N T`), structs, tuples, newtypes, pointers, compile-time `Table`s, and compile-time `Pack`s. |
 
 ## Interfaces
 
@@ -363,4 +364,21 @@ deriveOrd : fun T: Type -> Ord T
 
 Compile-time deriver for `/ops/Ord` supporting structs, tagged unions, and newtypes.
 Requires `/ops/Eq T` in scope (derive `/ops/Eq` before `/ops/Ord`).
+
+### `swizzle`
+
+```tess
+swizzle : fun $T: Type, x: T, erase $S: Type, erase sel: S -> SwizzleType T S sel
+    with [validSwizzle T S sel, ...(swizzleEffects T)]
+```
+
+Universal compile-time-directed swizzle, permutation, duplication, and projection over
+vectors (`vec N T`), fixed arrays (`array N T`), structs, tuples, newtypes, pointers,
+compile-time `Table`s, and compile-time `Pack`s.
+
+Accepts a compile-time selector passed inline or by name:
+- List / `Pack` of indices or `.x`/`.y`/`.z`/`.w` / `.r`/`.g`/`.b`/`.a` / `.u`/`.v` / field
+  names (e.g. `/ops/swizzle v [.x, .x, .y, .y]`, `/ops/swizzle pt ['z, 'x]`).
+- Key-remapping `Table` (e.g. `/ops/swizzle pt { .u = .x, .v = .z }`).
+- Closed `Row` projection (e.g. `/ops/swizzle tbl cols`).
 

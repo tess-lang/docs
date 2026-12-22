@@ -18,15 +18,15 @@ Manage installed toolchains with `tessup`:
 
 ```sh
 tessup install latest         # install the latest release
-tessup install 0.4.0          # install a specific version
-tessup default 0.4.0          # switch the default toolchain
+tessup install 0.5.0          # install a specific version
+tessup default 0.5.0          # switch the default toolchain
 tessup list                   # list installed toolchains (--remote for releases)
 tessup show                   # inspect active toolchain and home directory
 tessup update                 # update to the newest release
-tess +0.4.0 version           # run a single command with a specific toolchain
+tess +0.5.0 version           # run a single command with a specific toolchain
 ```
 
-You can also pin a project's toolchain by placing a version name (such as `0.4.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
+You can also pin a project's toolchain by placing a version name (such as `0.5.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
 
 ## Howdy, Tess
 

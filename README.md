@@ -26,7 +26,10 @@ Canonical language documentation for the **Tess** programming language (`https:/
 
 ## Standalone UI Framework (Slate)
 
-- **[Slate Design Document](slate/design.md)** — Architectural specification for the standalone freestanding immediate-mode UI framework (`slate/`): 6-pass layout solver (logical LTR/RTL flex, flex-wrap, rich BiDi inline flow, floating overlays with collision & modal focus trapping), single-class `StyleSheet` inheritance, pure-Tess UAX #9/14/24 & OpenType GSUB/GPOS shaping (HarfBuzz dev oracle), pure-Tess `.ttf` rasterization, starter widgets, Mosaic Vulkan & Grout WebGPU SDF renderers, and Phase 4 UI DSL baseline.
+- **[Slate Developer Guide](slate/guide.md)** — Quickstart, immediate-mode `effect Ui` & `UiContext R` guide, 6-pass layout/inline-flow walkthrough, single-class `StyleSheet` theming, bundled IBM Plex typography, and Mosaic Vulkan 1.3 / Grout WebGPU+WebGL2 SDF rendering.
+- **[Slate Quick Reference](slate/reference.md)** — Concise overview of all 5 `/slate/*` modules (`/slate/core`, `/slate/widgets`, `/slate/text`, `/slate/font`, `/slate/testing`) and `slate/` verification steps.
+- **[Slate API Reference](slate/api/index.md)** — Generated Markdown API documentation for all 5 `/slate/*` modules (`tess doc --manifest slate/package.tess`).
+- **[Slate Design Document](slate/design.md)** — Full architectural specification and Phase 4 UI DSL baseline.
 
 ## License
 

@@ -79,8 +79,8 @@ concat : fun
         /mem/Read R2
         /mem/Write R
         /mem/Read R
-        Alloc R
         /mem/Read R1
+        Alloc R
     ]
 ```
 
