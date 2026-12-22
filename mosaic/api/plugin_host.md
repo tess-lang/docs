@@ -35,7 +35,7 @@ and automatic `EngineEvents` lifecycle & input dispatch.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> PluginHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `PluginHost` with default 16..1024 Wasm pages for the shared `("grout", "ecs")` memory. |
+| `init` | `fun -> PluginHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `PluginHost` with default 16..1024 Wasm pages for the shared `("grout", "ecs")` memory. |
 | `initWithPages` | `fun initial_pages: U32, max_pages: U32 -> PluginHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `PluginHost` with explicit initial and max Wasm 64 KiB page counts for `("grout", "ecs")`. |
 | `deinit` | `fun $R: Region, self: ptr R PluginHost -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` |  |
 | `initReloader` | `fun $R: Region, self: ptr R PluginHost, cfg: GuestReloaderConfig -> ptr 'C (GuestReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` |  |
@@ -59,8 +59,8 @@ and automatic `EngineEvents` lifecycle & input dispatch.
 | `fireGlobalEvent` | `fun $R: Region, self: ptr R PluginHost, $E: Type, ev: Event E, $Rp: Region, payload: ptr Rp E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R, /mem/Write Rp, /mem/Read Rp, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Synchronously fire a typed global event on the active simulation world. |
 | `readEvents` | `fun $R: Region, self: ptr R PluginHost, $E: Type, ev: Event E, $Rc: Region, cursor: ptr Rc EventCursor, $Rest: Row, body: (fun E -> () with [...Rest]) -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write Rc, /mem/Read Rc, /mem/Read 'C, ...Rest]` | Read all unread queued events for `ev` starting from `cursor`, advancing `cursor` automatically. |
 | `nativeRunner` | `fun $R: Region, self: ptr R PluginHost -> ptr 'C NativeHostRunner with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` |  |
-| `runNativeRender` | `fun $R: Region, self: ptr R PluginHost, $O: Type, $Rest: Row, body: (fun () -> O with [Render, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge Mosaic's `Render` effect natively against this host's `RenderQueue 'C`. |
-| `runAllNative` | `fun $R: Region, self: ptr R PluginHost, $O: Type, $Rest: Row, body: (fun () -> O with [GroutEcs, GroutEcsSlab, GroutEvents, GroutInput, GroutTime, Render, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge all Layer 2 SDK effects plus Mosaic's `Render` effect natively. |
+| `runNativeRender` | `fun $R: Region, self: ptr R PluginHost, $O: Type, $Rest: Row, body: (fun -> O with [Render, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge Mosaic's `Render` effect natively against this host's `RenderQueue 'C`. |
+| `runAllNative` | `fun $R: Region, self: ptr R PluginHost, $O: Type, $Rest: Row, body: (fun -> O with [GroutEcs, GroutEcsSlab, GroutEvents, GroutInput, GroutTime, Render, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge all Layer 2 SDK effects plus Mosaic's `Render` effect natively. |
 | `ensureEcsHeadroom` | `fun $R: Region, self: ptr R PluginHost, min_free_bytes: U32 -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` |  |
 | `flush` | `fun $R: Region, self: ptr R PluginHost -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` |  |
 | `setRenderContext` | `fun $R: Region, self: ptr R PluginHost, atlas_img: U32, white_img: U32, default_samp: U32, viewport_w: U32, viewport_h: U32 -> () with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` |  |
@@ -100,7 +100,7 @@ default_ecs_max_pages : U32
 ### `appPluginPolicy`
 
 ```tess
-appPluginPolicy : fun () -> PolicySpec 'C
+appPluginPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 
@@ -109,7 +109,7 @@ Build a `/ext/PolicySpec 'C` for full app/render plugins (all Layer 2 caps + `"m
 ### `gameplayModPolicy`
 
 ```tess
-gameplayModPolicy : fun () -> PolicySpec 'C
+gameplayModPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 
@@ -118,7 +118,7 @@ Build a `/ext/PolicySpec 'C` for gameplay behavior mods (ECS/events/time, denies
 ### `gameplayPluginPolicy`
 
 ```tess
-gameplayPluginPolicy : fun () -> PolicySpec 'C
+gameplayPluginPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 

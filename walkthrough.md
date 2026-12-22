@@ -33,7 +33,7 @@ You can also pin a project's toolchain by placing a version name (such as `0.5.0
 Start a project with `tess init` or write a single `.tess` file directly:
 
 ```tess
-public main = fun () -> () with [/host/Interop].
+public main = fun -> () with [/host/Interop].
     /io/stdout.println "howdy, tess!"
 ```
 
@@ -53,7 +53,7 @@ Tests live right alongside your code using the `test` visibility keyword and run
 ```tess
 add = fun a: I32, b: I32 -> I32. a + b
 
-test add_basics = fun () -> () with [/ctrl/Err].
+test add_basics = fun -> () with [/ctrl/Err].
     /testing/expect. add 2 3 == 5
     /testing/expectEqual (I32 -1) (add 2 -3)
 ```
@@ -75,7 +75,7 @@ clamp = fun x: I32, lo: I32, hi: I32 -> I32.
     else if x > hi. hi
     else x
 
-test call_forms = fun () -> () with [/ctrl/Err].
+test call_forms = fun -> () with [/ctrl/Err].
     ;; Flat juxtaposition
     a = clamp 15 0 10
 
@@ -116,7 +116,7 @@ Tess uses whitespace adjacency (`touches_left` / `touches_right`) to keep syntax
 alignDown = fun addr_val: U32, align: U32 -> U32.
     addr_val band bnot align - 1
 
-test operator_precedence = fun () -> () with [/ctrl/Err].
+test operator_precedence = fun -> () with [/ctrl/Err].
     /testing/expectEqual (U32 16) (alignDown 23 8)
     flag = false
     /testing/expect. not flag and 2 != 3
@@ -135,7 +135,7 @@ Both `local` and `shared` bind just above `=` (`prec_storage = 11`), so initiali
 ```tess
 counter = shared I32 0
 
-test places_and_pointers = fun () -> () with [/mem/ReadWrite 'Shared, /ctrl/Err].
+test places_and_pointers = fun -> () with [/mem/ReadWrite 'Shared, /ctrl/Err].
     ;; `x` has type `Place Frame#N I32`
     x = local I32 10
 
@@ -188,7 +188,7 @@ tryFormatDigit = fun x: 0 ..= 255 -> opt U8.
 getAt = fun arr: ptr $R (array $N I32), idx: 0 ..< N -> I32 with [/mem/Read R].
     arr[idx]
 
-test range_types_and_narrowing = fun () -> () with [/ctrl/Err].
+test range_types_and_narrowing = fun -> () with [/ctrl/Err].
     /testing/expect. tryFormatDigit 7 is val ch and ch == U8 '7'
     /testing/expect. tryFormatDigit 12 is null
 
@@ -241,7 +241,7 @@ Counter = newtype struct {
     get = fun self: Self -> I32.
         self.value
 
-test data_modeling = fun () -> () with [/ctrl/Err].
+test data_modeling = fun -> () with [/ctrl/Err].
     ;; `.../refl/defaults` fills omitted fields that declare defaults; unspaced `Type{ ... }` binds tightly at `member` (120)
     p = Point{ .x = 3.0, .../refl/defaults }
     /testing/expectEqual 0.0 p.y
@@ -278,7 +278,7 @@ requireEven = fun n: I32 -> I32 with [/ctrl/Reject].
     ;; Postfix `.?` unwraps `opt T`, unwinding `/ctrl/Reject` if `null`
     (findEven n).?
 
-test optionals = fun () -> () with [/ctrl/Err].
+test optionals = fun -> () with [/ctrl/Err].
     /testing/expectEqual (I32 4) (unwrapOrDouble (findEven 4))
     /testing/expectEqual (I32 0) (unwrapOrDouble (findEven 3))
     /testing/expectEqual (I32 6) (requireEven 6 catch -1)
@@ -309,7 +309,7 @@ sumTo = fun n: I32 -> I32.
         i <- i + 1
     acc
 
-test control_flow = fun () -> () with [/ctrl/Err].
+test control_flow = fun -> () with [/ctrl/Err].
     /testing/expectEqual (I32 15) (sumTo 5)
 
     nums = local [I32 2, 7, 11, 3]
@@ -340,7 +340,7 @@ classify = fun a: opt I32, b: opt I32 -> I32.
         val Positive p => p
         val _ => -1
 
-test patterns = fun () -> () with [/ctrl/Err].
+test patterns = fun -> () with [/ctrl/Err].
     /testing/expectEqual (I32 40) (classify 4 4)
     /testing/expectEqual (I32 7) (classify 7 null)
     /testing/expectEqual (I32 -1) (classify -3 null)
@@ -363,7 +363,7 @@ Instead of a borrow checker with aliasing exclusivity, Tess tracks memory safety
 Prefixing any block or loop with `:'Foo` simultaneously introduces a fresh scoped region `'Foo` (with automatic capability discharge and non-escape safety) and a jump label for `break :'Foo` / `continue :'Foo`:
 
 ```tess
-test scoped_regions_and_defer = fun () -> () with [/ctrl/Err].
+test scoped_regions_and_defer = fun -> () with [/ctrl/Err].
     log_sum = local I32 0
 
     result = :'Scratch do
@@ -410,7 +410,7 @@ sumSlice = fun xs: ptr $R slice I32 -> I32 with [/mem/Read R].
         total <- total + v
     total
 
-test sequences_and_attrs = fun () -> () with [/ctrl/Err].
+test sequences_and_attrs = fun -> () with [/ctrl/Err].
     /testing/expectEqual (U32 1) (/refl/sizeOf PacketFlags)
     /testing/expectEqual (U32 8) (/refl/bitSizeOf PacketFlags)
 
@@ -439,7 +439,7 @@ safeDiv = fun a: I32, b: I32 -> I32 with [/ctrl/Reject].
     when b == 0. unwind ()
     a / b
 
-test unwind_and_catch = fun () -> () with [/ctrl/Err].
+test unwind_and_catch = fun -> () with [/ctrl/Err].
     ;; `catch` discharges any `/ctrl/Unwind` with a fallback
     /testing/expectEqual (I32 5) (safeDiv 10 2 catch -1)
     /testing/expectEqual (I32 -1) (safeDiv 10 0 catch -1)
@@ -455,15 +455,15 @@ Operations declared as ordinary functions inside `effect` are invoked like norma
 
 ```tess
 Tick = effect.
-    next : fun () -> U32
+    next : fun -> U32
 
-threeTicks = fun () -> U32 with [Tick].
+threeTicks = fun -> U32 with [Tick].
     a = Tick.next ()
     b = Tick.next ()
     c = Tick.next ()
     a + b + c
 
-test tail_resumptive_effect = fun () -> () with [/ctrl/Err].
+test tail_resumptive_effect = fun -> () with [/ctrl/Err].
     n = local U32 1
     total = do threeTicks () where
         Tick.next () => do
@@ -479,7 +479,7 @@ Annotating a tail-resumptive `effect` with `[/attr/abi "ns.cap"]` lets `public` 
 AppLog = effect [/attr/abi "app.log"].
     info : fun msg: ptr $R slice U8 -> () with [/mem/Read R]
 
-test boundary_effect_local_handler = fun () -> () with [/ctrl/Err].
+test boundary_effect_local_handler = fun -> () with [/ctrl/Err].
     total = local USize 0
     buf = local [U8 'o', U8 'k']
     do
@@ -502,7 +502,7 @@ emitRange = fun lo: I32, hi: I32 -> () with [/ctrl/Yield I32].
         unless keep_going. break
         i <- i + 1
 
-test oneshot_generator = fun () -> () with [/ctrl/Err].
+test oneshot_generator = fun -> () with [/ctrl/Err].
     sum = local I32 0
     count = local I32 0
     do
@@ -526,15 +526,15 @@ Tess's regions and algebraic effects extend directly to both parallel OS threads
 
 ```tess noplay
 ;; Compile-time main-thread confinement (zero runtime cost)
-pollWindowEvents = fun () -> () with [/thread/Affinity 'Main, /host/Interop].
+pollWindowEvents = fun -> () with [/thread/Affinity 'Main, /host/Interop].
     ()
 
 ;; Native scoped threads + colorless cooperative async
-demoConcurrency = fun () -> () with [/mem/ReadWrite 'C, /host/Interop, /ctrl/Err].
-    /c/c_allocator.run. fun ().
-        /time/host_clock.run. fun ().
+demoConcurrency = fun -> () with [/mem/ReadWrite 'C, /host/Interop, /ctrl/Err].
+    /c/c_allocator.run fun.
+        /time/host_clock.run fun.
             ;; Native OS thread with JoinHandle
-            worker = local /thread/spawn (I32 21). fun n: I32 -> I32 with /thread/ThreadEffects.
+            worker = local /thread/spawn (I32 21) fun n: I32 -> I32 with /thread/ThreadEffects.
                 n * 2
             /testing/expectEqual (I32 42) (worker.join ())
 
@@ -552,7 +552,7 @@ demoConcurrency = fun () -> () with [/mem/ReadWrite 'C, /host/Interop, /ctrl/Err
             /testing/expectEqual (I32 40) pair.1
 
             ;; Discharge `'Main` affinity on the main thread
-            /thread/onMainThread. fun ().
+            /thread/onMainThread fun.
                 pollWindowEvents ()
 ```
 
@@ -571,7 +571,7 @@ PairOf = fun T: Type -> Type. array 2 T
 first = fun erase N: USize, xs: array N $T -> T.
     xs[0]
 
-test comptime_and_reflection = fun () -> () with [/ctrl/Err].
+test comptime_and_reflection = fun -> () with [/ctrl/Err].
     p: PairOf I32 = [10, 20]
     /testing/expectEqual (I32 10) (first 2 p)
 
@@ -609,7 +609,7 @@ vec2_desc = instance Describe Vec2.
 tagOf = fun x: (T: impl Describe) -> ptr 'Constant slice U8.
     (Describe T).label x
 
-test interfaces_and_ops = fun () -> () with [/ctrl/Err].
+test interfaces_and_ops = fun -> () with [/ctrl/Err].
     a = Vec2{ .x = 1, .y = 2 }
     b = Vec2{ .x = 3, .y = 4 }
     /testing/expect. a + b == Vec2{ .x = 4, .y = 6 }
@@ -657,7 +657,7 @@ sumI32Fields = fun x: $T -> I32.
             total <- total + /refl/field x f
     total
 
-test constraints_reflection_and_deriving = fun () -> () with [/ctrl/Err].
+test constraints_reflection_and_deriving = fun -> () with [/ctrl/Err].
     p1 = Point{ .x = 1, .y = 2 }
     p2 = Point{ .x = 1, .y = 5 }
     /testing/expect. p1 == Point{ .x = 1, .y = 2 }
@@ -718,7 +718,7 @@ wave_compute = shader.
     out_buf = shared 'Storage [/attr/binding 0 1] (buffer F32)
     gid = shared 'Input [/attr/builtin .globalInvocationId] (vec 3 U32)
 
-    public compMain = fun () -> () with [
+    public compMain = fun -> () with [
         /attr/stage .compute
         /attr/workgroupSize 8 1 1
         /mem/Read 'Uniform
@@ -730,7 +730,7 @@ wave_compute = shader.
         idx = USize (gid[0])
         out_buf[idx] <- scaleWave (/refl/convert F32 (gid[0])) p.scale p.bias
 
-test inline_shader_reflection = fun () -> () with [/ctrl/Err].
+test inline_shader_reflection = fun -> () with [/ctrl/Err].
     ;; Comptime reflection queries on `/gpu/Shader`
     /testing/expect. wave_compute.hasStage .compute
     /testing/expect. wave_compute.hasBinding 0 0

@@ -501,7 +501,7 @@ modal : fun
     desc: ModalDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> Bool
     with [/mem/Read Ro, /mem/Write Ro, Ui, ...Rest]
 ```
@@ -518,7 +518,7 @@ popover : fun
     desc: PopoverDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> Bool
     with [/mem/Read Ro, /mem/Write Ro, Ui, ...Rest]
 ```
@@ -554,7 +554,7 @@ Render a radio option selecting `option_value` into `selected` and returning `Ch
 ```tess
 richText : fun
     desc_in: core/BoxDesc
-    body: fun () -> $O with [core/Ui, ...$Rest]
+    body: fun -> $O with [core/Ui, ...$Rest]
 -> O with [core/Ui, ...Rest]
 ```
 
@@ -565,7 +565,7 @@ Open a rich BiDi inline paragraph container (`core/flow`).
 ```tess
 scrollView : fun
     desc: ScrollViewDesc
-    body: fun () -> $O with [core/Ui, ...$Rest]
+    body: fun -> $O with [core/Ui, ...$Rest]
 -> core/Interaction with [core/Ui, ...Rest]
 ```
 

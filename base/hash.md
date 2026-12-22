@@ -68,7 +68,7 @@ Streaming FIPS 180-4 SHA-256 cryptographic hasher.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> Sha256` | Create a new SHA-256 hasher initialized to the FIPS 180-4 IV. |
+| `init` | `fun -> Sha256` | Create a new SHA-256 hasher initialized to the FIPS 180-4 IV. |
 | `updateByte` | `fun $R: Region, self: ptr R Sha256, b: U8 -> () with [/mem/Write R, /mem/Read R]` | Absorb a single byte `b` into the SHA-256 state. |
 | `update` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb all bytes from `data` into the SHA-256 state. |
 | `updateU32Le` | `fun $R: Region, self: ptr R Sha256, v: U32 -> () with [/mem/Write R, /mem/Read R]` | Absorb a 32-bit unsigned integer in little-endian byte order. |

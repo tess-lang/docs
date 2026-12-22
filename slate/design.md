@@ -68,7 +68,7 @@ Slate follows `clay.h`'s immediate-mode frame architecture, extended with a pers
 ```mermaid
 flowchart LR
     Input["1. Feed FrameInput\n(pointer, scroll, keys,\nUTF-8 chars, dt, viewport)"] --> Begin["2. beginFrame()\nReset frame bump arenas,\nswap prev/curr hit tables"]
-    Begin --> Build["3. User UI Tree\n`effect Ui` + `. fun ().`\n(box, flow, floating, widgets)"]
+    Begin --> Build["3. User UI Tree\n`effect Ui` + `fun.`\n(box, flow, floating, widgets)"]
     Build --> Solve["4. endFrame() -> 6-Pass Solver\nFit X -> Grow X -> Wrap/Inline ->\nFit Y -> Grow Y -> Place/Float/Emit"]
     Solve --> Cmds["5. RenderCommand Slice\n(Rect, Image, GlyphRun,\nScissorPush/Pop, Custom)"]
     Cmds --> Backend["6. Renderer Backend\n(Mosaic Vulkan / Grout WebGPU /\nHeadless Test)"]
@@ -104,11 +104,11 @@ Every element has a 64-bit `ElementId` (`newtype U64`) derived via FNV-1a mixing
 1. **Automatic structural ID (default):** If `.id` is omitted, Slate hashes `(parent_id, child_ordinal_in_parent)`. Static UI trees automatically get stable IDs across frames without manual string labels on every container.
 2. **Explicit local ID (`.id = "save_btn"` or `.id_index = i`):** Mixes `(parent_id, hash(label), index)` so sibling identity survives conditional insertions/removals before it.
 3. **Explicit global ID (`ElementId.global "tooltip_anchor"`):** Independent of parent stack—used when a floating element attaches to another element by ID (`AttachTarget.element anchor_id`).
-4. **Loop scoping (`ui/idScope key. fun ().`):** Pushes a keyed scope onto `id_stack` for dynamic lists/collections so every item in a loop gets collision-free state slots, scroll offsets, and focus identity.
+4. **Loop scoping (`ui/idScope key fun.`):** Pushes a keyed scope onto `id_stack` for dynamic lists/collections so every item in a loop gets collision-free state slots, scroll offsets, and focus identity.
 
 ```tess noplay
 while item in items.
-    ui/idScope item.uid. fun ().
+    ui/idScope item.uid fun.
         when widgets/button item.name {}.
             selectItem item.uid
 ```
@@ -136,8 +136,8 @@ When a `StyleSheet` is compiled/activated, Slate checks for cycles and **pre-fla
 
 #### 3. Scoped Subtree Overrides & Element-Local Resolution Order
 
-- **Scoped `StyleSheet` (`ui/withStyleSheet dark_sheet. fun ().`):** Swaps the active theme for a subtree (e.g. a dark inspector sidebar inside a light window, or a compact toolbar density sheet).
-- **Scoped class patch (`ui/overrideClass class_button StylePatch{ .padding = ui/padXY 8 4 }. fun ().`):** Temporarily patches a single class (and optionally its descendants) within a subtree without copying or mutating the global `StyleSheet`.
+- **Scoped `StyleSheet` (`ui/withStyleSheet dark_sheet fun.`):** Swaps the active theme for a subtree (e.g. a dark inspector sidebar inside a light window, or a compact toolbar density sheet).
+- **Scoped class patch (`ui/overrideClass class_button StylePatch{ .padding = ui/padXY 8 4 } fun.`):** Temporarily patches a single class (and optionally its descendants) within a subtree without copying or mutating the global `StyleSheet`.
 - **Element-level class switching & local overrides:** Any element or built-in widget accepts `.class = ...` to switch classes freely (e.g. `widgets/button "Delete" { .class = class_button_danger }`) and `.style = StylePatch{ ... }` to override any field locally.
 
 For any element during frame build, every style property resolves in strict, unambiguous **O(1) precedence order**:
@@ -194,7 +194,7 @@ Every container selects one of three layout modes via `LayoutMode`:
 2. **Rich BiDi Inline Flow (`.inline_flow`):**
    - A full **UAX #9 + UAX #14 + OpenType-shaped** paragraph formatting context where children are either:
      - **Styled text runs** (`ui/span "text" SpanStyle{}` / `ui/text "text" {}`) — independent font, size, color, language tag, OpenType features, optional explicit BiDi isolate/override (`.isolate`, `.ltr_override`, `.rtl_override`), background highlight, underline/strikethrough, and an `ElementId` for hover/click interaction (e.g. inline links, mentions, interactive tokens).
-     - **Inline-block elements** (`ui/inlineBox BoxDesc{}. fun (). ...` or any widget placed inside an `.inline_flow` container) — atomic boxes (icons, status badges, kbd pills, inline buttons, small inputs) represented in the logical paragraph stream as neutral **U+FFFC (Object Replacement Character)** anchors (wrapped in a BiDi isolate so internal RTL/LTR content does not leak out), participating natively in UAX #9 visual reordering and reporting a `baseline` metric.
+     - **Inline-block elements** (`ui/inlineBox BoxDesc{} fun. ...` or any widget placed inside an `.inline_flow` container) — atomic boxes (icons, status badges, kbd pills, inline buttons, small inputs) represented in the logical paragraph stream as neutral **U+FFFC (Object Replacement Character)** anchors (wrapped in a BiDi isolate so internal RTL/LTR content does not leak out), participating natively in UAX #9 visual reordering and reporting a `baseline` metric.
      - **Explicit line breaks** (`ui/lineBreak ()`, mandatory break `BK`).
    - **Paragraph-first BiDi & Shaping:** Because BiDi embedding levels, Arabic contextual joining, and Indic syllable boundaries can span style changes (e.g. coloring a single letter inside an Arabic ligature or an inline highlight mid-word), Slate assembles the entire logical paragraph text + inline-block placeholders first:
      1. Resolves paragraph base direction (`.auto` uses UAX #9 P2/P3 first strong character; otherwise inherited `.ltr`/`.rtl`).
@@ -349,30 +349,30 @@ public TextShaper = effect.
 ;;; Immediate-mode UI builder effect — flat operations designed for future `/attr/abi` Wasm32 mod parity.
 public Ui = effect.
     openBox : fun desc: BoxDesc -> ElementId
-    closeBox : fun () -> ()
+    closeBox : fun -> ()
     emitText : fun text: ptr $R slice U8, style: opt TextStyle -> ElementId with [/mem/Read R]
     emitImage : fun desc: ImageDesc -> ElementId
     emitCustom : fun payload_tag: U32, user_data: U64, sizing: Sizing -> ElementId
-    emitLineBreak : fun () -> ()
+    emitLineBreak : fun -> ()
     pushIdScope : fun key: U64 -> ()
-    popIdScope : fun () -> ()
+    popIdScope : fun -> ()
     pushDirection : fun dir: Direction -> ()
-    popDirection : fun () -> ()
+    popDirection : fun -> ()
     pushStyleSheet : fun sheet_id: StyleSheetId -> ()
-    popStyleSheet : fun () -> ()
+    popStyleSheet : fun -> ()
     pushClassOverride : fun class_id: StyleClassId, patch: StylePatch -> ()
-    popClassOverride : fun () -> ()
+    popClassOverride : fun -> ()
     pushTextStyle : fun patch: TextStylePatch -> ()
-    popTextStyle : fun () -> ()
-    currentDirection : fun () -> Direction
-    currentTextStyle : fun () -> TextStyle
+    popTextStyle : fun -> ()
+    currentDirection : fun -> Direction
+    currentTextStyle : fun -> TextStyle
     resolveClass : fun class_id: StyleClassId, flags: StateFlags, local_patch: StylePatch -> ResolvedStyle
     queryInteraction : fun id: ElementId -> Interaction
-    frameInput : fun () -> FrameInputView
+    frameInput : fun -> FrameInputView
     requestFocus : fun id: ElementId, via_keyboard: Bool -> ()
-    releaseFocus : fun () -> ()
-    focusedId : fun () -> ElementId
-    pointerMoved : fun () -> Bool
+    releaseFocus : fun -> ()
+    focusedId : fun -> ElementId
+    pointerMoved : fun -> Bool
     consumeEscape : fun owner: ElementId -> Bool
     stateSlotRaw : fun id: ElementId, type_hash: U64, size: USize, align: USize -> StateSlotHandle
 ```
@@ -388,7 +388,7 @@ Why `effect Ui` is the right pre-Phase-3 foundation:
 ```tess noplay
 public box = fun
     desc: BoxDesc
-    body: fun () -> $O with [Ui, ...$Rest]
+    body: fun -> $O with [Ui, ...$Rest]
 -> O with [Ui, ...Rest].
     _ = Ui.openBox desc
     defer Ui.closeBox ()
@@ -396,7 +396,7 @@ public box = fun
 
 public boxInteract = fun
     desc: BoxDesc
-    body: fun () -> () with [Ui, ...$Rest]
+    body: fun -> () with [Ui, ...$Rest]
 -> Interaction with [Ui, ...Rest].
     id = Ui.openBox desc
     do
@@ -409,9 +409,9 @@ A concrete realistic UI fragment written in **today's Tess** (combining single-c
 
 ```tess noplay
 renderInspector = fun state: ptr $R AppState -> () with [Ui, /mem/ReadWrite R].
-    ui/col { .class = ui/class_panel, .sizing = ui/grow2 (), .style = { .gap = 12.0 } }. fun ().
+    ui/col { .class = ui/class_panel, .sizing = ui/grow2 (), .style = { .gap = 12.0 } } fun.
         ;; Header row with spacer and themed primary button (hover/pressed/focus paint comes from StyleSheet)
-        ui/row { .sizing = ui/growW (), .align_items = .center, .style = { .gap = 8.0 } }. fun ().
+        ui/row { .sizing = ui/growW (), .align_items = .center, .style = { .gap = 8.0 } } fun.
             ui/text "Scene Inspector" { .class = ui/class_heading }
             ui/spacer ()
             btn = widgets/button "Reload" { .id = "reload_btn", .class = ui/class_button_primary }
@@ -426,14 +426,14 @@ renderInspector = fun state: ptr $R AppState -> () with [Ui, /mem/ReadWrite R].
                     .pointer_mode = .passthrough
                     .collision = .flip_and_clamp
                     .z_index = 100
-                }. fun ().
-                    ui/box { .class = ui/class_tooltip }. fun ().
+                } fun.
+                    ui/box { .class = ui/class_tooltip } fun.
                         ui/text "Hot-reload active mods (F5)" {}
 
         ;; Rich inline flow paragraph with mixed spans, clickable link, and inline-block badge
-        ui/flow { .sizing = ui/growW (), .line_gap = 4.0 }. fun ().
+        ui/flow { .sizing = ui/growW (), .line_gap = 4.0 } fun.
             ui/span "Loaded " {}
-            ui/inlineBox { .class = ui/class_badge_accent }. fun ().
+            ui/inlineBox { .class = ui/class_badge_accent } fun.
                 ui/text "3 mods" {}   ;; inherits on_accent text color & small font size from class_badge_accent
             ui/span " in simulation world. View " {}
             when (ui/link "diagnostics.log" { .id = "diag_link" }).clicked.
@@ -441,10 +441,10 @@ renderInspector = fun state: ptr $R AppState -> () with [Ui, /mem/ReadWrite R].
             ui/span " for full timing breakdown." {}
 
         ;; Flex-wrap tag bar with scoped compact override for chips in this toolbar
-        ui/overrideClass ui/class_chip { .padding = ui/padXY 8 2 }. fun ().
-            ui/row { .sizing = ui/growW (), .wrap = true, .style = { .gap = 6.0, .cross_gap = 6.0 } }. fun ().
+        ui/overrideClass ui/class_chip { .padding = ui/padXY 8 2 } fun.
+            ui/row { .sizing = ui/growW (), .wrap = true, .style = { .gap = 6.0, .cross_gap = 6.0 } } fun.
                 while tag in state.tags.slice ().
-                    ui/idScope tag.id. fun ().
+                    ui/idScope tag.id fun.
                         when (widgets/chip tag.label tag.selected {}).clicked.
                             tag.selected <- not tag.selected
 ```
@@ -457,7 +457,7 @@ Widgets needing internal persistent state across frames use `ui/stateSlot`:
 public stateSlot = fun
     $T: Type
     id: ElementId
-    init: fun () -> T with [...$Rest]
+    init: fun -> T with [...$Rest]
 -> ptr 'SlateState T with [Ui, ...Rest]
 ```
 
@@ -695,14 +695,14 @@ A primary reason for building Slate now is to **measure real friction points** i
 
 Writing complex UI trees with Slate today works cleanly and typechecks strictly, yet highlights **five concrete syntactic friction points**:
 
-1. **Repeated `. fun ().` closure boilerplate on every container:**
-   Every nesting level currently requires `. fun ().` (e.g. `ui/col { ... }. fun ().`), adding visual noise compared to indented block statements or JSX/SwiftUI-style trailing closures.
+1. **Repeated `fun.` closure boilerplate on every container:**
+   Every nesting level currently requires `fun.` (e.g. `ui/col { ... } fun.`), adding visual noise compared to indented block statements or JSX/SwiftUI-style trailing closures.
 2. **Struct config & override verbosity:**
    Even with `StyleSheet` classes removing repetitive theme colors, specifying layout + local overrides (`{ .class = ui/class_card, .sizing = ui/growW (), .style = { .padding = ui/padXY 12 8, .gap = 8.0 } }`) creates nested `{ ... }` records in dense forms/inspectors compared to concise prop/class syntax.
 3. **Inline text interpolation & rich paragraphs:**
    Mixing static text, formatted numbers, styled spans, and inline buttons requires splitting a paragraph into sequential `ui/span` + `/io/format` buffer calls instead of an interpolated rich-text DSL.
 4. **Loop ID scoping boilerplate:**
-   Dynamic lists require wrapping every loop body in `ui/idScope item.uid. fun ().` to avoid ID collisions when items reorder.
+   Dynamic lists require wrapping every loop body in `ui/idScope item.uid fun.` to avoid ID collisions when items reorder.
 5. **Conditional & stateful widget wiring:**
    Separating `id = ...` / `btn = widgets/button ...` / `when btn.clicked.` works well for simple buttons, but declarative reactive bindings (or derived widget boilerplate) could benefit from typed comptime transforms.
 
@@ -712,10 +712,10 @@ Slate's runtime `effect Ui` API is intentionally structured so Phase 4.1 syntax 
 
 ```tess noplay
 ;; Baseline (Today — v0.4.0)
-ui/col { .class = ui/class_card, .style = { .padding = ui/pad 12, .gap = 8.0 } }. fun ().
-    ui/flow { .sizing = ui/growW () }. fun ().
+ui/col { .class = ui/class_card, .style = { .padding = ui/pad 12, .gap = 8.0 } } fun.
+    ui/flow { .sizing = ui/growW () } fun.
         ui/span "Status: " {}
-        ui/inlineBox { .class = ui/class_badge_ok }. fun ().
+        ui/inlineBox { .class = ui/class_badge_ok } fun.
             ui/text "Online" {}
     when (widgets/button "Save" { .class = ui/class_button_primary }).clicked.
         save ()

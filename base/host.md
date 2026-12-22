@@ -94,7 +94,7 @@ Host operating system family returned by `/host/os`.
 ### `arch`
 
 ```tess
-arch : fun () -> HostArch with [/host/Interop]
+arch : fun -> HostArch with [/host/Interop]
 ```
 
 Return the host CPU architecture.
@@ -110,7 +110,7 @@ Return the `idx`-th CLI passthrough argument (empty slice if out of bounds).
 ### `argsCount`
 
 ```tess
-argsCount : fun () -> USize with [/host/Interop]
+argsCount : fun -> USize with [/host/Interop]
 ```
 
 Return the number of CLI passthrough arguments supplied after `--`.
@@ -118,7 +118,7 @@ Return the number of CLI passthrough arguments supplied after `--`.
 ### `argv0`
 
 ```tess
-argv0 : fun () -> ptr 'Constant slice U8 with [/host/Interop]
+argv0 : fun -> ptr 'Constant slice U8 with [/host/Interop]
 ```
 
 Return the raw `argv[0]` executable invocation name.
@@ -126,7 +126,7 @@ Return the raw `argv[0]` executable invocation name.
 ### `clockNow`
 
 ```tess
-clockNow : fun () -> I64 with [/host/Interop]
+clockNow : fun -> I64 with [/host/Interop]
 ```
 
 Monotonic clock timestamp in nanoseconds (`I64`, wrapping after ~292 years).
@@ -134,7 +134,7 @@ Monotonic clock timestamp in nanoseconds (`I64`, wrapping after ~292 years).
 ### `clockNow128`
 
 ```tess
-clockNow128 : fun () -> I128 with [/host/Interop]
+clockNow128 : fun -> I128 with [/host/Interop]
 ```
 
 Monotonic clock timestamp in signed 128-bit nanoseconds with zero overflow UB.
@@ -142,7 +142,7 @@ Monotonic clock timestamp in signed 128-bit nanoseconds with zero overflow UB.
 ### `clockWallNs`
 
 ```tess
-clockWallNs : fun () -> I64 with [/host/Interop]
+clockWallNs : fun -> I64 with [/host/Interop]
 ```
 
 Wall-clock UTC timestamp in nanoseconds since Unix epoch (`I64`, overflows in year 2262).
@@ -150,7 +150,7 @@ Wall-clock UTC timestamp in nanoseconds since Unix epoch (`I64`, overflows in ye
 ### `clockWallNs128`
 
 ```tess
-clockWallNs128 : fun () -> I128 with [/host/Interop]
+clockWallNs128 : fun -> I128 with [/host/Interop]
 ```
 
 Wall-clock UTC timestamp in signed 128-bit nanoseconds since Unix epoch (1970-01-01T00:00:00Z).
@@ -158,7 +158,7 @@ Wall-clock UTC timestamp in signed 128-bit nanoseconds since Unix epoch (1970-01
 ### `cpuCount`
 
 ```tess
-cpuCount : fun () -> USize with [/host/Interop]
+cpuCount : fun -> USize with [/host/Interop]
 ```
 
 Return the number of logical CPU cores available on the host (at least `1`).
@@ -232,7 +232,7 @@ Return `true` when standard file descriptor (`0`=stdin, `1`=stdout, `2`=stderr) 
 ### `os`
 
 ```tess
-os : fun () -> HostOs with [/host/Interop]
+os : fun -> HostOs with [/host/Interop]
 ```
 
 Return the host operating system.
@@ -268,7 +268,7 @@ Return `true` when the native sandbox (`TESS_SANDBOX_MODE=1`) permits reading `p
 ### `sandboxCanRun`
 
 ```tess
-sandboxCanRun : fun () -> Bool with [/host/Interop]
+sandboxCanRun : fun -> Bool with [/host/Interop]
 ```
 
 Return `true` when the native sandbox (`TESS_SANDBOX_MODE=1`) permits spawning subprocesses.

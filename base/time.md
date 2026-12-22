@@ -4,7 +4,7 @@ Signed 128-bit nanosecond durations, monotonic instants, UTC wall-clock timestam
 and ambient `Clock` / `WallClock` effects (`/time/*`).
 
 ```tess
-/time/host_clock.run. fun ().
+/time/host_clock.run fun.
     t0 = /time/now ()
     dt = /time/elapsed t0
     _ = dt.asMs ()
@@ -47,7 +47,7 @@ Ambient tail-resumptive monotonic clock effect.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `nowNs` | `fun () -> I128` | Return the current monotonic timestamp in signed 128-bit nanoseconds. |
+| `nowNs` | `fun -> I128` | Return the current monotonic timestamp in signed 128-bit nanoseconds. |
 
 ### `WallClock`
 
@@ -61,7 +61,7 @@ Ambient tail-resumptive UTC wall-clock effect.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `wallNowNs` | `fun () -> I128` | Return the current UTC wall-clock timestamp in signed 128-bit nanoseconds since Unix epoch. |
+| `wallNowNs` | `fun -> I128` | Return the current UTC wall-clock timestamp in signed 128-bit nanoseconds since Unix epoch. |
 
 ## Types
 
@@ -116,7 +116,7 @@ Deterministic constant-time monotonic clock handler for tests.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun ns: I128 -> FixedClock` | Create a `FixedClock` fixed at `ns` nanoseconds. |
-| `run` | `fun self: FixedClock, $O: Type, $Rest: Row, body: (fun () -> O with [Clock, ...Rest]) -> O with [...Rest]` | Execute `body` with `Clock` always returning `self.now_ns`. |
+| `run` | `fun self: FixedClock, $O: Type, $Rest: Row, body: (fun -> O with [Clock, ...Rest]) -> O with [...Rest]` | Execute `body` with `Clock` always returning `self.now_ns`. |
 
 ### `FixedWallClock`
 
@@ -137,7 +137,7 @@ Deterministic constant-time UTC wall-clock handler for tests.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun ns: I128 -> FixedWallClock` | Create a `FixedWallClock` fixed at `ns` nanoseconds since Unix epoch. |
-| `run` | `fun self: FixedWallClock, $O: Type, $Rest: Row, body: (fun () -> O with [WallClock, ...Rest]) -> O with [...Rest]` | Execute `body` with `WallClock` always returning `self.wall_ns`. |
+| `run` | `fun self: FixedWallClock, $O: Type, $Rest: Row, body: (fun -> O with [WallClock, ...Rest]) -> O with [...Rest]` | Execute `body` with `WallClock` always returning `self.wall_ns`. |
 
 ### `HostClock`
 
@@ -151,7 +151,7 @@ Host runtime monotonic clock handler backed by `/host/clockNow128`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostClock, $O: Type, $Rest: Row, body: (fun () -> O with [Clock, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Clock` backed by the host monotonic clock. |
+| `run` | `fun self: HostClock, $O: Type, $Rest: Row, body: (fun -> O with [Clock, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Clock` backed by the host monotonic clock. |
 
 ### `HostWallClock`
 
@@ -165,7 +165,7 @@ Host runtime UTC wall-clock handler backed by `/host/clockWallNs128`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostWallClock, $O: Type, $Rest: Row, body: (fun () -> O with [WallClock, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `WallClock` backed by the host UTC wall clock. |
+| `run` | `fun self: HostWallClock, $O: Type, $Rest: Row, body: (fun -> O with [WallClock, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `WallClock` backed by the host UTC wall clock. |
 
 ### `Instant`
 
@@ -207,7 +207,7 @@ Deterministic advancing monotonic clock handler for tests and replays.
 | --- | --- | --- |
 | `init` | `fun start_ns: I128, step_ns: I128 -> StepClock` | Create a `StepClock` starting at `start_ns` and advancing by `step_ns` per query. |
 | `advance` | `fun $R: Region, self: ptr R StepClock, delta_ns: I128 -> () with [/mem/Write R, /mem/Read R]` | Advance the current clock reading by `delta_ns` nanoseconds. |
-| `run` | `fun $R: Region, self: ptr R StepClock, $O: Type, $Rest: Row, body: (fun () -> O with [Clock, ...Rest]) -> O with [/mem/Write R, /mem/Read R, ...Rest]` | Execute `body` with `Clock` advancing by `self.step_ns` on every query. |
+| `run` | `fun $R: Region, self: ptr R StepClock, $O: Type, $Rest: Row, body: (fun -> O with [Clock, ...Rest]) -> O with [/mem/Write R, /mem/Read R, ...Rest]` | Execute `body` with `Clock` advancing by `self.step_ns` on every query. |
 
 ### `Timestamp`
 
@@ -264,7 +264,7 @@ Elapsed non-negative `Duration` since `earlier` via ambient `Clock`.
 ### `now`
 
 ```tess
-now : fun () -> Instant with [Clock]
+now : fun -> Instant with [Clock]
 ```
 
 Query current monotonic `Instant` via ambient `Clock`.
@@ -272,7 +272,7 @@ Query current monotonic `Instant` via ambient `Clock`.
 ### `nowNs`
 
 ```tess
-nowNs : fun () -> I128 with [Clock]
+nowNs : fun -> I128 with [Clock]
 ```
 
 Query current monotonic timestamp in nanoseconds via ambient `Clock`.
@@ -296,7 +296,7 @@ Sleep for at least `ms` milliseconds.
 ### `wallNow`
 
 ```tess
-wallNow : fun () -> Timestamp with [/host/Interop]
+wallNow : fun -> Timestamp with [/host/Interop]
 ```
 
 Query current host UTC wall-clock `Timestamp`.
@@ -304,7 +304,7 @@ Query current host UTC wall-clock `Timestamp`.
 ### `wallNowAmbient`
 
 ```tess
-wallNowAmbient : fun () -> Timestamp with [WallClock]
+wallNowAmbient : fun -> Timestamp with [WallClock]
 ```
 
 Query current UTC `Timestamp` via ambient `WallClock`.
@@ -312,7 +312,7 @@ Query current UTC `Timestamp` via ambient `WallClock`.
 ### `wallNowNs`
 
 ```tess
-wallNowNs : fun () -> I128 with [/host/Interop]
+wallNowNs : fun -> I128 with [/host/Interop]
 ```
 
 Query current host UTC wall-clock timestamp in signed 128-bit nanoseconds since Unix epoch.

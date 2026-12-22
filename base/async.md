@@ -4,8 +4,8 @@ Colorless cooperative async I/O and structured concurrency built on one-shot `/c
 effects, OS readiness polling, non-blocking pipes, nurseries, and worker thread pools.
 
 ```tess
-/time/host_clock.run. fun ().
-    ans = /async/blockOn. fun ().
+/time/host_clock.run fun.
+    ans = /async/blockOn fun.
         /async/sleep (/time/Duration.fromMs 10)
         I32 42
     _ = ans
@@ -108,7 +108,7 @@ Non-blocking OS pipe with synchronous `try*` and cooperative `Async` read/write 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> Pipe with [/host/Interop, /ctrl/Err]` | Create a new non-blocking OS pipe. |
+| `init` | `fun -> Pipe with [/host/Interop, /ctrl/Err]` | Create a new non-blocking OS pipe. |
 | `deinit` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close both ends of the pipe if still open. |
 | `closeRead` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the read end of the pipe. |
 | `closeWrite` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the write end of the pipe. |
@@ -147,7 +147,7 @@ OS readiness poller backed by `epoll` (Linux) or `kqueue` (macOS).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> Poller with [/host/Interop, /ctrl/Err]` | Create a new OS readiness poller instance. |
+| `init` | `fun -> Poller with [/host/Interop, /ctrl/Err]` | Create a new OS readiness poller instance. |
 | `deinit` | `fun $R: Region, self: ptr R Poller -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the underlying OS poller descriptor. |
 | `add` | `fun $R: Region, self: ptr R Poller, fd: I32, events: U32, token: U64 -> () with [/host/Interop, /ctrl/Err, /mem/Read R]` | Register or update readiness interest `events` for `fd` with user `token`. |
 | `remove` | `fun $R: Region, self: ptr R Poller, fd: I32 -> () with [/host/Interop, /mem/Read R]` | Remove `fd` from this poller. |
@@ -251,7 +251,7 @@ Readiness interest flag for writable descriptors.
 blockOn : fun
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Clock, Async, ...Rest])
+    body: (fun -> O with [Clock, Async, ...Rest])
 -> O
     with [/host/Interop, Clock, ...Rest]
 ```
@@ -358,7 +358,7 @@ withTimeout : fun
     dur: Duration
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Clock, Async, ...Rest])
+    body: (fun -> O with [Clock, Async, ...Rest])
 -> opt O
     with [Clock, Async, ...Rest]
 ```
@@ -368,7 +368,7 @@ Run `body` with a monotonic timeout `dur`; abandons the continuation (triggering
 ### `yieldNow`
 
 ```tess
-yieldNow : fun () -> () with [Async]
+yieldNow : fun -> () with [Async]
 ```
 
 Cooperatively yield execution back to the async executor.

@@ -67,7 +67,7 @@ sf = /slate/font
 
 ### Minimal Immediate-Mode Frame
 
-Every UI tree runs inside `ctx.runFrame @input. fun (). ...`, which discharges `effect /slate/core/Ui` against `UiContext R`:
+Every UI tree runs inside `ctx.runFrame @input fun. ...`, which discharges `effect /slate/core/Ui` against `UiContext R`:
 
 ```tess noplay
 buildPanel = fun clicks: ptr $Rs U32 -> () with [sc/Ui, /mem/ReadWrite Rs].
@@ -75,7 +75,7 @@ buildPanel = fun clicks: ptr $Rs U32 -> () with [sc/Ui, /mem/ReadWrite Rs].
         .class = sc/class_card
         .sizing = sc/grow2 ()
         .style = { .padding = sc/pad 16.0, .gap = 10.0 }
-    }. fun ().
+    } fun.
         sw/label "Hello Slate" { .class = sc/class_heading }
         btn = sw/button "Click me" {
             .id = "btn_inc"
@@ -111,12 +111,12 @@ Slate's 6-pass solver supports Clay-style axis sizing along both axes independen
 - `sc/flow` (`.inline_flow`) — rich BiDi inline formatting context mixing styled `sc/span` text runs, `sc/inlineBox` (`U+FFFC` inline-block widgets such as badges or chips), and explicit `sc/lineBreak ()`:
 
 ```tess noplay
-sc/flow { .sizing = sc/growW () }. fun ().
+sc/flow { .sizing = sc/growW () } fun.
     sc/span "Portable " {}
     sc/inlineBox {
         .class = sc/class_badge_ok
         .style = { .padding = sc/padXY 6.0 2.0 }
-    }. fun ().
+    } fun.
         sc/text "SDF" {}
     sc/span " UI across Vulkan, WebGPU, and WebGL2." {}
 ```
@@ -128,7 +128,7 @@ sc/flow { .sizing = sc/growW () }. fun ().
 Slate identifies elements deterministically across frames using 64-bit `ElementId`s:
 
 - **Automatic hierarchical IDs:** Elements without an explicit `.id` hash `(parent_id, sibling_ordinal)`.
-- **Keyed scopes in loops:** Wrap dynamic loop items in `sc/idScope (U64 i). fun (). ...` so inserting or reordering items never scrambles sibling widget state.
+- **Keyed scopes in loops:** Wrap dynamic loop items in `sc/idScope (U64 i) fun. ...` so inserting or reordering items never scrambles sibling widget state.
 - **Explicit labels:** Pass `.id = "btn_save"` on interactive widgets (`ButtonDesc`, `CheckDesc`, `SliderDesc`, `TextInputDesc`, `ScrollViewDesc`, `DropdownDesc`).
 - **Source-location UIDs:** Use `sc/ElementId.here ()` or `sc/ElementId.fromSourceLoc loc` (powered by `/comptime/SourceLoc` + `/hash/uidFromLoc`) to obtain a collision-free compile-time call-site ID without hand-naming strings.
 

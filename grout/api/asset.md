@@ -123,7 +123,7 @@ Layer 2 `AssetServer` resource mounting `.tesspack` bundles and blobs in `RM`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> AssetServer RM` | Initialize an empty `AssetServer`. |
+| `init` | `fun -> AssetServer RM` | Initialize an empty `AssetServer`. |
 | `deinit` | `fun $R: Region, self: ptr R (AssetServer RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all owned mount buffers, generation maps, and event queues. |
 | `mountEmbeddedPack` | `fun $R: Region, self: ptr R (AssetServer RM), $Rn: Region, name: ptr Rn slice U8, pv: PackView 'Constant, priority: I32 -> MountId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read Rn, Alloc RM]` | Mount a pre-opened `'Constant` `/asset/PackView` (e.g., from `/comptime/embedAsset`). |
 | `mountEmbeddedPackBytes` | `fun $R: Region, self: ptr R (AssetServer RM), $Rn: Region, name: ptr Rn slice U8, bytes: ptr 'Constant slice U8, priority: I32 -> MountId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read Rn, Alloc RM]` | Validate and mount raw `'Constant` `.tesspack` bytes with zero copies. |

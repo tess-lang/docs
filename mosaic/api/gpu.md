@@ -340,7 +340,7 @@ CommandBuffer = newtype struct { .gpu: opt ptr 'C Gpu = null, .handle: opt ptr '
 | `transitionImageLayout` | `fun $R: Region, self: ptr R CommandBuffer, image: opt ptr 'C VkImage_T, old_layout: U32, new_layout: U32, src_stage: U32, src_access: U32, dst_stage: U32, dst_access: U32 -> () with [/host/Interop, /mem/Read R]` |  |
 | `beginRendering` | `fun $R: Region, self: ptr R CommandBuffer, color_view: opt ptr 'C VkImageView_T, depth_view: opt ptr 'C VkImageView_T, area: struct { .offset: struct { .x: I32, .y: I32 }, .extent: struct { .width: U32, .height: U32 } }, clear_color: opt vec 4 F32, clear_depth_stencil: opt struct { .depth: F32, .stencil: U32 } -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C]` |  |
 | `endRendering` | `fun $R: Region, self: ptr R CommandBuffer -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R]` |  |
-| `withRendering` | `fun $R: Region, self: ptr R CommandBuffer, target: RenderTarget, clear_color: opt vec 4 F32, $Rest: Row, body: (fun () -> () with [/ctrl/Err, ...Rest]) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, ...Rest]` | Scoped `defer`-backed dynamic rendering block over an opaque `RenderTarget`. |
+| `withRendering` | `fun $R: Region, self: ptr R CommandBuffer, target: RenderTarget, clear_color: opt vec 4 F32, $Rest: Row, body: (fun -> () with [/ctrl/Err, ...Rest]) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, ...Rest]` | Scoped `defer`-backed dynamic rendering block over an opaque `RenderTarget`. |
 | `getOffset` | `fun $R: Region, self: ptr R CommandBuffer -> vec 2 I32 with [/ctrl/Err, /mem/Read R]` |  |
 | `getSize` | `fun $R: Region, self: ptr R CommandBuffer -> vec 2 U32 with [/ctrl/Err, /mem/Read R]` |  |
 | `bindRawPipeline` | `fun $R: Region, self: ptr R CommandBuffer, $RP: Region, pipeline: ptr RP RawPipeline -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read RP, /mem/Write R, /mem/Read 'C]` |  |
@@ -1506,7 +1506,7 @@ runGroutGfx : fun
     bk: ptr 'C VulkanGfxBackend
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutGfx, ...Rest])
+    body: (fun -> Out with [GroutGfx, ...Rest])
 -> Out
     with [
         /host/Interop
@@ -1527,7 +1527,7 @@ runVulkanShaderSwapper : fun
     bk: ptr 'C VulkanGfxBackend
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ShaderPipelineSwapper 'C, ...Rest])
+    body: (fun -> Out with [ShaderPipelineSwapper 'C, ...Rest])
 -> Out
     with [
         /host/Interop

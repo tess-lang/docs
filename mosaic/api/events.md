@@ -12,6 +12,7 @@ Wasm32 mods. Combines:
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`AssetReloadedEvent`](#assetreloadedevent) | Type | Portable event emitted whenever a watched `.tesspack` asset mount completes or fails a live reload. |
+| [`CharInputEvent`](#charinputevent) | Type | Portable event emitted for each typed UTF-32 Unicode scalar value. |
 | [`Component`](#component) | Type |  |
 | [`EngineEvents`](#engineevents) | Type | Bundle of typed `Event` handles for all built-in Mosaic engine and lifecycle events. |
 | [`EntityId`](#entityid) | Type | Re-exported core event handle and control-flow types. |
@@ -26,9 +27,10 @@ Wasm32 mods. Combines:
 | [`GroutEcs`](#groutecs) | Effect |  |
 | [`GroutEvents`](#groutevents) | Effect |  |
 | [`HandlerFn`](#handlerfn) | Type | Dual-target callback function pointer types. |
-| [`KeyEvent`](#keyevent) | Type | Portable event emitted on keyboard press or release transitions. |
+| [`KeyEvent`](#keyevent) | Type | Portable event emitted on keyboard press, repeat, or release transitions. |
 | [`ModReloadedEvent`](#modreloadedevent) | Type | Portable event emitted whenever a watched Wasm32 mod completes or fails a live reload. |
 | [`MouseButtonEvent`](#mousebuttonevent) | Type | Portable event emitted on mouse button press or release transitions. |
+| [`MouseMoveEvent`](#mousemoveevent) | Type | Portable event emitted when the pointer coordinates change. |
 | [`MouseScrollEvent`](#mousescrollevent) | Type | Portable event emitted when a non-zero mouse scroll wheel delta occurs. |
 | [`Priority`](#priority) | Type |  |
 | [`Propagation`](#propagation) | Type |  |
@@ -76,12 +78,12 @@ GroutEcs = effect
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `activeWorld` | `fun () -> WorldId` |  |
+| `activeWorld` | `fun -> WorldId` |  |
 | `registerComponent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> IdU32 'Component with [/mem/Read R]` |  |
 | `registerResource` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> IdU32 'Resource with [/mem/Read R]` |  |
 | `registerEvent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> EventId with [/mem/Read R]` |  |
 | `registerRelation` | `fun $R: Region, ptr R slice U8, enum [Attr backing U8] { .exclusive = 0, .multi = 1 } -> Relation with [/mem/Read R]` |  |
-| `spawn` | `fun () -> EntityId` |  |
+| `spawn` | `fun -> EntityId` |  |
 | `despawn` | `fun EntityId -> ()` |  |
 | `addRaw` | `fun EntityId, IdU32 'Component, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
 | `removeRaw` | `fun EntityId, IdU32 'Component -> ()` |  |
@@ -99,9 +101,9 @@ GroutEcs = effect
 | `unlinkAll` | `fun EntityId, Relation -> ()` |  |
 | `targetOf` | `fun EntityId, Relation -> opt EntityId` |  |
 | `hasEdge` | `fun EntityId, Relation, EntityId -> Bool` |  |
-| `flush` | `fun () -> ()` |  |
+| `flush` | `fun -> ()` |  |
 | `isAlive` | `fun EntityId -> Bool` |  |
-| `entityCount` | `fun () -> U32` |  |
+| `entityCount` | `fun -> U32` |  |
 | `queryBegin` | `fun struct { .n_comps: U32 = 0, .c0: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c1: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c2: IdU32 'Component = /op/convert (IdU32 'Component) 0, .c3: IdU32 'Component = /op/convert (IdU32 'Component) 0, .filter: QueryFilter = QueryFilter { .with_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 }, .without_ids: BoundedArray (IdU32 'Component) 8 { .buffer: undefined, .count: 0 } } } -> U32` |  |
 | `queryNext` | `fun U32 -> opt struct { .entities_off: U32 = 0, .col0_off: U32 = 0, .col1_off: U32 = 0, .col2_off: U32 = 0, .col3_off: U32 = 0, .count: U32 = 0 }` |  |
 | `queryEnd` | `fun U32 -> ()` |  |
@@ -143,6 +145,20 @@ Portable event emitted whenever a watched `.tesspack` asset mount completes or f
 | `.generation` | `U32` | Active mount generation after the reload attempt. |
 | `.outcome` | `U32` | Encoded `AssetReloadOutcome` discriminant (`2` = reloaded). |
 
+### `CharInputEvent`
+
+```tess
+CharInputEvent = CharInputEvent
+```
+
+Portable event emitted for each typed UTF-32 Unicode scalar value.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.codepoint` | `U32` | Typed UTF-32 Unicode scalar value. |
+
 ### `Component`
 
 ```tess
@@ -178,6 +194,8 @@ Bundle of typed `Event` handles for all built-in Mosaic engine and lifecycle eve
 | `.frame_end` | `Event FrameEndEvent` | Frame end telemetry event (`"mosaic.event.FrameEnd"`). |
 | `.window_resize` | `Event WindowResizeEvent` | Viewport resize notification (`"mosaic.event.WindowResize"`). |
 | `.key` | `Event KeyEvent` | Keyboard edge transition event (`"mosaic.event.Key"`). |
+| `.char_input` | `Event CharInputEvent` | Typed UTF-32 character event (`"mosaic.event.CharInput"`). |
+| `.mouse_move` | `Event MouseMoveEvent` | Pointer motion event (`"mosaic.event.MouseMove"`). |
 | `.mouse_button` | `Event MouseButtonEvent` | Mouse button edge transition event (`"mosaic.event.MouseButton"`). |
 | `.mouse_scroll` | `Event MouseScrollEvent` | Mouse wheel scroll delta event (`"mosaic.event.MouseScroll"`). |
 | `.mod_reloaded` | `Event ModReloadedEvent` | Wasm32 mod hot-reload lifecycle event (`"mosaic.event.ModReloaded"`). |
@@ -336,14 +354,15 @@ Dual-target callback function pointer types.
 KeyEvent = KeyEvent
 ```
 
-Portable event emitted on keyboard press or release transitions.
+Portable event emitted on keyboard press, repeat, or release transitions.
 
 **Fields**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.key` | `U16` | Portable `/grout/window/KeyCode` key identifier. |
-| `.pressed` | `Bool` | `true` on the frame the key transitioned from up to down. |
+| `.pressed` | `Bool` | `true` on the frame the key transitioned from up to down (or repeated). |
+| `.repeat` | `Bool` | `true` when generated by OS key-repeat while held. |
 | `.down` | `Bool` | `true` while the key is currently held down. |
 | `.released` | `Bool` | `true` on the frame the key transitioned from down to up. |
 
@@ -379,6 +398,21 @@ Portable event emitted on mouse button press or release transitions.
 | `.button` | `U8` | Portable `/grout/window/MouseButton` identifier (`0` = left, `1` = right, `2` = middle). |
 | `.pressed` | `Bool` | `true` on press transition. |
 | `.released` | `Bool` | `true` on release transition. |
+| `.x` | `F32` | Pointer horizontal coordinate in logical window space. |
+| `.y` | `F32` | Pointer vertical coordinate in logical window space. |
+
+### `MouseMoveEvent`
+
+```tess
+MouseMoveEvent = MouseMoveEvent
+```
+
+Portable event emitted when the pointer coordinates change.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
 | `.x` | `F32` | Pointer horizontal coordinate in logical window space. |
 | `.y` | `F32` | Pointer vertical coordinate in logical window space. |
 
@@ -424,7 +458,7 @@ Propagation = newtype struct { .kind: enum [Attr backing U8] { .self_only = 0, .
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `selfOnly` | `fun () -> @1.0` |  |
+| `selfOnly` | `fun -> @1.0` |  |
 | `cascadeDown1` | `fun r0: Relation -> @1.0` |  |
 | `cascadeDown2` | `fun r0: Relation, r1: Relation -> @1.0` |  |
 | `cascadeDown` | `fun $R: Region, rels: ptr R slice Relation -> @1.0 with [/ctrl/Err, /mem/Read R]` |  |
@@ -774,7 +808,7 @@ Iterate all unread queued events for `ev`, advancing `cursor` automatically.
 ### `register`
 
 ```tess
-register : fun () -> EngineEvents with [/ctrl/Err, GroutEcs]
+register : fun -> EngineEvents with [/ctrl/Err, GroutEcs]
 ```
 
 Idempotently register or look up all built-in Mosaic `EngineEvents` through `GroutEcs`.
@@ -796,7 +830,7 @@ Idempotently register all built-in Mosaic `EngineEvents` directly on a concrete 
 ### `resetHandlers`
 
 ```tess
-resetHandlers : fun () -> () with [/mem/Read 'Shared, /mem/Write 'Shared]
+resetHandlers : fun -> () with [/mem/Read 'Shared, /mem/Write 'Shared]
 ```
 
 Clear all local SDK event dispatch slots (used in native tests or manual re-registration).

@@ -176,7 +176,7 @@ while not mw.shouldClose ().
     fid = Frame/idFromIndex frame_index
     cmd = client.getCommandBuffer fid
     drawn = local U32 0
-    _ = mw.withFrame fid cmd. fun tgt.
+    _ = mw.withFrame fid cmd fun tgt.
         drawn <- renderer.renderQueue fid cmd tgt.target (host.renderQueue ()) elapsed_sec
         ()
     host.endFrame drawn (gpu.allocatorStats ()).used_bytes

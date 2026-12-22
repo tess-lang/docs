@@ -95,7 +95,7 @@ so `NativeReloader` remains 100% freestanding and mock-testable on `native` and 
 | `dlSym` | `fun U64, ptr Self slice U8 -> opt U64 with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Look up exported symbol `symbol` inside loaded library `handle`, returning a non-zero token or `null`. |
 | `dlClose` | `fun U64 -> Bool with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Unload dynamic library `handle`, returning `true` on success. |
 | `dlLastError` | `fun ptr Self (ArrayList Self U8) -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Append the most recent dynamic-loader error string into `out`. |
-| `callAbiVersion` | `fun U64 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `abi_version` symbol `sym_token` (`fun () -> U32`). |
+| `callAbiVersion` | `fun U64 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `abi_version` symbol `sym_token` (`fun -> U32`). |
 | `callLifecycle` | `fun U64, opt ptr 'C Opaque -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_load` or `on_unload` symbol `sym_token` (`fun shell -> I32`). |
 | `callOnReload` | `fun U64, opt ptr 'C Opaque, ptr Self slice U8 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_reload` symbol `sym_token` passing `state_bytes` (`fun shell, ptr, len -> I32`). |
 | `callExportState` | `fun U64, opt ptr 'C Opaque, ptr Self (ArrayList Self U8), USize -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `export_state` symbol `sym_token`, writing captured bytes into `out_state`; return status (`0` = ok). |
@@ -340,7 +340,7 @@ Subprocess CLI compiler adapter discharging `GuestCompiler RM` via `tess build -
 | --- | --- | --- |
 | `init` | `fun $R1: Region, tess_bin: ptr R1 slice U8, $R2: Region, stdlib_root: ptr R2 slice U8, $R3: Region, manifest_path: ptr R3 slice U8, $R4: Region, scratch_dir: ptr R4 slice U8 -> CliGuestCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R4, /mem/Read R3]` | Initialize a `CliGuestCompiler` targeting `tess_bin` and `scratch_dir`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
-| `run` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM), $Out: Type, $Rest: Row, body: (fun () -> Out with [GuestCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM, FsRead RM, FsWrite RM, Process RM, ...Rest]` | Execute `body` with `GuestCompiler RM` discharged via `tess build --target=wasm32`. |
+| `run` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM, FsRead RM, FsWrite RM, Process RM, ...Rest]` | Execute `body` with `GuestCompiler RM` discharged via `tess build --target=wasm32`. |
 
 ### `CliSharedLibCompiler`
 
@@ -365,7 +365,7 @@ Subprocess CLI compiler adapter discharging `SharedLibCompiler RM` via `tess bui
 | --- | --- | --- |
 | `init` | `fun $R1: Region, tess_bin: ptr R1 slice U8, $R2: Region, stdlib_root: ptr R2 slice U8, $R3: Region, manifest_path: ptr R3 slice U8 -> CliSharedLibCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R3]` | Initialize a `CliSharedLibCompiler` targeting `tess_bin`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
-| `run` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM), $Out: Type, $Rest: Row, body: (fun () -> Out with [SharedLibCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, Process RM, ...Rest]` | Execute `body` with `SharedLibCompiler RM` discharged via `tess build --target=native --emit=sharedlib`. |
+| `run` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [SharedLibCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, Process RM, ...Rest]` | Execute `body` with `SharedLibCompiler RM` discharged via `tess build --target=native --emit=sharedlib`. |
 
 ### `CompiledAssetPack`
 
@@ -662,7 +662,7 @@ Unused by `wasm32` or hosts that do not link `libtess.a` (eliminated by DCE).
 | `init` | `fun stdlib_root: ptr 'C slice U8, manifest_path: ptr 'C slice U8, release_safe: Bool -> LibTessCCompiler with [/host/Interop, /ctrl/Err, /mem/Read 'C]` | Create a new in-process `libtess` compiler configured with `stdlib_root` and optional `manifest_path`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler -> () with [/host/Interop, /mem/Read Rs, /mem/Write Rs]` | Free the underlying `TessCompiler*` handle. |
 | `compileSource` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, source_path: ptr 'C slice U8, source_bytes: ptr 'C slice U8 -> CompiledWasm 'C with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Compile in-memory Tess `source_bytes` to `.wasm` + `.tess-abi.json` in process. |
-| `run` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, $Out: Type, $Rest: Row, body: (fun () -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Execute `body` with `GuestCompiler 'C` discharged in-process by this `libtess` compiler. |
+| `run` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Execute `body` with `GuestCompiler 'C` discharged in-process by this `libtess` compiler. |
 
 ### `MigrationPolicy`
 
@@ -870,7 +870,7 @@ C-ABI symbol names resolved by `NativeReloader` from a `--emit=sharedlib` host m
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.abi_version` | `ptr 'Constant slice U8` | Optional `fun () -> U32` returning the module's ABI contract version. |
+| `.abi_version` | `ptr 'Constant slice U8` | Optional `fun -> U32` returning the module's ABI contract version. |
 | `.on_load` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked on initial load (`0` = ok). |
 | `.on_unload` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked prior to unloading (`0` = ok). |
 | `.on_reload` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque, state_ptr: opt ptr 'C buffer U8, state_len: USize -> I32` invoked after swap (`0` = ok). |
@@ -1111,7 +1111,7 @@ runHostDynLibLoader : fun
     RM: Region
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [DynLibLoader RM, ...Rest])
+    body: (fun -> Out with [DynLibLoader RM, ...Rest])
 -> Out
     with [
         /host/Interop
@@ -1132,7 +1132,7 @@ runNoopMigrationHook : fun
     RM: Region
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ReloadMigrationHook RM, ...Rest])
+    body: (fun -> Out with [ReloadMigrationHook RM, ...Rest])
 -> Out
     with [...Rest]
 ```
@@ -1146,7 +1146,7 @@ runNoopShaderSwapper : fun
     RM: Region
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ShaderPipelineSwapper RM, ...Rest])
+    body: (fun -> Out with [ShaderPipelineSwapper RM, ...Rest])
 -> Out
     with [...Rest]
 ```

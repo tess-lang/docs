@@ -238,34 +238,34 @@ Immediate-mode UI builder effect designed with flat, region-free operations for 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `openBox` | `fun BoxDesc -> ElementId` | Open a container or visual box element and push it onto the active parent stack. |
-| `closeBox` | `fun () -> ()` | Close the topmost open box element on the active parent stack. |
+| `closeBox` | `fun -> ()` | Close the topmost open box element on the active parent stack. |
 | `emitText` | `fun $R: Region, ptr R slice U8, SpanDesc -> ElementId with [/mem/Read R]` | Emit a standalone text leaf or inline span inside the current `.inline_flow` container. |
 | `emitImage` | `fun ImageDesc -> ElementId` | Emit a textured image leaf element. |
 | `emitCustom` | `fun CustomDesc -> ElementId` | Emit a backend-defined custom draw leaf element. |
-| `emitLineBreak` | `fun () -> ()` | Emit an explicit mandatory line break inside the current `.inline_flow` container. |
+| `emitLineBreak` | `fun -> ()` | Emit an explicit mandatory line break inside the current `.inline_flow` container. |
 | `pushIdScope` | `fun U64 -> ()` | Push a keyed scope onto the hierarchical `ElementId` stack (for dynamic loops). |
-| `popIdScope` | `fun () -> ()` | Pop the topmost scope from the `ElementId` stack. |
+| `popIdScope` | `fun -> ()` | Pop the topmost scope from the `ElementId` stack. |
 | `pushDirection` | `fun Direction -> ()` | Push a bidirectional layout direction preference onto the direction stack. |
-| `popDirection` | `fun () -> ()` | Pop the topmost direction preference from the direction stack. |
+| `popDirection` | `fun -> ()` | Pop the topmost direction preference from the direction stack. |
 | `pushStyleSheet` | `fun StyleSheetId -> ()` | Push an active `StyleSheetId` for the enclosed subtree. |
-| `popStyleSheet` | `fun () -> ()` | Pop the topmost `StyleSheetId` from the stylesheet stack. |
+| `popStyleSheet` | `fun -> ()` | Pop the topmost `StyleSheetId` from the stylesheet stack. |
 | `pushClassOverride` | `fun StyleClassId, StylePatch, Bool -> ()` | Push a scoped class override patch for the enclosed subtree. |
-| `popClassOverride` | `fun () -> ()` | Pop the topmost scoped class override. |
+| `popClassOverride` | `fun -> ()` | Pop the topmost scoped class override. |
 | `pushTextStyle` | `fun TextStylePatch -> ()` | Push a sparse inherited `TextStylePatch` for the enclosed subtree. |
-| `popTextStyle` | `fun () -> ()` | Pop the topmost inherited typography override. |
-| `currentDirection` | `fun () -> Direction` | Query the active inherited `Direction` preference. |
-| `currentTextStyle` | `fun () -> TextStyle` | Query the active inherited `TextStyle`. |
+| `popTextStyle` | `fun -> ()` | Pop the topmost inherited typography override. |
+| `currentDirection` | `fun -> Direction` | Query the active inherited `Direction` preference. |
+| `currentTextStyle` | `fun -> TextStyle` | Query the active inherited `TextStyle`. |
 | `resolveClass` | `fun StyleClassId, StateFlags, StylePatch -> ResolvedStyle` | Resolve a style class with state flags and local overrides against the active `StyleSheet` and override stack. |
 | `queryInteraction` | `fun ElementId -> Interaction` | Query previous-frame bounds and current-frame pointer/focus interaction for `id`. |
-| `frameInput` | `fun () -> FrameInput` | Return a copy of the current frame's `FrameInput` snapshot. |
-| `pointerMoved` | `fun () -> Bool` | Return `true` if the pointer moved since the previous frame. |
+| `frameInput` | `fun -> FrameInput` | Return a copy of the current frame's `FrameInput` snapshot. |
+| `pointerMoved` | `fun -> Bool` | Return `true` if the pointer moved since the previous frame. |
 | `consumeEscape` | `fun ElementId -> Bool` | Consume an `Escape` press exclusively for the topmost dismissible overlay `owner_id`. |
 | `setCursor` | `fun CursorShape -> ()` | Request a platform cursor shape hint for this frame. |
 | `copyToClipboard` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Request copying UTF-8 `text` to the host clipboard in `FrameOutput`. |
-| `requestPaste` | `fun () -> ()` | Request host clipboard paste text on the next frame in `FrameOutput`. |
-| `focusedId` | `fun () -> ElementId` | Return the currently focused `ElementId` (`ElementId.none` when unfocused). |
+| `requestPaste` | `fun -> ()` | Request host clipboard paste text on the next frame in `FrameOutput`. |
+| `focusedId` | `fun -> ElementId` | Return the currently focused `ElementId` (`ElementId.none` when unfocused). |
 | `requestFocus` | `fun ElementId, Bool -> ()` | Programmatically move focus to `id` (`via_keyboard` controls keyboard focus-ring visibility). |
-| `releaseFocus` | `fun () -> ()` | Programmatically clear keyboard focus. |
+| `releaseFocus` | `fun -> ()` | Programmatically clear keyboard focus. |
 | `setScrollOffset` | `fun ElementId, F32, F32 -> ()` | Programmatically update persisted scroll offset `(sx, sy)` on scrollable container `id`. |
 | `readStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> Bool with [/mem/Write R]` | Read raw bytes from persistent typed widget state slot `(id, type_hash)` into `dst`. |
 | `writeStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Write raw bytes `src` into persistent typed widget state slot `(id, type_hash)`. |
@@ -1687,15 +1687,15 @@ Standalone region-polymorphic immediate-mode UI runtime context.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> UiContext R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Initialize a `UiContext R` with built-in dark (`sheet_default`) and light (`sheet_light`) themes. |
+| `init` | `fun -> UiContext R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Initialize a `UiContext R` with built-in dark (`sheet_default`) and light (`sheet_light`) themes. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all per-frame arenas, persistent stores, and compiled stylesheets. |
 | `registerStyleSheet` | `fun $Rs: Region, self: ptr Rs (UiContext R), sheet_in: StyleSheet R -> StyleSheetId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a custom `StyleSheet` (compiling if needed) and return its `StyleSheetId`. |
 | `replaceStyleSheet` | `fun $Rs: Region, self: ptr Rs (UiContext R), id: StyleSheetId, sheet_in: StyleSheet R -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Replace an existing compiled `StyleSheet` in place (ideal for live asset hot-reloading). |
 | `queryInteractionFor` | `fun $Rs: Region, self: ptr Rs (UiContext R), id: ElementId -> Interaction with [/mem/Read R, /mem/Read Rs]` | Compute previous-frame bounds and current-frame interaction state for `id`. |
 | `beginFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, Alloc R]` | Begin a new immediate-mode frame: swap hit tables, resolve hover/capture/focus, and reset arenas. |
-| `runUi` | `fun $Rs: Region, self: ptr Rs (UiContext R), $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, TextShaper, Alloc R, ...Rest]` | Execute `body` with `effect Ui` handled by this `UiContext`. |
+| `runUi` | `fun $Rs: Region, self: ptr Rs (UiContext R), $O: Type, $Rest: Row, body: (fun -> O with [Ui, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, TextShaper, Alloc R, ...Rest]` | Execute `body` with `effect Ui` handled by this `UiContext`. |
 | `endFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, TextShaper, Alloc R]` | Finalize the frame: execute the 6-pass layout solver, sweep dead state IDs, and return RenderCommands. |
-| `runFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, TextShaper, Alloc R, ...Rest]` | Run a complete immediate-mode frame (`beginFrame`, `runUi`, `endFrame`) and return the RenderCommand slice. |
+| `runFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput, $O: Type, $Rest: Row, body: (fun -> O with [Ui, ...Rest]) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, TextShaper, Alloc R, ...Rest]` | Run a complete immediate-mode frame (`beginFrame`, `runUi`, `endFrame`) and return the RenderCommand slice. |
 | `shapedGlyphs` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice ShapedGlyph with [/mem/Read R, /mem/Read Rs]` | Return the slice of visual left-to-right `ShapedGlyph`s referenced by this frame's `GlyphRunCmd`s. |
 | `commands` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice RenderCommand with [/mem/Read R, /mem/Read Rs]` | Return the frame's `RenderCommand` slice produced by `endFrame ()`. |
 | `frameOutput` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> FrameOutput with [/mem/Read Rs]` | Return the host output hints (`cursor_shape`, capture flags, clipboard) for the completed frame. |
@@ -2264,7 +2264,7 @@ box : fun
     desc: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2278,7 +2278,7 @@ boxInteract : fun
     desc: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
@@ -2310,7 +2310,7 @@ col : fun
     desc_in: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2346,7 +2346,7 @@ Construct and compile the built-in light theme `StyleSheet`.
 ### `fit`
 
 ```tess
-fit : fun () -> AxisSize
+fit : fun -> AxisSize
 ```
 
 Unconstrained `.fit` axis size.
@@ -2398,7 +2398,7 @@ floating : fun
     fdesc: FloatingDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2413,7 +2413,7 @@ floatingBox : fun
     fdesc: FloatingDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
@@ -2436,7 +2436,7 @@ flow : fun
     desc_in: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2446,7 +2446,7 @@ Open a rich BiDi inline formatting container (`.layout = .inline_flow`).
 ### `grow`
 
 ```tess
-grow : fun () -> AxisSize
+grow : fun -> AxisSize
 ```
 
 Standard `.grow` axis size with weight `1.0`.
@@ -2454,7 +2454,7 @@ Standard `.grow` axis size with weight `1.0`.
 ### `grow2`
 
 ```tess
-grow2 : fun () -> Sizing
+grow2 : fun -> Sizing
 ```
 
 Grow along both axes (`width = grow`, `height = grow`).
@@ -2462,7 +2462,7 @@ Grow along both axes (`width = grow`, `height = grow`).
 ### `growH`
 
 ```tess
-growH : fun () -> Sizing
+growH : fun -> Sizing
 ```
 
 Fit width while growing vertically (`width = fit`, `height = grow`).
@@ -2478,7 +2478,7 @@ growRange : fun min_v: F32, max_v: F32 -> AxisSize
 ### `growW`
 
 ```tess
-growW : fun () -> Sizing
+growW : fun -> Sizing
 ```
 
 Grow horizontally while fitting height (`width = grow`, `height = fit`).
@@ -2530,7 +2530,7 @@ idScope : fun
     key: U64
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2545,7 +2545,7 @@ idScopeStr : fun
     key: ptr R slice U8
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [/mem/Read R, Ui, ...Rest]
 ```
@@ -2567,7 +2567,7 @@ inlineBox : fun
     desc: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2604,7 +2604,7 @@ and the caller's concrete `Alloc Ra`.
 ### `lineBreak`
 
 ```tess
-lineBreak : fun () -> () with [Ui]
+lineBreak : fun -> () with [Ui]
 ```
 
 Emit an explicit mandatory line break inside an `.inline_flow` container.
@@ -2660,7 +2660,7 @@ overrideClass : fun
     patch: StylePatch
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2675,7 +2675,7 @@ overrideClassTree : fun
     patch: StylePatch
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2770,7 +2770,7 @@ row : fun
     desc_in: BoxDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2785,7 +2785,7 @@ scroll : fun
     clip: ClipDesc
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
@@ -2835,7 +2835,7 @@ Construct a `Sizing` pair from explicit `width` and `height` axis policies.
 ### `spacer`
 
 ```tess
-spacer : fun () -> () with [Ui]
+spacer : fun -> () with [Ui]
 ```
 
 Emit a flexible empty spacer growing along both axes.
@@ -2894,7 +2894,7 @@ withDirection : fun
     dir: Direction
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2908,7 +2908,7 @@ withLanguage : fun
     language: OtTag
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2922,7 +2922,7 @@ withStyleSheet : fun
     sheet_id: StyleSheetId
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```
@@ -2936,7 +2936,7 @@ withTextStyle : fun
     patch: TextStylePatch
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
+    body: (fun -> O with [Ui, ...Rest])
 -> O
     with [Ui, ...Rest]
 ```

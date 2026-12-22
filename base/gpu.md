@@ -233,7 +233,7 @@ Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv`.
 ### `storageBarrier`
 
 ```tess
-storageBarrier : fun () -> ()
+storageBarrier : fun -> ()
 ```
 
 Compute storage-buffer memory visibility barrier.
@@ -241,7 +241,7 @@ Compute storage-buffer memory visibility barrier.
 ### `workgroupBarrier`
 
 ```tess
-workgroupBarrier : fun () -> ()
+workgroupBarrier : fun -> ()
 ```
 
 Compute workgroup execution and shared-memory synchronization barrier.

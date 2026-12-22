@@ -4,7 +4,7 @@ Native multi-threading, hardware atomics, futex-backed synchronization primitive
 scoped threads, bounded MPMC channels, and zero-cost compile-time thread affinity.
 
 ```tess
-h = local /thread/spawn (I32 21). fun n: I32 -> I32 with /thread/ThreadEffects.
+h = local /thread/spawn (I32 21) fun n: I32 -> I32 with /thread/ThreadEffects.
     n * 2
 res = h.join ()
 ```
@@ -55,7 +55,7 @@ Functions requiring `Affinity Tag` cannot be called from threads spawned without
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `check` | `fun () -> ()` | Verify that the current thread carries affinity `Tag` (no-op once discharged at thread entry). |
+| `check` | `fun -> ()` | Verify that the current thread carries affinity `Tag` (no-op once discharged at thread entry). |
 
 ## Types
 
@@ -146,7 +146,7 @@ Futex-backed condition variable paired with a `Mutex`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> Condvar` | Create a new condition variable. |
+| `init` | `fun -> Condvar` | Create a new condition variable. |
 | `wait` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T) -> () with [/host/Interop, /mem/Write Rc, /mem/Read Rc, /mem/Read Rm, /mem/Write Rm]` | Atomically release `mutex`, sleep until notified, and re-acquire `mutex` before returning. |
 | `waitTimeout` | `fun $Rc: Region, self: ptr Rc Condvar, $Rm: Region, $T: Type, mutex: ptr Rm (Mutex T), timeout: Duration -> Bool with [/host/Interop, /mem/Write Rc, /mem/Read Rc, /mem/Read Rm, /mem/Write Rm]` | Atomically release `mutex` and wait up to `timeout`; returns `false` if the timeout expired. |
 | `notifyOne` | `fun $R: Region, self: ptr R Condvar -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Wake one thread waiting on this condition variable. |
@@ -217,9 +217,9 @@ One-time thread-safe initialization primitive.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> Once` | Create a new uninitialized `Once` cell. |
+| `init` | `fun -> Once` | Create a new uninitialized `Once` cell. |
 | `isCompleted` | `fun $R: Region, self: ptr R Once -> Bool with [/host/Interop, /mem/Read R]` | Return `true` if initialization has already completed. |
-| `callOnce` | `fun $R: Region, self: ptr R Once, $E: Row, body: (fun () -> () with [...E]) -> () with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Run `body` at most once across all calling threads; concurrent callers wait until completion. |
+| `callOnce` | `fun $R: Region, self: ptr R Once, $E: Row, body: (fun -> () with [...E]) -> () with [/host/Interop, /mem/Write R, /mem/Read R, ...E]` | Run `body` at most once across all calling threads; concurrent callers wait until completion. |
 
 ### `RecvStatus`
 
@@ -335,7 +335,7 @@ Emit a standalone atomic memory fence with the specified ordering.
 ### `availableParallelism`
 
 ```tess
-availableParallelism : fun () -> USize with [/host/Interop]
+availableParallelism : fun -> USize with [/host/Interop]
 ```
 
 Return the number of available logical hardware threads (at least 1).
@@ -343,7 +343,7 @@ Return the number of available logical hardware threads (at least 1).
 ### `currentId`
 
 ```tess
-currentId : fun () -> ThreadId with [/host/Interop]
+currentId : fun -> ThreadId with [/host/Interop]
 ```
 
 Return the current OS thread's unique identifier.
@@ -374,7 +374,7 @@ Wake up to `count` threads parked on `addr`.
 ### `isMainThread`
 
 ```tess
-isMainThread : fun () -> Bool with [/host/Interop]
+isMainThread : fun -> Bool with [/host/Interop]
 ```
 
 Return `true` when executing on the process main OS thread.
@@ -385,7 +385,7 @@ Return `true` when executing on the process main OS thread.
 onMainThread : fun
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Affinity 'Main, ...Rest])
+    body: (fun -> O with [Affinity 'Main, ...Rest])
 -> O
     with [/host/Interop, /ctrl/Err, ...Rest]
 ```
@@ -448,7 +448,7 @@ Spawn a dedicated OS thread that discharges `Affinity Tag` for `entry arg`.
 ### `yieldNow`
 
 ```tess
-yieldNow : fun () -> () with [/host/Interop]
+yieldNow : fun -> () with [/host/Interop]
 ```
 
 Hint the OS scheduler to yield the current thread's time slice.

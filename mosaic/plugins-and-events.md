@@ -25,11 +25,11 @@ public Render = effect [/attr/abi "mosaic.render"].
     setClearColor : fun r: F32, g: F32, b: F32, a: F32 -> ()
     setCamera : fun x: F32, y: F32, zoom: F32 -> ()
     submitQuadRaw : fun q_bytes: ptr $R slice U8 -> () with [/mem/Read R]
-    viewportWidth : fun () -> U32
-    viewportHeight : fun () -> U32
-    atlasImage : fun () -> U32
-    whiteImage : fun () -> U32
-    defaultSampler : fun () -> U32
+    viewportWidth : fun -> U32
+    viewportHeight : fun -> U32
+    atlasImage : fun -> U32
+    whiteImage : fun -> U32
+    defaultSampler : fun -> U32
 ```
 
 Higher-level wrappers (`setClearColor`, `setCamera`, `submitQuad`, `submitRect`, `viewportSize`, `atlasImage`, `whiteImage`, `defaultSampler`) compile to Wasm32 imports in sandboxed builds and to direct `where` handlers (`runRender` and `PluginHost.runAllNative`) in native builds.
@@ -95,7 +95,7 @@ public armorDamage : Ev/StatefulHandlerFn Armor BeforeApplyDamage MyHandles = fu
             _ = Ecs/sdkWrite attacker h.hp_c Health{ .hp = ahp.hp - armor.thorns, .max_hp = ahp.max_hp }
     .continue
 
-public mod_wire = fun () -> () with [Ecs/GroutEcs, Ecs/GroutEvents, /mem/ReadWrite 'Shared, /ctrl/Err].
+public mod_wire = fun -> () with [Ecs/GroutEcs, Ecs/GroutEvents, /mem/ReadWrite 'Shared, /ctrl/Err].
     Ev/resetHandlers ()
     g_handles <- registerHandles ()
     Ev/onWith g_handles.armor_c g_handles.dmg_ev Ev/priority_early @g_handles armorDamage
@@ -138,7 +138,7 @@ eng = Ev/register ()
 g_key_reader <- (Ev/EventReader Ev/KeyEvent).init eng.key
 
 ;; Inside on_tick:
-_ = (@g_key_reader).read. fun ke.
+_ = (@g_key_reader).read fun ke.
     when ke.pressed, ke.key == /grout/window/key_space.
         ;; trigger jump or projectile
         ()

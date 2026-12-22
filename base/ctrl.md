@@ -74,7 +74,7 @@ Standard tail-resumptive mutable state effect.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `get` | `fun () -> Self` | Read the current state value. |
+| `get` | `fun -> Self` | Read the current state value. |
 | `put` | `fun Self -> ()` | Replace the current state value with `v`. |
 
 ### `Unwind`

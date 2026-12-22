@@ -6,7 +6,7 @@ Uses NUL-delimited UTF-8 `argv` packing across the `tess_rt/proc_run_ext` bounda
 (no shell interpolation, executes via `execvp`, portable across native and Wasm32).
 
 ```tess
-(/process/hostProcess 'C).run. fun ().
+(/process/hostProcess 'C).run fun.
     cmd = local (/process/Command 'C).init "echo"
     defer cmd.deinit ()
     cmd.arg "hello"
@@ -164,7 +164,7 @@ Host process runner backed by `tess_rt/proc_run_ext`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostProcess R, $O: Type, $Rest: Row, body: (fun () -> O with [Process R, ...Rest]) -> O with [/host/Interop, /mem/Read R, /mem/Write R, ...Rest]` | Execute `body` with `Process R` backed by the host operating system. |
+| `run` | `fun self: HostProcess R, $O: Type, $Rest: Row, body: (fun -> O with [Process R, ...Rest]) -> O with [/host/Interop, /mem/Read R, /mem/Write R, ...Rest]` | Execute `body` with `Process R` backed by the host operating system. |
 
 ### `MockProcess`
 
@@ -189,13 +189,13 @@ Deterministic in-memory mock process runner for unit testing build and reload pi
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> MockProcess R` | Create a new `MockProcess R` initialized to return exit code `0`. |
+| `init` | `fun -> MockProcess R` | Create a new `MockProcess R` initialized to return exit code `0`. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (MockProcess R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Release all internal capture and recorded-argv buffers. |
 | `setNextExit` | `fun $R2: Region, self: ptr R2 (MockProcess R), code: I32 -> () with [/mem/Write R2]` | Configure the exit code returned by subsequent invocations (sets status to `.ok`). |
 | `setNextStatus` | `fun $R2: Region, self: ptr R2 (MockProcess R), status: ProcessStatus -> () with [/mem/Write R2]` | Configure the launch status returned by subsequent invocations. |
 | `setNextOutput` | `fun $R2: Region, self: ptr R2 (MockProcess R), $RO: Region, out_s: ptr RO slice U8, $RE: Region, err_s: ptr RE slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RO, Alloc R, /mem/Read RE]` | Configure the stdout and stderr payloads returned by subsequent capture calls. |
 | `lastPackedArgv` | `fun $R2: Region, self: ptr R2 (MockProcess R) -> ptr R slice U8 with [/mem/Read R2]` | Return the NUL-packed argv slice recorded from the most recent invocation. |
-| `run` | `fun $R2: Region, self: ptr R2 (MockProcess R), $O: Type, $Rest: Row, body: (fun () -> O with [Process R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Execute `body` with `Process R` handled by this mock runner. |
+| `run` | `fun $R2: Region, self: ptr R2 (MockProcess R), $O: Type, $Rest: Row, body: (fun -> O with [Process R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Execute `body` with `Process R` handled by this mock runner. |
 
 ### `ProcessStatus`
 
@@ -307,7 +307,7 @@ Construct a `HostProcess R` handler targeting region `R`.
 ### `waitAny`
 
 ```tess
-waitAny : fun () -> opt WaitResult with [/host/Interop]
+waitAny : fun -> opt WaitResult with [/host/Interop]
 ```
 
 Wait for any child process to terminate; returns `null` if no children remain.

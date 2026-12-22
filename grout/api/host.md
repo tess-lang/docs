@@ -58,9 +58,9 @@ and both Wasm32 guest and `.tesspack` asset hot reload.
 | `setModManifestJson` | `fun $R: Region, self: ptr R EmbedCompiler, $Rj: Region, json_bytes: ptr Rj slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rj, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Override the embedded `tess.mod` JSON payload for subsequent compilations. |
 | `clearModManifest` | `fun $R: Region, self: ptr R EmbedCompiler -> () with [/mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C]` | Clear any explicit `tess.mod` JSON override. |
 | `compileAssetPack` | `fun $R: Region, self: ptr R EmbedCompiler, $Re: Region, $Rp: Region, $Rf: Region, entries: ptr Re slice struct { .virtual_path: ptr Rp slice U8, .source_path: ptr Rf slice U8 } -> CompileArtifact 'C with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Re, /mem/Read Rp, /mem/Read Rf, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C]` | Compile a `.tesspack` asset bundle in-process from declarative `.asset.tess` and raw asset files. |
-| `runGuestCompiler` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun () -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Discharge `/grout/reload/GuestCompiler 'C` using in-process `/tess/embed/Compiler`. |
-| `runAssetCompiler` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun () -> Out with [AssetCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Discharge `/grout/reload/AssetCompiler 'C` using in-process `/tess/embed/Compiler`. |
-| `run` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun () -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Convenience alias discharging `/grout/reload/GuestCompiler 'C`. |
+| `runGuestCompiler` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Discharge `/grout/reload/GuestCompiler 'C` using in-process `/tess/embed/Compiler`. |
+| `runAssetCompiler` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [AssetCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Discharge `/grout/reload/AssetCompiler 'C` using in-process `/tess/embed/Compiler`. |
+| `run` | `fun $R: Region, self: ptr R EmbedCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, FsRead 'C, ...Rest]` | Convenience alias discharging `/grout/reload/GuestCompiler 'C`. |
 
 ### `ExtraEnvConfigFn`
 
@@ -130,11 +130,11 @@ Zero-overhead native `where` runner composing Layer 2 `GroutEcs`, `GroutEcsSlab`
 | `attachTime` | `fun $R: Region, self: ptr R NativeHostRunner, t: ptr 'C FrameTime -> () with [/mem/Write R]` | Attach `FrameTime` for `runTime` / `runAll`. |
 | `attachInput` | `fun $R: Region, self: ptr R NativeHostRunner, inp: ptr 'C InputState -> () with [/mem/Write R]` | Attach `InputState` for `runInput` / `runAll`. |
 | `setOwnerId` | `fun $R: Region, self: ptr R NativeHostRunner, owner_id: U32 -> () with [/mem/Write R]` | Update the owner ID assigned to newly registered native event handlers. |
-| `runWorld` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun () -> O with [GroutEcs, GroutEcsSlab, ...Rest]) -> O with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge `[GroutEcs, GroutEcsSlab]` directly against `self.world`. |
-| `runEvents` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun () -> O with [GroutEvents, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge `GroutEvents` directly against `self.world`. |
-| `runTime` | `fun $R: Region, self: ptr R NativeHostRunner, $O: Type, $Rest: Row, body: (fun () -> O with [GroutTime, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, ...Rest]` | Discharge `GroutTime` directly against `self.time`. |
-| `runInput` | `fun $R: Region, self: ptr R NativeHostRunner, $O: Type, $Rest: Row, body: (fun () -> O with [GroutInput, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, ...Rest]` | Discharge `GroutInput` directly against `self.input`. |
-| `runAll` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun () -> O with [GroutEcs, GroutEcsSlab, GroutEvents, GroutTime, GroutInput, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge all standard Layer 2 SDK effects (`GroutEcs`, `GroutEcsSlab`, `GroutEvents`, `GroutTime`, `GroutInput`). |
+| `runWorld` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun -> O with [GroutEcs, GroutEcsSlab, ...Rest]) -> O with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge `[GroutEcs, GroutEcsSlab]` directly against `self.world`. |
+| `runEvents` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun -> O with [GroutEvents, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge `GroutEvents` directly against `self.world`. |
+| `runTime` | `fun $R: Region, self: ptr R NativeHostRunner, $O: Type, $Rest: Row, body: (fun -> O with [GroutTime, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, ...Rest]` | Discharge `GroutTime` directly against `self.time`. |
+| `runInput` | `fun $R: Region, self: ptr R NativeHostRunner, $O: Type, $Rest: Row, body: (fun -> O with [GroutInput, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read 'C, ...Rest]` | Discharge `GroutInput` directly against `self.input`. |
+| `runAll` | `fun self: ptr 'C NativeHostRunner, $O: Type, $Rest: Row, body: (fun -> O with [GroutEcs, GroutEcsSlab, GroutEvents, GroutTime, GroutInput, ...Rest]) -> O with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Discharge all standard Layer 2 SDK effects (`GroutEcs`, `GroutEcsSlab`, `GroutEvents`, `GroutTime`, `GroutInput`). |
 
 ### `WasmHandlerBox`
 
@@ -173,7 +173,7 @@ Unified Layer 2 native Wasmtime + ECS + Mod + Asset + Hot-Reload host container.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> WasmHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `WasmHost` with default 16..1024 Wasm pages for the shared `("grout", "ecs")` memory. |
+| `init` | `fun -> WasmHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `WasmHost` with default 16..1024 Wasm pages for the shared `("grout", "ecs")` memory. |
 | `initWithPages` | `fun initial_pages: U32, max_pages: U32 -> WasmHost with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Initialize a `WasmHost` with explicit initial and max Wasm 64 KiB page counts for `("grout", "ecs")`. |
 | `initReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: struct { .poll_interval: Duration = Duration.fromMs 250, .debounce_window: Duration = /op/convert Duration 0, .migration_policy: struct { .allow_field_addition: Bool = true, .allow_field_removal: Bool = true, .allow_field_reorder: Bool = true, .allow_numeric_widening: Bool = true, .allow_int_to_float_widening: Bool = true, .reset_incompatible_to_default: Bool = false } = struct { .allow_field_addition: Bool = true, .allow_field_removal: Bool = true, .allow_field_reorder: Bool = true, .allow_numeric_widening: Bool = true, .allow_int_to_float_widening: Bool = true, .reset_incompatible_to_default: Bool = false } { .allow_field_addition: true, .allow_field_removal: true, .allow_field_reorder: true, .allow_numeric_widening: true, .allow_int_to_float_widening: true, .reset_incompatible_to_default: false }, .dev_mode: Bool = true } -> ptr 'C (GuestReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/GuestReloader 'C` using ambient `/time/Clock`. |
 | `initAssetReloader` | `fun $R: Region, self: ptr R WasmHost, cfg: struct { .poll_interval: Duration = Duration.fromMs 400, .debounce_window: Duration = /op/convert Duration 0 } -> ptr 'C (AssetReloader 'C) with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Clock]` | Initialize the attached `/grout/reload/AssetReloader 'C` using ambient `/time/Clock`. |
@@ -318,7 +318,7 @@ Version tag of the `/grout/host` module contract.
 ### `baseModPolicy`
 
 ```tess
-baseModPolicy : fun () -> PolicySpec 'C
+baseModPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 
@@ -343,7 +343,7 @@ Configure a Layer 1 `EnvBuilder 'C` for standard Layer 2 capabilities plus any `
 ### `fullHostPolicy`
 
 ```tess
-fullHostPolicy : fun () -> PolicySpec 'C
+fullHostPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 
@@ -352,7 +352,7 @@ Build a `/ext/PolicySpec 'C` granting all standard Layer 2 capabilities (ECS, ev
 ### `inputModPolicy`
 
 ```tess
-inputModPolicy : fun () -> PolicySpec 'C
+inputModPolicy : fun -> PolicySpec 'C
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
 ```
 
@@ -392,7 +392,7 @@ runGuestSwapBackend : fun
     orch: ptr 'C (ModOrchestrator 'C)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GuestSwapBackend 'C, ...Rest])
+    body: (fun -> Out with [GuestSwapBackend 'C, ...Rest])
 -> Out
     with [
         /host/Interop
@@ -415,7 +415,7 @@ runModWasmBackend : fun
     hctx: ptr 'C WasmHostContext
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ModWasmBackend 'C, ...Rest])
+    body: (fun -> Out with [ModWasmBackend 'C, ...Rest])
 -> Out
     with [
         /host/Interop

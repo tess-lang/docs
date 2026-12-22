@@ -445,7 +445,7 @@ and `after` interceptors ordered by `(dep_rank, priority, reg_seq)` with owner-s
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> HookRegistry R` | Initialize an empty hook registry. |
+| `init` | `fun -> HookRegistry R` | Initialize an empty hook registry. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (HookRegistry R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all hook points, registered entries (invoking owned context destructors), and active frames. |
 | `definePoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: ptr Rn slice U8, in_size: U32, out_size: U32 -> HookPointId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rn, Alloc R]` | Define (or look up an existing) named hook point with raw byte payload sizes `in_size` and `out_size`. |
 | `findPoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: ptr Rn slice U8 -> opt HookPointId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a defined hook point ID by name, or `null`. |
@@ -619,7 +619,7 @@ Pure-Tess declarative capability, memory, signature, and type layout policy spec
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> PolicySpec R` | Create an empty default-deny policy specification. |
+| `init` | `fun -> PolicySpec R` | Create an empty default-deny policy specification. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (PolicySpec R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all memory owned by this policy specification. |
 | `findCapRule` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8 -> opt ptr R (CapRule R) with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Find an existing capability rule for `abi_name`, or `null`. |
 | `setCapPolicy` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8, policy: CapPolicy, $Rr: Region, reason: ptr Rr slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R, /mem/Read Rr]` | Set or replace the `CapPolicy` rule for capability `abi_name`. |

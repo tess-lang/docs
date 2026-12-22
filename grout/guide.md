@@ -100,7 +100,7 @@ Position = struct { .x: F32 = 0.0, .y: F32 = 0.0 }
 Velocity = struct { .dx: F32 = 0.0, .dy: F32 = 0.0 }
 SimConfig = struct { .gravity: F32 = -9.8 }
 
-stepSimulation = fun () -> () with [/mem/ReadWrite 'C, /mem/Alloc 'C, /ctrl/Err].
+stepSimulation = fun -> () with [/mem/ReadWrite 'C, /mem/Alloc 'C, /ctrl/Err].
     world = local (ecs/World 'C 'C).init ()
     defer (world.deinit () catch ())
 
@@ -116,7 +116,7 @@ stepSimulation = fun () -> () with [/mem/ReadWrite 'C, /mem/Alloc 'C, /ctrl/Err]
     world.flush ()
 
     ;; Zero-copy batch iteration over dense RSlab SoA columns
-    world.query2 c_pos c_vel. fun ents, positions, velocities.
+    world.query2 c_pos c_vel fun ents, positions, velocities.
         i = local USize 0
         while i < ents.len.
             positions[i].x <- positions[i].x + velocities[i].dx

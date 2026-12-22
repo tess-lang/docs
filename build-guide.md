@@ -388,7 +388,7 @@ For untrusted third-party packages or strict hermetic builds, `tess build --sand
 In sandboxed mode, scripts export:
 
 ```tess noplay
-public build = fun () -> () with /build/BuildEffects.
+public build = fun -> () with /build/BuildEffects.
     src = /build/readInput "assets/shader.glsl"
     /build/log "Embedding shader asset..."
     /build/writeArtifact "gen/shader_copy.glsl" src

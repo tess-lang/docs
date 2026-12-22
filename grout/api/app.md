@@ -46,10 +46,10 @@ Compiler-lowered boundary effect (`"grout.time"`) exposing frame timing to mods 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deltaSeconds` | `fun () -> F32` | Return the current frame delta time in seconds. |
-| `elapsedSeconds` | `fun () -> F64` | Return total accumulated elapsed time in seconds since host startup. |
-| `frameNumber` | `fun () -> U64` | Return the current monotonic frame counter. |
-| `nowNs` | `fun () -> I64` | Return the current monotonic frame timestamp truncated to signed 64-bit nanoseconds. |
+| `deltaSeconds` | `fun -> F32` | Return the current frame delta time in seconds. |
+| `elapsedSeconds` | `fun -> F64` | Return total accumulated elapsed time in seconds since host startup. |
+| `frameNumber` | `fun -> U64` | Return the current monotonic frame counter. |
+| `nowNs` | `fun -> I64` | Return the current monotonic frame timestamp truncated to signed 64-bit nanoseconds. |
 
 ## Types
 
@@ -362,7 +362,7 @@ Canonical hook point name for the application startup schedule.
 ### `deltaSeconds`
 
 ```tess
-deltaSeconds : fun () -> F32 with [GroutTime]
+deltaSeconds : fun -> F32 with [GroutTime]
 ```
 
 Return the current frame delta time in seconds via `GroutTime`.
@@ -370,7 +370,7 @@ Return the current frame delta time in seconds via `GroutTime`.
 ### `elapsedSeconds`
 
 ```tess
-elapsedSeconds : fun () -> F64 with [GroutTime]
+elapsedSeconds : fun -> F64 with [GroutTime]
 ```
 
 Return total accumulated elapsed time in seconds via `GroutTime`.
@@ -378,7 +378,7 @@ Return total accumulated elapsed time in seconds via `GroutTime`.
 ### `frameNumber`
 
 ```tess
-frameNumber : fun () -> U64 with [GroutTime]
+frameNumber : fun -> U64 with [GroutTime]
 ```
 
 Return the current monotonic frame counter via `GroutTime`.
@@ -386,7 +386,7 @@ Return the current monotonic frame counter via `GroutTime`.
 ### `nowNs`
 
 ```tess
-nowNs : fun () -> I64 with [GroutTime]
+nowNs : fun -> I64 with [GroutTime]
 ```
 
 Return the current monotonic frame timestamp in nanoseconds via `GroutTime`.
@@ -399,7 +399,7 @@ runWithFrameTime : fun
     time: ptr Rt FrameTime
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutTime, ...Rest])
+    body: (fun -> Out with [GroutTime, ...Rest])
 -> Out
     with [/mem/Read Rt, ...Rest]
 ```

@@ -108,8 +108,8 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `destroyPipeline` | `fun PipelineHandle -> ()` | Release a render or compute pipeline handle. |
 | `createBindGroup` | `fun U32, $R: Region, ptr R slice BindEntry -> BindGroupHandle with [/mem/Read R]` | Create a descriptor set / bind group at `set_index` with `entries`. |
 | `destroyBindGroup` | `fun BindGroupHandle -> ()` | Release a bind group handle. |
-| `surfaceWidth` | `fun () -> U32` | Return the current presentation surface width in physical pixels. |
-| `surfaceHeight` | `fun () -> U32` | Return the current presentation surface height in physical pixels. |
+| `surfaceWidth` | `fun -> U32` | Return the current presentation surface width in physical pixels. |
+| `surfaceHeight` | `fun -> U32` | Return the current presentation surface height in physical pixels. |
 | `beginRenderPass` | `fun RenderPassDesc -> ()` | Open a render pass targeting `desc.target` (or the swapchain when `TextureHandle.swapchain`). |
 | `setPipeline` | `fun PipelineHandle -> ()` | Bind `pipeline` inside the active render or compute pass. |
 | `setBindGroup` | `fun U32, BindGroupHandle -> ()` | Bind `group` to descriptor set / `@group(set_index)` inside the active pass. |
@@ -117,10 +117,10 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `setVertexBuffer` | `fun U32, BufferHandle, U32 -> ()` | Bind vertex buffer `buffer` at input `slot` starting at byte `offset`. |
 | `setScissorRect` | `fun U32, U32, U32, U32 -> ()` | Restrict fragment rasterization to physical pixel rectangle `(x, y, width, height)` inside the active render pass. |
 | `draw` | `fun U32, U32, U32, U32 -> ()` | Issue a non-indexed instanced draw call inside the active render pass. |
-| `endRenderPass` | `fun () -> ()` | Close the active render pass. |
-| `beginComputePass` | `fun () -> ()` | Open a compute pass. |
+| `endRenderPass` | `fun -> ()` | Close the active render pass. |
+| `beginComputePass` | `fun -> ()` | Open a compute pass. |
 | `dispatch` | `fun U32, U32, U32 -> ()` | Dispatch `(workgroups_x, workgroups_y, workgroups_z)` compute workgroups inside the active compute pass. |
-| `endComputePass` | `fun () -> ()` | Close the active compute pass. |
+| `endComputePass` | `fun -> ()` | Close the active compute pass. |
 
 ## Types
 
@@ -1056,7 +1056,7 @@ runPluginHost : fun
     window: ptr Rwin WindowState
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEcs, GroutGfx, GroutWindow, GroutInput, ...Rest])
+    body: (fun -> Out with [/ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, GroutEcs, GroutGfx, GroutWindow, GroutInput, ...Rest])
 -> Out
     with [
         /ctrl/Err
@@ -1087,7 +1087,7 @@ runRecorderShaderSwapper : fun
     rec: ptr Rr (GfxRecorder RM)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ShaderPipelineSwapper RM, ...Rest])
+    body: (fun -> Out with [ShaderPipelineSwapper RM, ...Rest])
 -> Out
     with [
         /ctrl/Err
@@ -1112,7 +1112,7 @@ runWithGfxRecorder : fun
     rec: ptr Rr (GfxRecorder RM)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutGfx, ...Rest])
+    body: (fun -> Out with [GroutGfx, ...Rest])
 -> Out
     with [
         /ctrl/Err
@@ -1133,7 +1133,7 @@ Discharge `GroutGfx` against a freestanding `GfxRecorder RM` via a zero-overhead
 withComputePass : fun
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutGfx, ...Rest])
+    body: (fun -> Out with [GroutGfx, ...Rest])
 -> Out
     with [GroutGfx, ...Rest]
 ```
@@ -1147,7 +1147,7 @@ withRenderPass : fun
     desc: RenderPassDesc
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutGfx, ...Rest])
+    body: (fun -> Out with [GroutGfx, ...Rest])
 -> Out
     with [GroutGfx, ...Rest]
 ```

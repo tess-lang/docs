@@ -58,7 +58,7 @@ Once built, run or compile files across targets directly from the CLI:
     - `--release-fast`: `.unchecked` (overflow/bounds/unreachable become UB), maximum optimization, `--debug-info=none` (zero debug overhead; override with `-g` / `--debug-info=line|full` or strip with `--strip`)
 * **Built-in tests:**
     > ```tess
-    > test math_basics = fun () -> () with [/ctrl/Err].
+    > test math_basics = fun -> () with [/ctrl/Err].
     >     /testing/expect. 2 + 2 == 4
     >     /testing/expectEqual (I32 9) (3 * 3)
     > ```
@@ -157,7 +157,7 @@ Tess uses byte-adjacency (`L` = touches left, `R` = touches right) to disambigua
 > bump = fun p: ptr $R I32 -> () with [/mem/ReadWrite R].
 >     p.* <- p.* + 1
 >
-> test places_and_regions = fun () -> () with [/ctrl/Err].
+> test places_and_regions = fun -> () with [/ctrl/Err].
 >     result: I32 = :'Scratch do
 >         x = local I32 10
 >         y = x               ;; pure place alias
@@ -255,16 +255,16 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
         >     g y
         > ```
         > is equivalent to `f (do g x; g y)` (`g x` discards its value and accumulates effects; `g y` is the argument).
-* **Function definitions:** Omit outer parens around parameter lists; use `()` only for zero-arg functions:
+* **Function definitions:** Omit outer parens around parameter lists, omit `()` on zero-arg functions/types (`fun.`, `fun -> Ret`, `fun with [...]`), and juxtapose trailing closures directly (`withHeap fun.`, `f a fun x. x + 1`):
     > ```tess
     > add = fun a: I32, b: I32 -> I32. a + b
-    > greet = fun () -> () with [/host/Interop]. /io/stdout.println "hi"
+    > greet = fun -> () with [/host/Interop]. /io/stdout.println "hi"
     > double = fun x. x * 2    ;; inferred when checked against expected Pi type
     > ```
 * **Compile-time & implicit parameters:**
     - Comptime-only kinds (`Type`, `Region`, `Row`, `Attr`, `Place R T`) are implicitly `erase` (explicit at call sites, specialized & erased before runtime)
     - `erase n: U32` forces a runtime-representable parameter to be explicit and compile-time-only
-    - **Inline `$` binders (idiomatic):** Prefix an implicit parameter's **first** occurrence with `$` (`ptr $R slice $T`, `opt $T`, `ptr $Rx (Ctx $Rd Rx)`, `fun () -> $O with [Clock, ...$Rest]`, `instance Format (ptr $R slice U8)`). Its kind (`Region`, `Type`, `Row`, `Nat`, etc.) is inferred from position and hoisted automatically; subsequent uses in the signature, `with` clause, and body reference `R`/`T`/`Rest` bare (writing `$R` twice binds two distinct parameters).
+    - **Inline `$` binders (idiomatic):** Prefix an implicit parameter's **first** occurrence with `$` (`ptr $R slice $T`, `opt $T`, `ptr $Rx (Ctx $Rd Rx)`, `fun -> $O with [Clock, ...$Rest]`, `instance Format (ptr $R slice U8)`). Its kind (`Region`, `Type`, `Row`, `Nat`, etc.) is inferred from position and hoisted automatically; subsequent uses in the signature, `with` clause, and body reference `R`/`T`/`Rest` bare (writing `$R` twice binds two distinct parameters).
     - Leading `$T: Type` / `infer T: Type` and parenthesized `(R: Region)` remain valid when you want an explicit kind annotation or upfront binder.
     - Inline constraints: `fun x: (T: impl /ops/Add) -> T. x + x`, refined `impl /ops/Add { .Result = Self }`, row-subsumed `impl /io/Format { .Effects <= [/mem/Read R] }`, multi-bound `impl [/io/Format, /ops/Eq]`, or structural `impl { .len: fun Self -> USize }`
     - Functional constraints in `with [...]`: associated type equality (`(/ops/Add T).Result == T`), row subsumption (`(/io/Format T).Effects <= [/mem/Read R]`), compile-time `Bool` predicates (`N > 0`, `2 * (N + 1) >= 2`, `/math/isPowerOfTwo N` — automatically entailed via sound `I256` interval arithmetic and linear-difference cancellation over variable types and active predicates), and mapped packs (`...(/refl/mapRow (/refl/fields T) (fun f. /ops/Eq f.ty))`)
@@ -347,9 +347,9 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
 
 > ```tess
 > Counter = effect.
->     next : fun () -> U32
+>     next : fun -> U32
 >
-> runCounter = fun f: fun () -> U32 with [Counter] -> U32.
+> runCounter = fun f: fun -> U32 with [Counter] -> U32.
 >     n = local U32 0
 >     do f () where
 >         Counter.next () => do
@@ -445,7 +445,7 @@ Unlike GCC/Rust string-list inline assembly, Tess inline assembly takes an expli
 >
 > ;; Multiple outputs return a struct whose fields match `.outputs` keys
 > RdtscPair = struct { .lo: U64, .hi: U64 }
-> rdtsc = fun () -> RdtscPair with [/unsafe/Transmute].
+> rdtsc = fun -> RdtscPair with [/unsafe/Transmute].
 >     /unsafe/asm RdtscPair {
 >         .template = "rdtsc"
 >         .outputs = { .lo = "=rax", .hi = "=rdx" }
@@ -468,7 +468,7 @@ Unlike GCC/Rust string-list inline assembly, Tess inline assembly takes an expli
 
 * **Naked functions:** Add `/attr/naked` to a function's `with [...]` row to omit the compiler prologue and epilogue. The body must be `/unsafe/asm` (or `if /comptime/...` branches selecting `/unsafe/asm`) and cannot declare `.inputs` or `.outputs` — parameters and return values live directly in the target ABI registers:
     > ```tess noplay
-    > entryStub = external "c"/"my_entry" fun () -> () with [/attr/naked, /unsafe/Transmute].
+    > entryStub = external "c"/"my_entry" fun -> () with [/attr/naked, /unsafe/Transmute].
     >     /unsafe/asm () {
     >         .template = "xor rbp, rbp; mov rdi, r12; call {tramp}; ud2"
     >         .symbols = { .tramp = "my_trampoline" }

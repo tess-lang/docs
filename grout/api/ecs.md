@@ -189,12 +189,12 @@ Compiler-lowered boundary effect (`"grout.ecs"`) exposing portable multi-world E
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `activeWorld` | `fun () -> WorldId` | Return the `WorldId` of the active simulation world bound to this execution context. |
+| `activeWorld` | `fun -> WorldId` | Return the `WorldId` of the active simulation world bound to this execution context. |
 | `registerComponent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> ComponentId with [/mem/Read R]` | Register a portable component type by stable name and layout metadata. |
 | `registerResource` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> ResourceId with [/mem/Read R]` | Register a portable singleton resource type by stable name and layout metadata. |
 | `registerEvent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> EventId with [/mem/Read R]` | Register a portable event payload type by stable name and layout metadata. |
 | `registerRelation` | `fun $R: Region, ptr R slice U8, RelationKind -> Relation with [/mem/Read R]` | Register a named entity-to-entity relationship. |
-| `spawn` | `fun () -> EntityId` | Reserve a fresh `EntityId` and stage its spawn. |
+| `spawn` | `fun -> EntityId` | Reserve a fresh `EntityId` and stage its spawn. |
 | `despawn` | `fun EntityId -> ()` | Stage despawning entity `e`. |
 | `addRaw` | `fun EntityId, ComponentId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Stage adding or upserting raw component bytes for `cid` on entity `e`. |
 | `removeRaw` | `fun EntityId, ComponentId -> ()` | Stage removing component `cid` from entity `e`. |
@@ -212,9 +212,9 @@ Compiler-lowered boundary effect (`"grout.ecs"`) exposing portable multi-world E
 | `unlinkAll` | `fun EntityId, Relation -> ()` | Stage removing all outgoing edges `(src, rel, *)`. |
 | `targetOf` | `fun EntityId, Relation -> opt EntityId` | Return the exclusive or first target of `(src, rel)`. |
 | `hasEdge` | `fun EntityId, Relation, EntityId -> Bool` | Return `true` when edge `src --rel--> dst` exists. |
-| `flush` | `fun () -> ()` | Flush all staged commands atomically. |
+| `flush` | `fun -> ()` | Flush all staged commands atomically. |
 | `isAlive` | `fun EntityId -> Bool` | Return `true` when entity `e` is alive. |
-| `entityCount` | `fun () -> U32` | Return the number of alive entities in the active world. |
+| `entityCount` | `fun -> U32` | Return the number of alive entities in the active world. |
 | `queryBegin` | `fun QuerySpec -> U32` | Begin iterating matching archetype chunks for `spec`, returning an opaque cursor handle. |
 | `queryNext` | `fun U32 -> opt ChunkDesc` | Advance query cursor `qh` and return the next non-empty `ChunkDesc`, or `null` when done. |
 | `queryEnd` | `fun U32 -> ()` | Release query cursor `qh`. |
@@ -233,7 +233,7 @@ native host slab base pointer inside native builds.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `slabBaseAddr` | `fun () -> U64` | Return the raw byte-0 address of the active ECS slab (`0` in Wasm32 guests). |
+| `slabBaseAddr` | `fun -> U64` | Return the raw byte-0 address of the active ECS slab (`0` in Wasm32 guests). |
 
 ### `GroutEvents`
 
@@ -330,7 +330,7 @@ Collection of all archetypes belonging to one `World RM RSlab`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> ArchetypeStore RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize with archetype `0` representing the empty signature `[]`. |
+| `init` | `fun -> ArchetypeStore RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize with archetype `0` representing the empty signature `[]`. |
 | `deinit` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RMem]` | Release every archetype's slab allocations and metadata structures. |
 | `len` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab) -> U32 with [/mem/Read R]` | Return the number of stored archetypes (including the empty archetype `0`). |
 | `getPtr` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), id: ArchetypeId -> ptr RM (Archetype RM RSlab) with [/mem/Read R]` | Borrow a mutable pointer to archetype `id`. |
@@ -712,7 +712,7 @@ Archetype-cached synchronous hierarchical event bus, global handlers, and queued
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> EventBus RM RSlab` | Initialize an empty `EventBus` (scratch buffers allocate lazily on first dispatch). |
+| `init` | `fun -> EventBus RM RSlab` | Initialize an empty `EventBus` (scratch buffers allocate lazily on first dispatch). |
 | `deinit` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all handler tables, queued event buffers, and scratch buffers. |
 | `handlerCount` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> U32 with [/mem/Read R]` | Return total registered component handler slots. |
 | `globalHandlerCount` | `fun $R: Region, self: ptr R (EventBus RM RSlab) -> U32 with [/mem/Read R]` | Return total registered global handler slots. |
@@ -1065,7 +1065,7 @@ Host/App Meta-World parameterized by region `RM` (backed by `World RM RM`).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> MetaWorld RM with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize a new `MetaWorld` with `WorldId.meta_world` and all standard components and relations registered. |
+| `init` | `fun -> MetaWorld RM with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize a new `MetaWorld` with `WorldId.meta_world` and all standard components and relations registered. |
 | `deinit` | `fun $R: Region, self: ptr R (MetaWorld RM) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all Meta-World storage. |
 | `worldPtr` | `fun $R: Region, self: ptr R (MetaWorld RM) -> ptr R (World RM RM) with [/mem/Read R]` | Borrow the underlying `World RM RM` for direct queries, commands, and resources. |
 | `flush` | `fun $R: Region, self: ptr R (MetaWorld RM) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Apply staged commands in the Meta-World. |
@@ -1148,7 +1148,7 @@ Propagation policy attached to every `World.fire` / `EventContext.fire` call.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `selfOnly` | `fun () -> Propagation` | Construct a propagation policy targeting only the origin entity. |
+| `selfOnly` | `fun -> Propagation` | Construct a propagation policy targeting only the origin entity. |
 | `cascadeDown1` | `fun r0: Relation -> Propagation` | Construct a downward cascade policy over one relationship. |
 | `cascadeDown2` | `fun r0: Relation, r1: Relation -> Propagation` | Construct a downward cascade policy over two relationships. |
 | `cascadeDown` | `fun $R: Region, rels: ptr R slice Relation -> Propagation with [/ctrl/Err, /mem/Read R]` | Construct a downward cascade policy over up to 8 relationships. |
@@ -1908,7 +1908,7 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `EventCtx` | `EventContext @0.0 @0.1` |  |
 | `ErasedHandlerFn` | `ptr 'Constant (fun ptr @1.0 (EventContext @1.0 @1.1), EntityId, opt ptr @1.1 Opaque, ptr @1.0 Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read @1.0, /mem/Write @1.0, /mem/Read @1.1, /mem/Write @1.1])` |  |
 | `SlabType` | `SlabAllocator @0.0 @0.1` |  |
-| `init` | `fun () -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with default `WorldId.sim_first` and an owned 64 KiB slab. |
+| `init` | `fun -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with default `WorldId.sim_first` and an owned 64 KiB slab. |
 | `initWithId` | `fun world_id: WorldId -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with an explicit `world_id` and an owned 64 KiB slab. |
 | `initWithCapacity` | `fun world_id: WorldId, initial_bytes: U32 -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with an owned growable `RSlab` slab of `initial_bytes`. |
 | `initWithBuffer` | `fun world_id: WorldId, buf: ptr RSlab slice U8 -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a `World` backed by an external `RSlab` linear memory slice. |
@@ -2369,7 +2369,7 @@ Convert a 32-bit slab offset relative to `base` into a typed zero-copy pointer.
 ### `resetSdkHandlers`
 
 ```tess
-resetSdkHandlers : fun () -> () with [/mem/Read 'Shared, /mem/Write 'Shared]
+resetSdkHandlers : fun -> () with [/mem/Read 'Shared, /mem/Write 'Shared]
 ```
 
 Clear all local event dispatch slots (used on Wasm reload or fresh native test setup).
@@ -2385,7 +2385,7 @@ runEventsWithWorld : fun
     owner_id: U32
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutEvents, ...Rest])
+    body: (fun -> Out with [GroutEvents, ...Rest])
 -> Out
     with [
         /host/Interop
@@ -2414,7 +2414,7 @@ runSlabWithWorld : fun
     world: ptr Rw (World RM RSlab)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutEcsSlab, ...Rest])
+    body: (fun -> Out with [GroutEcsSlab, ...Rest])
 -> Out
     with [/ctrl/Err, /mem/Read Rw, /mem/Read RM, ...Rest]
 ```
@@ -2431,7 +2431,7 @@ runWithWorld : fun
     world: ptr Rw (World RM RSlab)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutEcs, ...Rest])
+    body: (fun -> Out with [GroutEcs, ...Rest])
 -> Out
     with [
         /ctrl/Err
@@ -2457,7 +2457,7 @@ runWithWorldAndSlab : fun
     world: ptr Rw (World RM RSlab)
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutEcs, GroutEcsSlab, ...Rest])
+    body: (fun -> Out with [GroutEcs, GroutEcsSlab, ...Rest])
 -> Out
     with [
         /ctrl/Err
@@ -2510,7 +2510,7 @@ Stage despawning entity `e` through `GroutEcs`.
 ### `sdkEntityCount`
 
 ```tess
-sdkEntityCount : fun () -> U32 with [GroutEcs]
+sdkEntityCount : fun -> U32 with [GroutEcs]
 ```
 
 Return the number of alive entities in the active world through `GroutEcs`.
@@ -2563,7 +2563,7 @@ Synchronously fire a typed event `ev` on `target` only (`Propagation.selfOnly ()
 ### `sdkFlush`
 
 ```tess
-sdkFlush : fun () -> () with [GroutEcs]
+sdkFlush : fun -> () with [GroutEcs]
 ```
 
 Flush all staged commands atomically through `GroutEcs`.
@@ -3045,7 +3045,7 @@ Enqueue a typed event `value` onto the double-buffered channel for `ev`.
 ### `sdkSpawn`
 
 ```tess
-sdkSpawn : fun () -> EntityId with [GroutEcs]
+sdkSpawn : fun -> EntityId with [GroutEcs]
 ```
 
 Reserve and stage spawning a fresh `EntityId` through `GroutEcs`.
@@ -3112,7 +3112,7 @@ Serialize `world` into a self-describing `"KITWORLD"` binary snapshot appended t
 ### `slabBase`
 
 ```tess
-slabBase : fun () -> ptr EcsMem buffer U8 with [GroutEcsSlab]
+slabBase : fun -> ptr EcsMem buffer U8 with [GroutEcsSlab]
 ```
 
 Return a raw buffer pointer to byte 0 of the shared `EcsMem` slab.

@@ -9,7 +9,7 @@ demo = fun R: Region -> () with [/mem/ReadWrite R, /mem/Alloc R, /ctrl/Err].
     vfs = local (/fs/MemoryFs R).empty
     defer vfs.deinit ()
     vfs.putFile "hello.txt" "world" 1
-    data = vfs.runRead. fun (). /fs/readFile R "hello.txt"
+    data = vfs.runRead fun. /fs/readFile R "hello.txt"
     defer when data.len > 0. /mem/free data
     /testing/expect. /str/eql data "world"
 ```
@@ -173,7 +173,7 @@ Streaming read-only file handle backed by ambient `FsRead R`.
 | `read` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
 | `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
 | `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
-| `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
+| `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
 
 ### `FileStat`
 
@@ -215,7 +215,7 @@ Streaming write-only file handle backed by ambient `FsWrite R`.
 | `writeFrom` | `fun self: FileWriter R, data: ptr R slice U8 -> USize with [/ctrl/Err, /mem/Read R, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
 | `write` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
 | `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
-| `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
+| `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
 
 ### `FsStatus`
 
@@ -255,7 +255,7 @@ Host filesystem read-only handler backed by `tess_rt/fs_*` across any region `R`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostFsRead R, $O: Type, $Rest: Row, body: (fun () -> O with [FsRead R, ...Rest]) -> O with [/host/Interop, /mem/Write R, ...Rest]` | Execute `body` with `FsRead R` discharged against the host filesystem. |
+| `run` | `fun self: HostFsRead R, $O: Type, $Rest: Row, body: (fun -> O with [FsRead R, ...Rest]) -> O with [/host/Interop, /mem/Write R, ...Rest]` | Execute `body` with `FsRead R` discharged against the host filesystem. |
 
 ### `HostFsWrite`
 
@@ -269,7 +269,7 @@ Host filesystem write-only handler backed by `tess_rt/fs_*` across any region `R
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostFsWrite R, $O: Type, $Rest: Row, body: (fun () -> O with [FsWrite R, ...Rest]) -> O with [/host/Interop, /mem/Read R, ...Rest]` | Execute `body` with `FsWrite R` discharged against the host filesystem. |
+| `run` | `fun self: HostFsWrite R, $O: Type, $Rest: Row, body: (fun -> O with [FsWrite R, ...Rest]) -> O with [/host/Interop, /mem/Read R, ...Rest]` | Execute `body` with `FsWrite R` discharged against the host filesystem. |
 
 ### `MemoryFs`
 
@@ -296,8 +296,8 @@ In-memory virtual filesystem (`MemoryFs R`) providing separate read-only and wri
 | `findEntry` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8 -> opt USize with [/mem/Read R, /mem/Read R2, /mem/Read RP]` | Return the entry index for live file `path`, or `null` if not found. |
 | `putFile` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8, $RD: Region, data: ptr RD slice U8, mtime_ns: I128 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RP, Alloc R, /mem/Read RD]` | Insert or overwrite virtual file `path` with `data` and modification timestamp `mtime_ns`. |
 | `allocSlot` | `fun $R2: Region, self: ptr R2 (MemoryFs R), entry_idx: USize, is_write: Bool -> opt Handle with [/mem/Write R2, /mem/Read R2]` | Allocate a free open-handle slot for `entry_idx`, returning `null` if all 16 slots are in use. |
-| `runRead` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsRead R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge read-only `FsRead R` against this in-memory filesystem. |
-| `runWrite` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun () -> O with [FsWrite R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Discharge write-only `FsWrite R` against this in-memory filesystem. |
+| `runRead` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun -> O with [FsRead R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge read-only `FsRead R` against this in-memory filesystem. |
+| `runWrite` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun -> O with [FsWrite R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Discharge write-only `FsWrite R` against this in-memory filesystem. |
 
 ### `OpenResult`
 

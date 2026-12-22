@@ -143,7 +143,7 @@ Materialized owned buffers for the embedded default bitmap font (`128x48` R8 atl
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `build` | `fun () -> DefaultFontStorage R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Build the embedded default bitmap font atlas in region `R`. |
+| `build` | `fun -> DefaultFontStorage R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Build the embedded default bitmap font atlas in region `R`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (DefaultFontStorage R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned atlas and glyph storage. |
 | `asBakedFont` | `fun $Rs: Region, self: ptr Rs (DefaultFontStorage R) -> BakedFont R with [/mem/Read Rs]` | Return a `BakedFont R` view borrowing this storage. |
 

@@ -41,9 +41,9 @@ To overlap CPU command recording with GPU execution, Mosaic keeps `max_in_flight
 - **Scoped dynamic rendering:**
 
 ```tess noplay
-cmd.withRendering target clear_color. fun ().
+cmd.withRendering target clear_color fun.
     cmd.setViewportAndScissor target.extent
-    cmd.withPipeline (@pipeline). fun bound.
+    cmd.withPipeline (@pipeline) fun bound.
         bound.pushConstants PushConstants2D{
             .instances = inst_ptr
             .camera = cam_ptr

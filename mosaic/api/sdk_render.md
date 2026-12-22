@@ -36,11 +36,11 @@ Compiler-lowered boundary effect (`"mosaic.render"`) for 2D batched quad renderi
 | `setClearColor` | `fun F32, F32, F32, F32 -> ()` |  |
 | `setCamera` | `fun F32, F32, F32 -> ()` |  |
 | `submitQuadRaw` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
-| `viewportWidth` | `fun () -> U32` |  |
-| `viewportHeight` | `fun () -> U32` |  |
-| `atlasImage` | `fun () -> U32` |  |
-| `whiteImage` | `fun () -> U32` |  |
-| `defaultSampler` | `fun () -> U32` |  |
+| `viewportWidth` | `fun -> U32` |  |
+| `viewportHeight` | `fun -> U32` |  |
+| `atlasImage` | `fun -> U32` |  |
+| `whiteImage` | `fun -> U32` |  |
+| `defaultSampler` | `fun -> U32` |  |
 
 ## Types
 
@@ -109,13 +109,13 @@ RenderQueue : fun RM: Region -> Type
 ### `atlasImage`
 
 ```tess
-atlasImage : fun () -> U32 with [Render]
+atlasImage : fun -> U32 with [Render]
 ```
 
 ### `defaultSampler`
 
 ```tess
-defaultSampler : fun () -> U32 with [Render]
+defaultSampler : fun -> U32 with [Render]
 ```
 
 ### `runRender`
@@ -125,7 +125,7 @@ runRender : fun
     rq: ptr 'C (RenderQueue 'C)
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Render, ...Rest])
+    body: (fun -> O with [Render, ...Rest])
 -> O
     with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]
 ```
@@ -161,12 +161,12 @@ Emit a solid untextured rectangle at `pos`, `size`, layer `z`, and `color`.
 ### `viewportSize`
 
 ```tess
-viewportSize : fun () -> Vec2u with [Render]
+viewportSize : fun -> Vec2u with [Render]
 ```
 
 ### `whiteImage`
 
 ```tess
-whiteImage : fun () -> U32 with [Render]
+whiteImage : fun -> U32 with [Render]
 ```
 

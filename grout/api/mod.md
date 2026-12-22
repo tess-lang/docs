@@ -56,7 +56,7 @@ Discharges natively via `ModPhaseCtx.runWithGroutMod` or lowers to `"grout.mod"`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `currentPhase` | `fun () -> U32` | Return the current `ModPhase` discriminant (`0=declare`, `1=wire`, `2=ready`, `3=running`). |
+| `currentPhase` | `fun -> U32` | Return the current `ModPhase` discriminant (`0=declare`, `1=wire`, `2=ready`, `3=running`). |
 | `isModLoaded` | `fun $R: Region, ptr R slice U8 -> Bool with [/mem/Read R]` | Return `true` when mod `id` is currently loaded and active. |
 | `defineHookPoint` | `fun $R: Region, ptr R slice U8, U32, U32 -> U32 with [/mem/Read R]` | Define (or look up) a named Hook Chain point during `.declare`, returning its `HookPointId` raw value. |
 | `attachHook` | `fun $R: Region, ptr R slice U8, U8, I32, $R1: Region, ptr R1 slice U8 -> U64 with [/mem/Read R, /mem/Read R1]` | Attach a guest hook export (`phase`: `0=before`, `1=around`, `2=after`) onto `point_name`. |
@@ -372,7 +372,7 @@ Two-tier mod orchestrator coordinating Tier-1 DAG resolution & ABI wiring, Tier-
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun () -> ModOrchestrator RM with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize an empty `ModOrchestrator`. |
+| `init` | `fun -> ModOrchestrator RM with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize an empty `ModOrchestrator`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all orchestrator tables, manifests, wire plans, and services. |
 | `registerNative` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), desc: struct { .manifest: ModManifest RM, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null } -> ModHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Register a trusted native or built-in extension before `bootstrap`. |
 | `registerWasm` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), desc: (do ByteBuf = ArrayList RM U8; struct { .manifest: opt (ModManifest RM) = null, .wasm_bytes: ArrayList RM U8 = ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 }, .sidecar_abi_json: ArrayList RM U8 = ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 }, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .deny, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 } }) -> ModHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Register a sandboxed WebAssembly guest mod before `bootstrap`. If `desc.manifest` is `null`, extracts the embedded `tess.mod` custom section automatically. |
@@ -471,7 +471,7 @@ Execution context passed to native extensions during `declare`, `wire`, `ready`,
 | `callServiceI32` | `fun $Rs: Region, self: ptr Rs (ModPhaseCtx RM), $Rn: Region, name: ptr Rn slice U8, arg0: I32, arg1: I32 -> I32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, ModWasmBackend RM]` | Invoke a Tier-2 late-bound `(I32, I32) -> I32` service transparently across native and Wasm providers. |
 | `mountPackBytes` | `fun $Rs: Region, self: ptr Rs (ModPhaseCtx RM), $Rn: Region, name: ptr Rn slice U8, $Rb: Region, bytes: ptr Rb slice U8, priority: I32 -> MountId with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Read Rb]` | Mount heap-owned `.tesspack` bytes on `AssetServer` under this mod's ownership (`LoadedPack` + `OwnedBy`). |
 | `mountEmbeddedPack` | `fun $Rs: Region, self: ptr Rs (ModPhaseCtx RM), $Rn: Region, name: ptr Rn slice U8, pv: PackView 'Constant, priority: I32 -> MountId with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM]` | Mount a compile-time embedded `'Constant` `.tesspack` view under this mod's ownership. |
-| `runWithGroutMod` | `fun $Rs: Region, self: ptr Rs (ModPhaseCtx RM), $Out: Type, $Rest: Row, body: (fun () -> Out with [GroutMod, ...Rest]) -> Out with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, ModWasmBackend RM, ...Rest]` | Discharge the `GroutMod` boundary effect natively against this `ModPhaseCtx`. |
+| `runWithGroutMod` | `fun $Rs: Region, self: ptr Rs (ModPhaseCtx RM), $Out: Type, $Rest: Row, body: (fun -> Out with [GroutMod, ...Rest]) -> Out with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, ModWasmBackend RM, ...Rest]` | Discharge the `GroutMod` boundary effect natively against this `ModPhaseCtx`. |
 
 ### `ModPhaseFn`
 
@@ -769,7 +769,7 @@ runNativeOnly : fun
     RM: Region
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [ModWasmBackend RM, ...Rest])
+    body: (fun -> Out with [ModWasmBackend RM, ...Rest])
 -> Out
     with [/ctrl/Err, ...Rest]
 ```

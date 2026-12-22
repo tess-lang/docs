@@ -10,10 +10,10 @@ greet = fun name: ptr $R slice U8, count: U32 -> () with [/mem/Read R, /io/Out '
     /io/write 'Log " #"
     /io/printVal 'Log count
 
-demo = fun () -> () with [/ctrl/Err].
+demo = fun -> () with [/ctrl/Err].
     buf = local [U8 0] ** 64
     stream = local /io/fixedBufferStream buf[0 ..< 64]
-    stream.runOut 'Log. fun (). greet "tess" 1
+    stream.runOut 'Log fun. greet "tess" 1
     /testing/expect. /str/eql (stream.getWritten ()) "hello, tess #1"
 ```
 
@@ -150,7 +150,7 @@ Growable byte writer appending into a caller-owned `/mem/ArrayList RList U8`.
 | `println` | `fun self: ArrayListWriter RList RPtr, $Rs: Region, s: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, /mem/Read Rs, Alloc RList, /mem/Write RPtr]` | Append byte slice `s` followed by `\n` to the underlying list. |
 | `printVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance and append the output to the underlying list. |
 | `printlnVal` | `fun self: ArrayListWriter RList RPtr, $T: Type, v: T -> () with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` and append the output to the underlying list. |
-| `runOut` | `fun self: ArrayListWriter RList RPtr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, ...Rest]` | Discharge ambient `Out Tag` by appending written chunks to the underlying list. |
+| `runOut` | `fun self: ArrayListWriter RList RPtr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read RList, /mem/Read RPtr, /mem/Write RList, Alloc RList, /mem/Write RPtr, ...Rest]` | Discharge ambient `Out Tag` by appending written chunks to the underlying list. |
 
 ### `BufReader`
 
@@ -180,7 +180,7 @@ Buffered input adapter filling from ambient `In Tag` into a caller-provided slic
 | `readNoEof` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, In Tag, /mem/Write Ro]` | Read exactly `out_buf.len` bytes, unwinding `/ctrl/Reject` on premature EOF. |
 | `readByte` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag) -> opt U8 with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, In Tag]` | Read a single byte from the buffered stream, returning `null` at EOF. |
 | `readLine` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), $RDst: Region, dst: ptr RDst slice U8 -> opt ptr RDst slice U8 with [/ctrl/Reject, /mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read RDst, In Tag, /mem/Write RDst]` | Read one line (up to `\n`, stripping trailing `\n` and `\r\n`) into `dst`; returns `null` at clean EOF, or unwinds `/ctrl/Reject` if the line exceeds `dst.len`. |
-| `runIn` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, In Tag, ...Rest]` | Discharge ambient `In InnerTag` by reading chunks through this buffered reader. |
+| `runIn` | `fun $R2: Region, self: ptr R2 (BufReader RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, In Tag, ...Rest]` | Discharge ambient `In InnerTag` by reading chunks through this buffered reader. |
 
 ### `BufWriter`
 
@@ -206,7 +206,7 @@ before flushing to ambient `Out Tag`.
 | `buffered` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag) -> USize with [/mem/Read R2]` | Return the number of unflushed bytes currently buffered. |
 | `flush` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag) -> () with [/mem/Read RBuf, /mem/Write R2, /mem/Read R2, Out Tag]` | Flush all buffered bytes to ambient `Out Tag` and reset the buffer position. |
 | `writeAll` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), $Rs: Region, bytes: ptr Rs slice U8 -> () with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, /mem/Read Rs, Out Tag]` | Write all bytes in `bytes` through the buffer, flushing to ambient `Out Tag` as needed. |
-| `runOut` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, Out Tag, ...Rest]` | Discharge ambient `Out InnerTag` through this buffered writer, flushing on exit. |
+| `runOut` | `fun $R2: Region, self: ptr R2 (BufWriter RBuf Tag), erase InnerTag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out InnerTag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write RBuf, /mem/Write R2, /mem/Read R2, Out Tag, ...Rest]` | Discharge ambient `Out InnerTag` through this buffered writer, flushing on exit. |
 
 ### `Chunk`
 
@@ -253,8 +253,8 @@ In-memory fixed buffer stream over `ptr RBuf slice U8`.
 | `readAll` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/mem/Read RBuf, /mem/Write R2, /mem/Read R2, /mem/Write Ro]` | Read unread bytes into `out_buf` until full or buffer end, returning total bytes read. |
 | `readNoEof` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), $Ro: Region, out_buf: ptr Ro slice U8 -> () with [/ctrl/Reject, /mem/Read RBuf, /mem/Write R2, /mem/Read R2, /mem/Write Ro]` | Read exactly `out_buf.len` bytes from the buffer, unwinding `/ctrl/Reject` on premature end. |
 | `readByte` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf) -> opt U8 with [/mem/Read RBuf, /mem/Write R2, /mem/Read R2]` | Read the next byte from the buffer, returning `null` at end of buffer. |
-| `runOut` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge ambient `Out Tag` by appending chunks into this buffer stream. |
-| `runIn` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge ambient `In Tag` by reading chunks from this buffer stream. |
+| `runOut` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/mem/Write RBuf, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge ambient `Out Tag` by appending chunks into this buffer stream. |
+| `runIn` | `fun $R2: Region, self: ptr R2 (FixedBufferStream RBuf), erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In Tag, ...Rest]) -> O with [/mem/Read RBuf, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge ambient `In Tag` by reading chunks from this buffer stream. |
 
 ### `HostStderr`
 
@@ -268,7 +268,7 @@ Host handler discharging `Out 'Stderr` into direct host `stderr`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostStderr, $O: Type, $Rest: Row, body: (fun () -> O with [Out 'Stderr, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Out 'Stderr` discharged to host `stderr`. |
+| `run` | `fun self: HostStderr, $O: Type, $Rest: Row, body: (fun -> O with [Out 'Stderr, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Out 'Stderr` discharged to host `stderr`. |
 
 ### `HostStdin`
 
@@ -282,7 +282,7 @@ Host handler discharging `In 'Stdin` from direct host `stdin`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostStdin, $O: Type, $Rest: Row, body: (fun () -> O with [In 'Stdin, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `In 'Stdin` discharged from host `stdin`. |
+| `run` | `fun self: HostStdin, $O: Type, $Rest: Row, body: (fun -> O with [In 'Stdin, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `In 'Stdin` discharged from host `stdin`. |
 
 ### `HostStdout`
 
@@ -296,7 +296,7 @@ Host handler discharging `Out 'Stdout` into direct host `stdout`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `run` | `fun self: HostStdout, $O: Type, $Rest: Row, body: (fun () -> O with [Out 'Stdout, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Out 'Stdout` discharged to host `stdout`. |
+| `run` | `fun self: HostStdout, $O: Type, $Rest: Row, body: (fun -> O with [Out 'Stdout, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `Out 'Stdout` discharged to host `stdout`. |
 
 ### `Stderr`
 
@@ -321,7 +321,7 @@ Direct host standard error stream handle.
 | `println` | `fun self: Stderr, $R: Region, s: ptr R slice U8 -> () with [/host/Interop, /mem/Read R]` | Write byte slice `s` followed by `\n` directly to host `stderr`. |
 | `printVal` | `fun self: Stderr, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance directly to host `stderr`. |
 | `printlnVal` | `fun self: Stderr, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` directly to host `stderr`. |
-| `runOut` | `fun self: Stderr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stderr`. |
+| `runOut` | `fun self: Stderr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stderr`. |
 
 ### `Stdin`
 
@@ -338,7 +338,7 @@ Direct host standard input stream handle.
 | `read` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Read R, /mem/Write R]` | Read up to `buf.len` bytes directly from host `stdin` and return the count read. |
 | `readAll` | `fun self: Stdin, $R: Region, buf: ptr R slice U8 -> USize with [/host/Interop, /mem/Read R, /mem/Write R]` | Read repeatedly from host `stdin` until `buf` is full or EOF, returning total bytes read. |
 | `readByte` | `fun self: Stdin -> opt U8 with [/host/Interop]` | Read a single byte directly from host `stdin`, returning `null` at EOF. |
-| `runIn` | `fun self: Stdin, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [In Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `In Tag` by reading chunks directly from host `stdin`. |
+| `runIn` | `fun self: Stdin, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `In Tag` by reading chunks directly from host `stdin`. |
 
 ### `Stdout`
 
@@ -363,7 +363,7 @@ Direct host standard output stream handle.
 | `println` | `fun self: Stdout, $R: Region, s: ptr R slice U8 -> () with [/host/Interop, /mem/Read R]` | Write byte slice `s` followed by `\n` directly to host `stdout`. |
 | `printVal` | `fun self: Stdout, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance directly to host `stdout`. |
 | `printlnVal` | `fun self: Stdout, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` directly to host `stdout`. |
-| `runOut` | `fun self: Stdout, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun () -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stdout`. |
+| `runOut` | `fun self: Stdout, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stdout`. |
 
 ## Constants
 
@@ -578,7 +578,7 @@ withArrayListOut : fun
     list: ptr RPtr (ArrayList RList U8)
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Out Tag, ...Rest])
+    body: (fun -> O with [Out Tag, ...Rest])
 -> O
     with [
         /ctrl/Err
@@ -602,7 +602,7 @@ withSliceIn : fun
     src: ptr Rs slice U8
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [In Tag, ...Rest])
+    body: (fun -> O with [In Tag, ...Rest])
 -> O
     with [/mem/Read Rs, ...Rest]
 ```
@@ -616,7 +616,7 @@ withStderr : fun
     erase Tag: Symbol
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Out Tag, ...Rest])
+    body: (fun -> O with [Out Tag, ...Rest])
 -> O
     with [/host/Interop, ...Rest]
 ```
@@ -630,7 +630,7 @@ withStdin : fun
     erase Tag: Symbol
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [In Tag, ...Rest])
+    body: (fun -> O with [In Tag, ...Rest])
 -> O
     with [/host/Interop, ...Rest]
 ```
@@ -644,7 +644,7 @@ withStdout : fun
     erase Tag: Symbol
     $O: Type
     $Rest: Row
-    body: (fun () -> O with [Out Tag, ...Rest])
+    body: (fun -> O with [Out Tag, ...Rest])
 -> O
     with [/host/Interop, ...Rest]
 ```

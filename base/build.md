@@ -73,7 +73,7 @@ Runtime context passed to every step callback (`TaskFn R`) and accessible from `
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `initFromEnv` | `fun () -> BuildCtx R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `BuildCtx R` from the `TESS_BUILD_*` environment variables and CLI args. |
+| `initFromEnv` | `fun -> BuildCtx R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `BuildCtx R` from the `TESS_BUILD_*` environment variables and CLI args. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Free all owned strings, options, and passthrough arguments held by this context. |
 | `rootDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the project root directory slice. |
 | `outDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the configured artifact output directory slice. |
@@ -134,7 +134,7 @@ DAG build orchestrator passed to `public build = fun b: ptr $R (/build/Builder R
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `initFromEnv` | `fun () -> Builder R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `Builder R` from the `TESS_BUILD_*` environment variables. |
+| `initFromEnv` | `fun -> Builder R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `Builder R` from the `TESS_BUILD_*` environment variables. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (Builder R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Release all build steps and owned context buffers. |
 | `ctx` | `fun $R2: Region, self: ptr R2 (Builder R) -> ptr R2 (BuildCtx R)` | Return a pointer to the underlying `BuildCtx R`. |
 | `step` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, $Rd: Region, desc: ptr Rd slice U8 -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Declare or look up a top-level CLI step shown by `tess build --list-steps`. |
@@ -200,7 +200,7 @@ Print a build log message to stderr in sandboxed mode.
 ### `outDir`
 
 ```tess
-outDir : fun () -> ptr 'Constant slice U8 with [Build]
+outDir : fun -> ptr 'Constant slice U8 with [Build]
 ```
 
 Return the project's configured artifact output directory (`out_dir`) in sandboxed mode.
@@ -217,7 +217,7 @@ Read a project input file relative to the `package.tess` root directory in sandb
 ### `step`
 
 ```tess
-step : fun () -> ptr 'Constant slice U8 with [Build]
+step : fun -> ptr 'Constant slice U8 with [Build]
 ```
 
 Return the requested build step name (`"default"` unless `tess build <step>` was invoked) in sandboxed mode.

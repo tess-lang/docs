@@ -817,7 +817,8 @@ Notes:
 
 | Construct | Grammar |
 |---|---|
-| `fun` / `patt` | `(fun \| patt) <header-args(,)> [-> <expr@header>] [with <expr@header>] [. <dot-body(;)> [where <arms>]]` |
+| `fun` | `fun [<header-args(,)>] [-> <expr@header>] [with <expr@header>] [. <dot-body(;)> [where <arms>]]` (zero-arg forms may omit `()`, e.g. `fun. body`, `fun -> Ret`, `fun with [Effs]. body`) |
+| `patt` | `patt <header-args(,)> [-> <expr@header>] [with <expr@header>] [. <dot-body(;)> [where <arms>]]` |
 | `newtype` | `newtype <expr@all> [with <block-body(;)>]` |
 | `interface` | `interface [<header-args(,)>] [with <expr@header>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
 | `effect` | `effect [<header-args(,)>] [<attr-row>] . <dot-body(;)> [where <arms>] [with <block-body(;)>]` |
@@ -926,8 +927,10 @@ The canonical CST formatter operates in four passes:
    - Single space after `,` and `;` when followed by another token on the same
      line.
    - Canonical token-level rewrites preserve semantics while normalizing surface
-     style: removing redundant outer parameter parentheses on `fun` headers
-     (retaining `fun ()`), stripping redundant grouping parentheses around
+     style: removing redundant outer parameter parentheses on `fun` headers and
+     omitting empty `()` on zero-arg `fun` (`fun.`, `fun -> ...`, `fun with ...`),
+     stripping redundant trailing `.` before `fun` literals (`lhs. fun ...` →
+     `lhs fun ...`), stripping redundant grouping parentheses around
      self-delimiting subexpressions, dropping trailing single-line commas, and
      canonicalizing `Type { ... }` to tight `Type{ ... }`.
    - All other intra-line token pairs preserve presence/absence of whitespace
@@ -2071,7 +2074,7 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      `Error = /ctrl/Unwind /ctrl/Error`), plus user-defined `effect` operations
      whose (instantiated) return type is `Never` (e.g.,
      `fail : fun code: I32 -> Never`, or a parameterized
-     `Gen = effect (R: Type). op : fun () -> R` instantiated as `Gen Never`).
+     `Gen = effect (R: Type). op : fun -> R` instantiated as `Gen Never`).
    - Invoked directly as calls (`Fail.fail code`) or via `unwind`.
    - Handled in `where` arms without a continuation
      (`Fail.fail code => fallback`, `Fail.fail => handler_fn`, returning
@@ -2080,7 +2083,7 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      `throw`, `throw_ref`) with zero continuation allocation.
 3. **Tail-resumptive effects (direct-style, Koka `fun`):**
    - User-defined `effect` operations declared as ordinary functions whose
-     (instantiated) return type is non-`Never` (e.g., `get : fun () -> T`,
+     (instantiated) return type is non-`Never` (e.g., `get : fun -> T`,
      `put : fun v: T -> ()`).
    - Invoked directly as ordinary calls (`(State I32).get ()`,
      `(State I32).put x`).
@@ -3180,9 +3183,9 @@ for exact overflow, trapping, and IEEE-754 semantics.
 | **Bitwise & bit-count** | `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `rotl`, `rotr`, `clz`, `ctz`, `popcnt` | `[]` |
 | **Shifts** | `shl`, `shr` (trapping); `shlChecked`, `shrChecked` (`[/ctrl/Reject]`); `shlWrap`, `shrWrap` (modulo bit width) | `[]` or `[/ctrl/Reject]` |
 | **Conversions** | `castWrap`, `castChecked` (`[/ctrl/Reject]`), `castSat`, `intToFloat`, `floatToInt`, `floatToIntChecked` (`[/ctrl/Reject]`), `floatToIntSat` | `[]` or `[/ctrl/Reject]` |
-| **Wasm32 linear memory** | `wasmHeapBase : fun () -> USize`, `wasmMemorySize : fun () -> USize`, `wasmMemoryGrow : fun (delta_pages: USize) -> I32` (returns previous page count or `-1` on failure; Wasm32-only, zero host imports) | `[]` |
+| **Wasm32 linear memory** | `wasmHeapBase : fun -> USize`, `wasmMemorySize : fun -> USize`, `wasmMemoryGrow : fun (delta_pages: USize) -> I32` (returns previous page count or `-1` on failure; Wasm32-only, zero host imports) | `[]` |
 | **Hardware atomics** | `atomicLoad`, `atomicStore`, `atomicXchg`, `atomicRmw`, `atomicCas`, `atomicFence` (explicit `T` in `8/16/32/64`-bit integer types and ordering `0..4`) | `[/mem/Read R]` / `[/mem/Write R]` / `[/mem/ReadWrite R]` |
-| **Low-level traps & frames** | `trap : fun () -> Never`, `unreachable : fun () -> Never`, `frameAddress : fun () -> USize`, `returnAddress : fun () -> USize` | `[]` |
+| **Low-level traps & frames** | `trap : fun -> Never`, `unreachable : fun -> Never`, `frameAddress : fun -> USize`, `returnAddress : fun -> USize` | `[]` |
 
 #### `/refl/*` — Layout Reflection & Explicit Conversions
 
@@ -3321,7 +3324,7 @@ Combines compiler intrinsics with `base/ctrl.tess`.
 - `Some` — polymorphic pattern extractor
   `patt x: opt $T -> T with [/ctrl/Reject]`.
 - **Standard algebraic effects:**
-  - `State T` — tail-resumptive state (`get : fun () -> T`,
+  - `State T` — tail-resumptive state (`get : fun -> T`,
     `put : fun v: T -> ()`).
   - `Fail E` — aborting failure (`fail : fun code: E -> Never`).
   - `Yield T` — one-shot WasmFX generator
@@ -3334,7 +3337,7 @@ Combines compiler intrinsics with the `/mem` standard library module (`base/mem.
 #### `/mem` Compiler Intrinsics
 - `Read : Effect(R: Region)`, `Write : Effect(R: Region)`,
   `EndRegion : Effect(R: Region)`.
-- `EndRegion/end : fun () -> () with [/mem/EndRegion $R]`.
+- `EndRegion/end : fun -> () with [/mem/EndRegion $R]`.
 - `ReadWrite : fun R: Region -> Row` — returns `[/mem/Read R, /mem/Write R]`.
 - `Alignment/page` — target page alignment (`4096`) with
   `.alignFwd : fun n: $T -> USize`.
@@ -3561,7 +3564,7 @@ Defined in `base/time.tess` with overflow-free `I128` nanosecond precision (hand
   - `Timestamp` (Unix epoch `I128` nanoseconds): `epoch`, `fromNs`, `fromSecs`,
     `asNs`, `asSecs`, `since`, `add`, `sub`.
 - **Ambient effects & handlers:**
-  - `Clock` (`nowNs : fun () -> I128`), `WallClock` (`wallNowNs : fun () -> I128`),
+  - `Clock` (`nowNs : fun -> I128`), `WallClock` (`wallNowNs : fun -> I128`),
     convenience `now ()`, `elapsed since`, `wallNow ()`, `wallNowNs ()`.
   - `HostClock` / `host_clock` (backed by `tess_rt/clock_now_parts`),
     `HostWallClock` / `host_wall_clock` (backed by `tess_rt/clock_wall_parts`),
@@ -3636,15 +3639,15 @@ for host ABI and capability flags.
 | Export | Signature | Effects | Capability / Error Tags |
 |---|---|---|---|
 | `stdinRead` | `fun buf: ptr $R slice U8 -> USize` | `[/mem/ReadWrite R, /host/Interop]` | Always allowed (`0` on EOF) |
-| `argsCount` | `fun () -> USize` | `[/host/Interop]` | Always allowed (args after `--`) |
+| `argsCount` | `fun -> USize` | `[/host/Interop]` | Always allowed (args after `--`) |
 | `arg` | `fun idx: USize -> ptr 'Constant slice U8` | `[/host/Interop]` | Always allowed (`""` if out of bounds) |
-| `argv0` | `fun () -> ptr 'Constant slice U8` | `[/host/Interop]` | Always allowed (native `argv[0]`) |
-| `os` | `fun () -> HostOs` | `[/host/Interop]` | Always allowed (`.linux`, `.macos`, `.windows`, `.unknown`) |
-| `arch` | `fun () -> HostArch` | `[/host/Interop]` | Always allowed (`.x86_64`, `.aarch64`, `.riscv64`, `.unknown`) |
-| `cpuCount` | `fun () -> USize` | `[/host/Interop]` | Always allowed (logical hardware threads, `>= 1`) |
+| `argv0` | `fun -> ptr 'Constant slice U8` | `[/host/Interop]` | Always allowed (native `argv[0]`) |
+| `os` | `fun -> HostOs` | `[/host/Interop]` | Always allowed (`.linux`, `.macos`, `.windows`, `.unknown`) |
+| `arch` | `fun -> HostArch` | `[/host/Interop]` | Always allowed (`.x86_64`, `.aarch64`, `.riscv64`, `.unknown`) |
+| `cpuCount` | `fun -> USize` | `[/host/Interop]` | Always allowed (logical hardware threads, `>= 1`) |
 | `exit` | `fun code: I32 -> ()` | `[/host/Interop]` | Always allowed (`code & 0xFF`) |
-| `clockNow` / `clockNow128` | `fun () -> I64` / `I128` | `[/host/Interop]` | Always allowed (monotonic ns) |
-| `clockWallNs` / `clockWallNs128` | `fun () -> I64` / `I128` | `[/host/Interop]` | Always allowed (Unix epoch UTC ns) |
+| `clockNow` / `clockNow128` | `fun -> I64` / `I128` | `[/host/Interop]` | Always allowed (monotonic ns) |
+| `clockWallNs` / `clockWallNs128` | `fun -> I64` / `I128` | `[/host/Interop]` | Always allowed (Unix epoch UTC ns) |
 | `sleepMs` | `fun ms: U64 -> ()` | `[/host/Interop]` | Always allowed |
 | `isTty` | `fun fd: I32 -> Bool` | `[/host/Interop]` | Always allowed (`0` stdin, `1` stdout, `2` stderr) |
 | `sandboxCanRead` / `Write` / `Env` / `Run` | `fun ... -> Bool` | `[/mem/Read R, /host/Interop]` | Query active native/Wasm capability policy |
@@ -3687,8 +3690,8 @@ build API** (`--sandbox` or `.build_sandbox = true` in `package.tess`).
 | Export | Signature | Effects | Error Tags |
 |---|---|---|---|
 | `log` | `fun msg: ptr $R slice U8 -> ()` | `[/mem/Read R, Build]` | — |
-| `outDir` | `fun () -> ptr 'Constant slice U8` | `[Build]` | — |
-| `step` | `fun () -> ptr 'Constant slice U8` | `[Build]` | — (`"default"` unless `tess build <step>`) |
+| `outDir` | `fun -> ptr 'Constant slice U8` | `[Build]` | — |
+| `step` | `fun -> ptr 'Constant slice U8` | `[Build]` | — (`"default"` unless `tess build <step>`) |
 | `readInput` | `fun rel_path: ptr $R slice U8 -> ptr 'Constant slice U8` | `[/mem/Read R, ...BuildEffects]` | `'PermissionDenied` (escapes project root), `'IoError` |
 | `writeArtifact` | `fun (rel_path: ptr R1 slice U8, data: ptr R2 slice U8) -> ()` | `[/mem/Read R1, /mem/Read R2, ...BuildEffects]` | `'PermissionDenied` (escapes `out_dir`), `'IoError` |
 | `compileWasm` | `fun (entry_rel: ptr R1 slice U8, out_rel: ptr R2 slice U8) -> ()` | `[/mem/Read R1, /mem/Read R2, ...BuildEffects]` | `'PermissionDenied` (escapes root/`out_dir`), `'BuildError` |
@@ -4338,7 +4341,7 @@ wave_shader = shader.
     pixels = shared 'Storage [/attr/binding 0 1] (buffer (vec 4 F32))
     gid = shared 'Input [/attr/builtin .globalInvocationId] (vec 3 U32)
 
-    public compMain = fun () -> () with [
+    public compMain = fun -> () with [
         /attr/stage .compute
         /attr/workgroupSize 8 8 1
         /mem/Read 'Uniform, /mem/Read 'Input, /mem/ReadWrite 'Storage
@@ -4962,7 +4965,7 @@ metadata from effectful build logic across two tiers:
    and runs `public build = fun b: ptr $R (/build/Builder R) -> ()` with structured
    `-Dkey=val` options and step selection (`tess build [step]`, `--list-steps`).
    Passing `--sandbox` or setting `.build_sandbox = true` (or using a legacy
-   0-arg `public build = fun () -> () with /build/BuildEffects`) dispatches to
+   0-arg `public build = fun -> () with /build/BuildEffects`) dispatches to
    the Wasmtime-sandboxed runner in production `tess`.
 
 #### Declarative `package.tess` Schema
@@ -5520,10 +5523,10 @@ alongside `public`, `protected`, and `private`:
 ```tess
 add = fun (a: I32, b: I32) -> I32. a + b
 
-test add_basic = fun () -> () with [/ctrl/Unwind /ctrl/Error].
+test add_basic = fun -> () with [/ctrl/Unwind /ctrl/Error].
     /testing/expectEqual (I32 5) (add 2 3)
 
-test add_negative = fun () -> () with [/ctrl/Unwind /ctrl/Error].
+test add_negative = fun -> () with [/ctrl/Unwind /ctrl/Error].
     /testing/expectEqual (I32 -1) (add 2 -3)
 ```
 

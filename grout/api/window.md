@@ -131,12 +131,12 @@ Compiler-lowered boundary effect (`"grout.input"`) exposing portable keyboard an
 | `isKeyDown` | `fun U16 -> Bool` | Return `true` while `key` is currently held down. |
 | `isKeyPressed` | `fun U16 -> Bool` | Return `true` on the frame `key` transitioned from released to pressed. |
 | `isKeyRepeated` | `fun U16 -> Bool` | Return `true` on the frame `key` generated an OS key-repeat event. |
-| `mouseX` | `fun () -> F32` | Return the pointer horizontal position in logical window coordinates. |
-| `mouseY` | `fun () -> F32` | Return the pointer vertical position in logical window coordinates. |
+| `mouseX` | `fun -> F32` | Return the pointer horizontal position in logical window coordinates. |
+| `mouseY` | `fun -> F32` | Return the pointer vertical position in logical window coordinates. |
 | `isMouseDown` | `fun U8 -> Bool` | Return `true` while mouse button `btn` is held down. |
-| `scrollX` | `fun () -> F32` | Return the accumulated horizontal scroll wheel delta for the current frame. |
-| `scrollY` | `fun () -> F32` | Return the accumulated vertical scroll wheel delta for the current frame. |
-| `charCount` | `fun () -> U32` | Return the number of typed UTF-32 Unicode scalar values queued for this frame. |
+| `scrollX` | `fun -> F32` | Return the accumulated horizontal scroll wheel delta for the current frame. |
+| `scrollY` | `fun -> F32` | Return the accumulated vertical scroll wheel delta for the current frame. |
+| `charCount` | `fun -> U32` | Return the number of typed UTF-32 Unicode scalar values queued for this frame. |
 | `charAt` | `fun U32 -> U32` | Return the `index`-th typed UTF-32 character queued for this frame (`0` if out of bounds). |
 
 ### `GroutWindow`
@@ -151,18 +151,18 @@ Compiler-lowered boundary effect (`"grout.window"`) exposing portable window que
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `width` | `fun () -> U32` | Return the logical window width in screen coordinates / CSS pixels. |
-| `height` | `fun () -> U32` | Return the logical window height in screen coordinates / CSS pixels. |
-| `framebufferWidth` | `fun () -> U32` | Return the physical framebuffer width in pixels. |
-| `framebufferHeight` | `fun () -> U32` | Return the physical framebuffer height in pixels. |
-| `contentScale` | `fun () -> F32` | Return the current display DPI content scale factor (`>= 1.0`). |
-| `shouldClose` | `fun () -> Bool` | Return `true` when the user or host has requested the window to close. |
-| `requestClose` | `fun () -> ()` | Signal that the window should close at the end of the current frame. |
+| `width` | `fun -> U32` | Return the logical window width in screen coordinates / CSS pixels. |
+| `height` | `fun -> U32` | Return the logical window height in screen coordinates / CSS pixels. |
+| `framebufferWidth` | `fun -> U32` | Return the physical framebuffer width in pixels. |
+| `framebufferHeight` | `fun -> U32` | Return the physical framebuffer height in pixels. |
+| `contentScale` | `fun -> F32` | Return the current display DPI content scale factor (`>= 1.0`). |
+| `shouldClose` | `fun -> Bool` | Return `true` when the user or host has requested the window to close. |
+| `requestClose` | `fun -> ()` | Signal that the window should close at the end of the current frame. |
 | `setTitle` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Update the window title (or HTML document title in browser hosts). |
 | `setCursorShape` | `fun CursorShape -> ()` | Request an OS/browser pointer cursor shape hint for the window surface. |
 | `setClipboardText` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Write UTF-8 `text` to the platform clipboard. |
 | `clipboardText` | `fun $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` | Read UTF-8 text from the platform clipboard into `dst`, returning the number of bytes written. |
-| `pollEvents` | `fun () -> ()` | Poll pending OS or browser window/input events. |
+| `pollEvents` | `fun -> ()` | Poll pending OS or browser window/input events. |
 
 ## Types
 
@@ -224,9 +224,9 @@ Scoped main-thread handle owning the global GLFW 3.4 runtime initialization life
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `version` | `fun () -> GlfwVersion with [/host/Interop]` | Query the compiled GLFW library version without requiring initialization. |
+| `version` | `fun -> GlfwVersion with [/host/Interop]` | Query the compiled GLFW library version without requiring initialization. |
 | `platformSupported` | `fun platform: WindowPlatform -> Bool with [/host/Interop]` | Return `true` when this GLFW binary supports `platform` at runtime. |
-| `init` | `fun () -> GlfwRuntime with [/host/Interop, /ctrl/Err, Affinity 'Main]` | Initialize GLFW 3.4 on the main thread using automatic runtime platform detection. |
+| `init` | `fun -> GlfwRuntime with [/host/Interop, /ctrl/Err, Affinity 'Main]` | Initialize GLFW 3.4 on the main thread using automatic runtime platform detection. |
 | `initWithPlatform` | `fun platform: WindowPlatform -> GlfwRuntime with [/host/Interop, /ctrl/Err, Affinity 'Main]` | Initialize GLFW 3.4 on the main thread targeting `platform` (for example `.null_headless` or `.x11`). |
 | `deinit` | `fun $R: Region, self: ptr R GlfwRuntime -> () with [/host/Interop, /mem/Read R, /mem/Write R, Affinity 'Main]` | Terminate GLFW on the main thread when initialized. |
 | `activePlatform` | `fun $R: Region, self: ptr R GlfwRuntime -> WindowPlatform with [/mem/Read R]` | Return the active GLFW platform selected at initialization. |
@@ -1063,7 +1063,7 @@ Return the `index`-th typed UTF-32 character queued for this frame via `GroutInp
 ### `charCount`
 
 ```tess
-charCount : fun () -> U32 with [GroutInput]
+charCount : fun -> U32 with [GroutInput]
 ```
 
 Return the number of typed UTF-32 characters queued for the current frame via `GroutInput`.
@@ -1110,7 +1110,7 @@ Map a browser `KeyboardEvent.code` string (for example `"KeyW"`, `"Space"`, `"Ar
 ### `framebufferSize`
 
 ```tess
-framebufferSize : fun () -> vec 2 U32 with [GroutWindow]
+framebufferSize : fun -> vec 2 U32 with [GroutWindow]
 ```
 
 Return the physical framebuffer dimensions `[width, height]` via `GroutWindow`.
@@ -1150,7 +1150,7 @@ Return `true` while mouse button `btn` is held down via `GroutInput`.
 ### `mousePos`
 
 ```tess
-mousePos : fun () -> vec 2 F32 with [GroutInput]
+mousePos : fun -> vec 2 F32 with [GroutInput]
 ```
 
 Return the current pointer position `[x, y]` via `GroutInput`.
@@ -1165,7 +1165,7 @@ runGlfwWindow : fun
     state: ptr Rs WindowState
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutWindow, GroutInput, ...Rest])
+    body: (fun -> Out with [GroutWindow, GroutInput, ...Rest])
 -> Out
     with [
         /host/Interop
@@ -1190,7 +1190,7 @@ runWindowOnMainThread : fun
     state: ptr Rw WindowState
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutWindow, GroutInput, Affinity 'Main, ...Rest])
+    body: (fun -> Out with [GroutWindow, GroutInput, Affinity 'Main, ...Rest])
 -> Out
     with [/mem/Read Rw, /mem/Write Rw, Affinity 'Main, ...Rest]
 ```
@@ -1205,7 +1205,7 @@ runWithInputState : fun
     input: ptr Ri InputState
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutInput, ...Rest])
+    body: (fun -> Out with [GroutInput, ...Rest])
 -> Out
     with [/mem/Read Ri, ...Rest]
 ```
@@ -1220,7 +1220,7 @@ runWithWindowState : fun
     state: ptr Rw WindowState
     $Out: Type
     $Rest: Row
-    body: (fun () -> Out with [GroutWindow, GroutInput, ...Rest])
+    body: (fun -> Out with [GroutWindow, GroutInput, ...Rest])
 -> Out
     with [/mem/Read Rw, /mem/Write Rw, ...Rest]
 ```
@@ -1230,7 +1230,7 @@ Discharge both `GroutWindow` and `GroutInput` against a freestanding `WindowStat
 ### `scrollX`
 
 ```tess
-scrollX : fun () -> F32 with [GroutInput]
+scrollX : fun -> F32 with [GroutInput]
 ```
 
 Return the accumulated horizontal scroll wheel delta for the current frame via `GroutInput`.
@@ -1238,7 +1238,7 @@ Return the accumulated horizontal scroll wheel delta for the current frame via `
 ### `scrollY`
 
 ```tess
-scrollY : fun () -> F32 with [GroutInput]
+scrollY : fun -> F32 with [GroutInput]
 ```
 
 Return the accumulated vertical scroll wheel delta for the current frame via `GroutInput`.
@@ -1263,7 +1263,7 @@ Request a pointer cursor shape hint via `GroutWindow`.
 ### `windowSize`
 
 ```tess
-windowSize : fun () -> vec 2 U32 with [GroutWindow]
+windowSize : fun -> vec 2 U32 with [GroutWindow]
 ```
 
 Return the logical window dimensions `[width, height]` via `GroutWindow`.
