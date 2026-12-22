@@ -1,6 +1,6 @@
 # Slate: Portable Immediate-Mode UI Framework Design Document
 
-> **Status:** Design Baseline (Roadmap Phase 3 / `v0.5.0`)
+> **Status:** Design Baseline (Roadmap Phase 3 / `v0.6.0`)
 > **Package:** `slate/` (standalone `base/`-only Tess library)
 > **Adapters:** `grout/` (`/grout/ui` — window/input + portable `/grout/gfx` WebGPU/native backend) and `mosaic/` (`/mosaic/ui` — Vulkan 1.3 bindless SDF UI renderer)
 > **Purpose:** Establish a complete, renderer-agnostic, Clay-inspired UI framework with rich BiDi-aware inline flow, flex-wrap, floating overlays, pure-Tess OpenType complex script shaping & font rasterization, and starter widgets in today's Tess—serving as the concrete engineering baseline for **Phase 4** (staged comptime codegen, typed macros, declarative UI DSL syntax, and sandboxed Wasm compiler plugins).
@@ -366,11 +366,14 @@ public Ui = effect.
     popTextStyle : fun () -> ()
     currentDirection : fun () -> Direction
     currentTextStyle : fun () -> TextStyle
-    resolveClass : fun class_id: StyleClassId, flags: StateFlags -> ResolvedStyle
+    resolveClass : fun class_id: StyleClassId, flags: StateFlags, local_patch: StylePatch -> ResolvedStyle
     queryInteraction : fun id: ElementId -> Interaction
     frameInput : fun () -> FrameInputView
-    requestFocus : fun id: ElementId -> ()
+    requestFocus : fun id: ElementId, via_keyboard: Bool -> ()
     releaseFocus : fun () -> ()
+    focusedId : fun () -> ElementId
+    pointerMoved : fun () -> Bool
+    consumeEscape : fun owner: ElementId -> Bool
     stateSlotRaw : fun id: ElementId, type_hash: U64, size: USize, align: USize -> StateSlotHandle
 ```
 
@@ -492,7 +495,7 @@ Every widget maps to a semantic default `StyleClassId` (e.g. `class_button`, `cl
 | `tooltip` | Floating `.passthrough` + `.flip_and_clamp` + hover delay timer via persistent state slot |
 | `popover`, `dropdown` | Floating `.capture` anchored to trigger element + `.flip_and_clamp` + outside-click & `Escape` dismiss + keyboard item navigation |
 | `modal` | `.modal = true` + backdrop dim + focus trapping + `Escape`/backdrop dismiss |
-| `tabs` | Row of tab headers + keyboard arrow navigation + content container |
+| `tabBar` | Row of tab headers + keyboard arrow navigation with focus sync (`ChangeResult`) |
 
 ---
 
@@ -538,9 +541,9 @@ Both font tiers feed a shared `GlyphAtlas R` (single-channel R8 alpha or SDF tex
    - Compact binary / `.asset.tess` glyph table (`FontAtlasHeader`, sorted codepoint → `GlyphEntry`, optional kerning pairs, raw R8 bitmap or SDF pixel buffer).
    - Embedded crisp Latin/ASCII default font compiled directly into Slate so headless tests, debug overlays, and zero-asset demos work out of the box.
 2. **Pure-Tess TrueType / OpenType (`.ttf` / `.otf`) Parser & Rasterizer (Tier 2):**
-   - Parses `offsetTable`, `head`, `maxp`, `hhea`, `hmtx`, `cmap` (Formats 4 & 12), `loca`, `glyf` (simple + compound glyphs), and `kern` alongside the OpenType `GDEF`/`GSUB`/`GPOS` tables consumed by `/slate/text`.
-   - Analytical anti-aliased horizontal scanline coverage rasterizer for quadratic Bézier contours (`glyf`, matching `stb_truetype` v2 / `fontdue` quality; CFF cubic Bézier outlines in `.otf` can share the same coverage accumulator via adaptive cubic subdivision).
-   - Dynamic `(font_id, glyph_id, quantized_px_size, subpixel_bin)` cache inside `SkylineAtlas` (`R8_UNORM`) with per-frame `dirty_rect: opt RectU32` notification so GPU backends upload only newly rasterized glyph sub-regions once per frame.
+   - Parses `offsetTable`, `head`, `maxp`, `hhea`, `hmtx`, `cmap` (Formats 4 & 12), `loca`, `glyf` (simple + compound glyphs), `CFF ` (CFF v1.0 Top/Private DICT, Global/Local Subrs, CID `FDArray`/`FDSelect`, Type 2 CharString cubic Bézier outlines), and `kern` alongside the OpenType `GDEF`/`GSUB`/`GPOS` tables consumed by `/slate/text`.
+   - Analytical anti-aliased horizontal scanline coverage rasterizer for quadratic and cubic Bézier contours (`glyf` and `CFF `), matching `stb_truetype` v2 / `fontdue` quality.
+   - Dynamic `(font_id, glyph_id, quantized_px_size, subpixel_bin)` cache inside `GlyphAtlas R` (`R8_UNORM`, Skyline shelf packer) with per-frame `dirty_rect: opt RectU32` notification and `clear ()` eviction so GPU backends upload only newly rasterized glyph sub-regions once per frame.
 
 ---
 

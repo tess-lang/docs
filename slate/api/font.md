@@ -20,6 +20,7 @@ Public `/slate/font` facade for pure-Tess font parsing, rasterization, and glyph
 | [`atlas`](#atlas) | Constant |  |
 | [`baked`](#baked) | Constant |  |
 | [`bundled`](#bundled) | Constant |  |
+| [`cff`](#cff) | Constant |  |
 | [`default_font`](#default_font) | Constant |  |
 | [`raster`](#raster) | Constant |  |
 | [`rasterizeGlyph`](#rasterizeglyph) | Function | Convenience wrapper extracting `gid`'s outline from `face` and rasterizing at `font_size` and `sub_x`. |
@@ -170,6 +171,8 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 | `.cmap` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `cmap` table span. |
 | `.loca` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `loca` table span. |
 | `.glyf` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `glyf` table span. |
+| `.cff_span` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `CFF ` table span (PostScript `.otf` outlines). |
+| `.cff_table` | `struct { .valid: Bool = false, .base_off: USize = 0, .table_len: USize = 0, .global_subrs: struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } = struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } { .count: 0, .off_size: 0, .offsets_start: 0, .data_base: 0, .next_off: 0 }, .charstrings: struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } = struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } { .count: 0, .off_size: 0, .offsets_start: 0, .data_base: 0, .next_off: 0 }, .local_subrs: struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } = struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } { .count: 0, .off_size: 0, .offsets_start: 0, .data_base: 0, .next_off: 0 }, .is_cid: Bool = false, .fd_array: struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } = struct { .count: U32 = 0, .off_size: U8 = 0, .offsets_start: USize = 0, .data_base: USize = 0, .next_off: USize = 0 } { .count: 0, .off_size: 0, .offsets_start: 0, .data_base: 0, .next_off: 0 }, .fd_select_off: USize = 0, .scale_x: F32 = 1.0, .scale_y: F32 = 1.0 }` | Parsed CFF v1.0 table metadata (populated for PostScript `.otf` fonts). |
 | `.kern` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `kern` table span. |
 | `.gdef` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `GDEF` table span. |
 | `.gsub` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `GSUB` table span. |
@@ -192,7 +195,7 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 | `variationGlyphIndex` | `fun $Rs: Region, self: ptr Rs (FontFace R), cp: U32, vs: U32 -> opt U32 with [/mem/Read R, /mem/Read Rs]` | Look up a Unicode Variation Sequence `(cp, vs)` in `cmap` Format 14, returning `null` if unmapped. |
 | `hMetric` | `fun $Rs: Region, self: ptr Rs (FontFace R), gid: U32 -> HMetric with [/mem/Read R, /mem/Read Rs]` | Read horizontal metrics `(advance, lsb)` in font design units for glyph `gid`. |
 | `kernPair` | `fun $Rs: Region, self: ptr Rs (FontFace R), left_gid: U32, right_gid: U32 -> I32 with [/mem/Read R, /mem/Read Rs]` | Look up legacy TrueType `kern` Format 0 horizontal kerning pair in font design units. |
-| `glyphOutline` | `fun $Rs: Region, self: ptr Rs (FontFace R), Ro: Region, gid: U32 -> GlyphOutline Ro with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Ro, /mem/Write Ro, Alloc Ro]` | Extract the full vector `GlyphOutline` (simple or compound) for `gid` in unscaled design units. |
+| `glyphOutline` | `fun $Rs: Region, self: ptr Rs (FontFace R), Ro: Region, gid: U32 -> GlyphOutline Ro with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Ro, /mem/Write Ro, Alloc Ro]` | Extract the full vector `GlyphOutline` (TrueType `glyf` or PostScript `CFF `) for `gid` in design units. |
 
 ### `GlyphAtlas`
 
@@ -221,6 +224,7 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 | --- | --- | --- |
 | `init` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new `GlyphAtlas` with dimensions `initial_size x initial_size` and upper bound `max_size`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all memory owned by this atlas. |
+| `clear` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Reset all cached glyphs and skyline shelves in place while retaining current texture dimensions. |
 | `get` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey -> opt AtlasEntry with [/mem/Read R, /mem/Read Rs]` | Look up an already-cached glyph entry by `key`. |
 | `takeDirtyRect` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> opt RectU32 with [/mem/Read Rs, /mem/Write Rs]` | Consume and clear the pending dirty rectangle for incremental GPU upload. |
 | `pixelSlice` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> ptr R slice U8 with [/mem/Read Rs]` | Return the raw `R8` pixel buffer slice (`width * height` bytes). |
@@ -365,6 +369,12 @@ baked : Module
 
 ```tess
 bundled : Module
+```
+
+### `cff`
+
+```tess
+cff : Module
 ```
 
 ### `default_font`

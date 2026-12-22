@@ -66,6 +66,7 @@ Portable Slate UI renderer over Layer 2 `GroutGfx` supporting WebGPU, WebGL2, an
 | `.batch_buf` | `BufferHandle` | Growable 256-byte-strided uniform buffer holding per-batch `UiQuadBatchUniform` chunks. |
 | `.batch_cap` | `U32` | Current capacity of `batch_buf` in `UiQuadBatchUniform` chunks. |
 | `.atlas_tex` | `TextureHandle` | Single-channel `r8_unorm` GPU glyph atlas texture handle. |
+| `.white_tex` | `TextureHandle` | 1x1 opaque white `rgba8_unorm` texture bound when an `ImageCmd` uses `texture_id == 0`. |
 | `.linear_samp` | `SamplerHandle` | Linear clamp-to-edge sampler used for SDF glyphs and custom image quads. |
 | `.nearest_samp` | `SamplerHandle` | Nearest clamp-to-edge sampler used for crisp 1:1 coverage glyphs and 8x8 fallback. |
 | `.batch_bgs` | `ArrayList R struct { .chunk_idx: U32 = 0, .texture_id: U32 = 0, .bind_group: BindGroupHandle = /op/convert BindGroupHandle 0 }` | Cached bind groups keyed by `(chunk_idx, texture_id)`. |
@@ -80,6 +81,7 @@ Portable Slate UI renderer over Layer 2 `GroutGfx` supporting WebGPU, WebGL2, an
 | `.clip_stack` | `ArrayList R Rect` | Reusable logical scissor clip stack. |
 | `.dirty_buf` | `ArrayList R U8` | Reusable contiguous scratch buffer for incremental `GlyphAtlas` sub-rect uploads. |
 | `.y_flip` | `F32` | NDC Y-axis orientation (`-1.0` for WebGPU/WebGL2 Y-up default, `+1.0` for Vulkan Y-down). |
+| `.srgb_output` | `Bool` | When `true`, shader converts sRGB UI colors to linear for sRGB render targets. |
 | `.last_stats` | `UiRenderStats` | Telemetry from the most recent `renderFrame` / `uploadAndPrepare`. |
 | `.initialized` | `Bool` | `true` once GPU resources have been created. |
 
@@ -131,7 +133,7 @@ UiFrameUniforms = UiFrameUniforms
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.viewport_size` | `vec 2 F32` | Logical viewport dimensions `[width, height]`. |
-| `.aa_px` | `F32` | Analytical anti-aliasing half-width in logical pixels (`0.75 / max(scale_factor, 1.0)`). |
+| `.aa_px` | `F32` | Analytical anti-aliasing half-width in logical pixels; negative values request sRGB-to-linear color decode. |
 | `.y_flip` | `F32` | NDC vertical orientation (`-1.0` for WebGPU/WebGL2 Y-up, `+1.0` for Vulkan Y-down). |
 
 ### `UiQuadInstance`

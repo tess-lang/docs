@@ -17,13 +17,13 @@ GPU Backends (outside `slate/`):
 ──────────────────────────────────────────────────────────────────────────────────────────
 Standalone `slate` Package (`base/`-only, zero C/C++):
   /slate/widgets  Layered starter widgets (label, button, checkbox, toggle, radio, slider,
-                  progressBar, chip, scrollView, BiDi textInput, tooltip, popover, dropdown, modal, tabs)
+                  progressBar, chip, scrollView, BiDi textInput, tooltip, popover, dropdown, modal, tabBar)
   /slate/core     UiContext R, effect Ui, 6-pass deterministic layout solver (LTR/RTL flex,
                   flex-wrap, BiDi inline_flow, floating layers), O(1) StyleSheet, FocusManager
   /slate/text     Unicode 18.0.0 UAX #9 BiDi, UAX #14 LineBreak, UAX #24 Script Itemization,
                   pure-Tess OpenType GDEF/GSUB/GPOS shaper (HarfBuzz differential oracle verified)
-  /slate/font     Zero-copy .ttf/.otf parser, analytical scanline rasterizer, Skyline GlyphAtlas,
-                  embedded 8x8 fallback font, and bundled IBM Plex Sans/Mono static TTF family
+  /slate/font     Zero-copy .ttf/.otf (TrueType glyf + CFF v1.0) parser, analytical scanline rasterizer,
+                  Skyline GlyphAtlas, embedded 8x8 fallback font, and bundled IBM Plex Sans/Mono family
   /slate/testing  Headless synthetic interaction driver and deterministic monospace TextShaper
 ```
 
@@ -43,7 +43,7 @@ Add `slate` as a dependency in your project's `package.tess`:
 ```tess noplay
 {
     .name = "my_ui_app"
-    .version = "0.5.0"
+    .version = "0.6.0"
     .src = "src"
     .entry = "src/main.tess"
     .deps = {
@@ -67,13 +67,13 @@ Every UI tree runs inside `ctx.runFrame @input. fun (). ...`, which discharges `
 
 ```tess noplay
 buildPanel = fun clicks: ptr $Rs U32 -> () with [sc/Ui, /mem/ReadWrite Rs].
-    sc/col sc/BoxDesc{
+    sc/col {
         .class = sc/class_card
         .sizing = sc/grow2 ()
-        .style = sc/StylePatch{ .padding = sc/pad 16.0, .gap = 10.0 }
+        .style = { .padding = sc/pad 16.0, .gap = 10.0 }
     }. fun ().
-        _ = sw/label "Hello Slate" sw/LabelDesc{ .class = sc/class_heading }
-        btn = sw/button "Click me" sw/ButtonDesc{
+        sw/label "Hello Slate" { .class = sc/class_heading }
+        btn = sw/button "Click me" {
             .id = "btn_inc"
             .class = sc/class_button_primary
         }
@@ -107,14 +107,14 @@ Slate's 6-pass solver supports Clay-style axis sizing along both axes independen
 - `sc/flow` (`.inline_flow`) — rich BiDi inline formatting context mixing styled `sc/span` text runs, `sc/inlineBox` (`U+FFFC` inline-block widgets such as badges or chips), and explicit `sc/lineBreak ()`:
 
 ```tess noplay
-sc/flow sc/BoxDesc{ .sizing = sc/growW () }. fun ().
-    _ = sc/span "Portable " sc/SpanDesc{}
-    sc/inlineBox sc/BoxDesc{
+sc/flow { .sizing = sc/growW () }. fun ().
+    sc/span "Portable " {}
+    sc/inlineBox {
         .class = sc/class_badge_ok
-        .style = sc/StylePatch{ .padding = sc/padXY 6.0 2.0 }
+        .style = { .padding = sc/padXY 6.0 2.0 }
     }. fun ().
-        _ = sc/text "SDF" sc/SpanDesc{}
-    _ = sc/span " UI across Vulkan, WebGPU, and WebGL2." sc/SpanDesc{}
+        sc/text "SDF" {}
+    sc/span " UI across Vulkan, WebGPU, and WebGL2." {}
 ```
 
 ---
@@ -134,9 +134,9 @@ Widgets store persistent state (such as scroll offsets, caret/selection ranges, 
 
 ## 5. Single-Class `StyleSheet` Theming
 
-Every element selects at most **one** semantic `StyleClassId` (`sc/class_card`, `sc/class_button`, `sc/class_button_primary`, etc.) plus optional local `.style = sc/StylePatch{ ... }` overrides:
+Every element selects at most **one** semantic `StyleClassId` (`sc/class_card`, `sc/class_button`, `sc/class_button_primary`, etc.) plus optional local `.style = { ... }` overrides:
 
-- **O(1) Flattened Resolution:** `StyleSheet.compile ()` pre-flattens single-parent class inheritance and interactive state variants (`hovered`, `active`, `focused`, `disabled`, `selected`, `checked`) into flat arrays so per-element lookup during layout is a single indexed read.
+- **O(1) Flattened Resolution:** `StyleSheet.compile ()` pre-flattens single-parent class inheritance and interactive state variants (`hovered`, `pressed`, `focused`, `disabled`, `selected`) into flat arrays so per-element lookup during layout is a single indexed read.
 - **Built-in Themes:** `sc/StyleSheetId.default` (dark theme) and `sc/StyleSheetId.light` (light theme) are registered automatically on `UiContext.init ()`.
 - **Scoped Overrides:** Use `sc/withStyleSheet`, `sc/overrideClass`, `sc/withTextStyle`, and `sc/withDirection` to restyle or flip reading direction for any subtree with `defer`-safe stack restoration.
 - **Live Hot Reload:** Call `ui_ctx.replaceStyleSheet id new_sheet` to swap themes at runtime without rebuilding widget state.
@@ -152,9 +152,9 @@ Slate ships three font tiers with zero C/C++ dependencies:
    - `sans_bold_ttf` (`IBMPlexSans-Bold.ttf`, ~203 KiB, SIL OFL 1.1)
    - `mono_regular_ttf` (`IBMPlexMono-Regular.ttf`, ~169 KiB, SIL OFL 1.1)
    - Load directly in GPU backends via `renderer.loadBundledSans ()`, `renderer.loadBundledBold ()`, or `renderer.loadBundledMono ()`, or parse zero-copy from `'Constant` memory with `sf/bundled/parseSansRegular ()`.
-2. **Runtime `.ttf`/`.otf` loading (`/slate/font/ttf`):**
-   - Parse any TrueType (`glyf`) or OpenType (`GDEF`/`GSUB`/`GPOS`) font face from memory (`loadTtfBytes`) or disk (`loadTtfFile`, e.g. for Arabic, Hebrew, Devanagari, or CJK script fonts).
-   - Quarter-pixel subpixel analytical scanline rasterization (`rasterizeGlyph`) packs glyphs on demand into the dynamic `SkylineAtlas` (`GlyphAtlas R`) and uploads only dirty sub-rectangles to the GPU.
+2. **Runtime `.ttf`/`.otf` loading (`/slate/font/ttf`, `/slate/font/cff`):**
+   - Parse any TrueType (`glyf`) or OpenType CFF v1.0 (`CFF ` + `GDEF`/`GSUB`/`GPOS`) font face from memory (`loadTtfBytes`) or disk (`loadTtfFile`, e.g. for Arabic, Hebrew, Devanagari, CJK, or `.otf` PostScript outline fonts).
+   - Quarter-pixel subpixel analytical scanline rasterization (`rasterizeGlyph`) packs glyphs on demand into the dynamic `GlyphAtlas R` (Skyline shelf packer) and uploads only dirty sub-rectangles to the GPU.
 3. **Zero-Asset 8×8 Bitmap Fallback (`/slate/font/default_font`):**
    - Always registered at `FontId.default` (768 bytes, 95 printable ASCII glyphs + `.notdef`) for minimal debug overlays and headless unit tests.
 

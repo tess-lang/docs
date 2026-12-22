@@ -41,8 +41,8 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 | `box`, `row`, `col`, `flow`, `inlineBox` | `defer`-safe container builders taking `BoxDesc` and child closure |
 | `text`, `span`, `lineBreak`, `image`, `custom` | Leaf builders for standalone text, inline spans, line breaks, textures, and custom commands |
 | `idScope`, `withDirection`, `withStyleSheet`, `overrideClass`, `withTextStyle` | `defer`-safe hierarchical context scopes |
-| `queryInteraction`, `frameInput`, `setCursor`, `copyToClipboard`, `requestPaste`, `requestFocus`, `releaseFocus`, `setScrollOffset` | Immediate-mode interaction & host hint operations |
-| `readState`, `writeState` | Persistent ID-keyed typed widget state slots with automatic dead-ID GC |
+| `queryInteraction`, `frameInput`, `setCursor`, `copyToClipboard`, `requestPaste`, `requestFocus`, `releaseFocus`, `focusedId`, `pointerMoved`, `consumeEscape`, `setScrollOffset` | Immediate-mode interaction, focus, escape dismissal, & host hint operations |
+| `readState`, `writeState` | Persistent ID-keyed compile-time-verified POD widget state slots with automatic dead-ID GC |
 
 ### Built-In Style Classes & Themes
 
@@ -56,21 +56,21 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 | Widget | Signature Highlights |
 |---|---|
 | `label` / `richText` / `link` | Single-style text, rich inline flow, clickable inline hyperlink |
-| `button` / `iconButton` | Push button returning `ButtonResponse` (`.clicked`, `.hovered`, `.active`, `.focused`) |
-| `checkbox` / `toggle` / `radio` | Boolean and radio selection controls mutating caller state via `ptr` |
-| `slider` / `progressBar` | Continuous range drag + keyboard slider (`SliderDesc`) and progress indicator |
-| `chip` / `badge` / `divider` | Selectable filter chip, status pill, and horizontal/vertical separator |
-| `scrollView` / `tabBar` | Hardware-scissored scroll container with interactive scrollbar and tab header strip |
-| `textInput` | Full BiDi-aware editable text field with grapheme cursor navigation, disjoint BiDi selection rects, horizontal scroll, and clipboard copy/cut/paste |
-| `tooltip` / `popover` / `dropdown` / `modal` | Floating overlay widgets with viewport flip/clamp collision, outside-click dismissal, and modal focus trapping |
+| `button` / `iconButton` | Push button returning `Interaction` (`.clicked`, `.hovered`, `.active`, `.focused`) |
+| `checkbox` / `toggle` / `radio` | Boolean and radio selection controls mutating caller state via `ptr` and returning `ChangeResult` (`.changed`, `.interaction`) |
+| `slider` / `progressBar` | Continuous range drag + keyboard slider (`SliderDesc`, returning `ChangeResult`) and progress indicator |
+| `chip` / `divider` | Selectable filter chip (for status badges use `sc/inlineBox { .class = sc/class_badge_ok }`) and horizontal/vertical separator |
+| `scrollView` / `tabBar` | Hardware-scissored scroll container with interactive scrollbars and keyboard-navigable tab header strip (`ChangeResult`) |
+| `textInput` | Full BiDi-aware editable text field with grapheme cursor navigation, word nav/delete, `read_only`/`password`, disjoint BiDi selection rects, horizontal scroll, and clipboard copy/cut/paste |
+| `tooltip` / `popover` / `dropdown` / `modal` | Floating overlay widgets with viewport flip/clamp collision, topmost-only `Escape` dismissal, focus restoration, and modal focus trapping |
 
 ---
 
 ## `/slate/text` & `/slate/font` — Unicode, Shaping & Fonts
 
-- **Unicode 18.0.0 Layout:** `bidi/resolveParagraph` (UAX #9 + L1/L2 visual runs), `linebreak/findOpportunities` (UAX #14), `script/itemize` (UAX #24 with `Script_Extensions`).
-- **OpenType Shaper:** `shaper/shapeFaceUnits` & `FontRegistry R Rsrc` (`registerTtf`, `registerBaked`, `metrics`, `shapeRun`, `ensureGlyphInAtlas`, `ensureGlyphInAtlasSubpixel`, `run` handler for `effect TextShaper`).
-- **Fonts:** `ttf/FontFace R`, `raster/rasterizeGlyph`, `atlas/GlyphAtlas R` (Skyline packer + dirty-rect tracking), `baked/BakedFont R`, `default_font/DefaultFontStorage R` (8×8 ASCII), `bundled` (`sans_regular_ttf`, `sans_bold_ttf`, `mono_regular_ttf`, `parseSansRegular`, `parseSansBold`, `parseMonoRegular`).
+- **Unicode 18.0.0 Layout:** `bidi/resolveParagraph` (UAX #9 + L1/L2 visual runs), `linebreak/computeLineBreaks` (UAX #14), `script/itemizeScripts` (UAX #24 with `Script_Extensions`).
+- **OpenType Shaper:** `shaper/shapeFaceUnits` & `FontRegistry R Rsrc` (`registerTtf`, `registerBaked`, `isBaked`, `metrics`, `shapeRun`, `ensureGlyphInAtlas`, `ensureGlyphInAtlasSubpixel`, `run` handler for `effect TextShaper`).
+- **Fonts:** `ttf/FontFace R`, `cff/CffFont`, `raster/rasterizeGlyph`, `atlas/GlyphAtlas R` (Skyline packer + dirty-rect tracking + `clear`), `baked/BakedFont R`, `default_font/DefaultFontStorage R` (8×8 ASCII), `bundled` (`sans_regular_ttf`, `sans_bold_ttf`, `mono_regular_ttf`, `parseSansRegular`, `parseSansBold`, `parseMonoRegular`).
 
 ---
 

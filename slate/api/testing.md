@@ -30,7 +30,7 @@ Deterministic monospace `TextShaper` with optional synthetic `unsafe_to_break` l
 | `.ascent` | `F32` | Ascent above baseline in logical pixels. |
 | `.descent` | `F32` | Descent below baseline (negative downward) in logical pixels. |
 | `.line_gap` | `F32` | Extra recommended line gap in logical pixels. |
-| `.synthetic_ligatures` | `Bool` | When `true`, collapses ASCII `"fi"` into a single `unsafe_to_break` ligature glyph (`gid = 0xF001`) and applies a synthetic joining width change across `"ab"` to exercise Pass 3 boundary re-shaping. |
+| `.synthetic_ligatures` | `Bool` | When `true`, collapses ASCII `"fi"` into a single `unsafe_to_break` ligature glyph (`gid = 0xF001`) and applies a synthetic joining width change across `"xy"` to exercise Pass 3 boundary re-shaping. |
 | `.shape_calls` | `U32` | Counter incremented every time `shapeRun` is invoked (useful for verifying boundary re-shapes). |
 
 **Methods & Associates**
@@ -64,11 +64,11 @@ Headless multi-frame UI test driver wrapping `UiContext R` and a `MonospaceShape
 | --- | --- | --- |
 | `init` | `fun viewport_w: F32, viewport_h: F32 -> TestHarness R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Construct a headless `TestHarness R` for a `(viewport_w, viewport_h)` logical canvas. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (TestHarness R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned `UiContext` memory. |
-| `step` | `fun $Rs: Region, self: ptr Rs (TestHarness R), $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Run one complete UI frame with the current `input`, validate scissor/glyph invariants, and reset edge queues. |
-| `moveTo` | `fun $Rs: Region, self: ptr Rs (TestHarness R), x: F32, y: F32, $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Move synthetic pointer to `(x, y)` and run one frame. |
-| `clickAt` | `fun $Rs: Region, self: ptr Rs (TestHarness R), x: F32, y: F32, $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Click at `(x, y)` across two frames (press frame + release frame). |
-| `pressKey` | `fun $Rs: Region, self: ptr Rs (TestHarness R), key: U16, mods: Modifiers, $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Press a key with `mods` and run one frame. |
-| `typeUtf8` | `fun $Rs: Region, self: ptr Rs (TestHarness R), $Rt: Region, text: ptr Rt slice U8, $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rt, Alloc R, ...Rest]` | Enqueue UTF-8 typed characters and run one frame. |
+| `step` | `fun $Rs: Region, self: ptr Rs (TestHarness R), $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Run one complete UI frame with the current `input`, validate scissor/glyph invariants, and reset edge queues. |
+| `moveTo` | `fun $Rs: Region, self: ptr Rs (TestHarness R), x: F32, y: F32, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Move synthetic pointer to `(x, y)` and run one frame. |
+| `clickAt` | `fun $Rs: Region, self: ptr Rs (TestHarness R), x: F32, y: F32, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Click at `(x, y)` across two frames (press frame + release frame). |
+| `pressKey` | `fun $Rs: Region, self: ptr Rs (TestHarness R), key: U16, mods: Modifiers, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, ...Rest]` | Press a key with `mods` and run one frame. |
+| `typeUtf8` | `fun $Rs: Region, self: ptr Rs (TestHarness R), $Rt: Region, text: ptr Rt slice U8, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rt, Alloc R, ...Rest]` | Enqueue UTF-8 typed characters and run one frame. |
 | `rectOf` | `fun $Rs: Region, self: ptr Rs (TestHarness R), id: ElementId -> opt Rect with [/mem/Read R, /mem/Read Rs]` | Query the resolved bounding rectangle of `id` from the last completed frame. |
 
 ## Functions

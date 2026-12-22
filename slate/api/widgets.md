@@ -5,6 +5,7 @@ Public `/slate/widgets` facade for the layered starter widget kit built strictly
 | Item | Kind | Summary |
 | --- | --- | --- |
 | [`ButtonDesc`](#buttondesc) | Type | Configuration descriptor for `button` and `iconButton`. |
+| [`ChangeResult`](#changeresult) | Type | Uniform return value for value-mutating widgets (`checkbox`, `toggle`, `radio`, `slider`, `dropdown`, `tabBar`). |
 | [`CheckDesc`](#checkdesc) | Type | Configuration descriptor for `checkbox`, `toggle`, and `radio`. |
 | [`ChipDesc`](#chipdesc) | Type | Configuration descriptor for a selectable filter `chip`. |
 | [`DropdownDesc`](#dropdowndesc) | Type | Configuration descriptor for `dropdown`. |
@@ -20,7 +21,7 @@ Public `/slate/widgets` facade for the layered starter widget kit built strictly
 | [`TextInputResult`](#textinputresult) | Type | Return status from `textInput` including caret, selection range, and disjoint rect count. |
 | [`TooltipDesc`](#tooltipdesc) | Type | Configuration descriptor for `tooltip`. |
 | [`button`](#button) | Function | Render a themed interactive push button with mouse click and keyboard `Enter`/`Space` activation. |
-| [`checkbox`](#checkbox) | Function | Render a labeled checkbox mutating `checked` and returning `true` when toggled. |
+| [`checkbox`](#checkbox) | Function | Render a labeled checkbox mutating `checked` and returning `ChangeResult`. |
 | [`chip`](#chip) | Function | Render a selectable pill chip using `class_chip` and `.selected` variant styling. |
 | [`containers`](#containers) | Constant |  |
 | [`controls`](#controls) | Constant |  |
@@ -29,19 +30,19 @@ Public `/slate/widgets` facade for the layered starter widget kit built strictly
 | [`iconButton`](#iconbutton) | Function | Render a compact square icon button with custom glyph or icon text. |
 | [`label`](#label) | Function | Render a non-interactive text label inheriting active tree typography. |
 | [`link`](#link) | Function | Render an interactive inline hyperlink supporting multi-line/BiDi fragment hit-testing and keyboard activation. |
-| [`modal`](#modal) | Function | Render a centered modal dialog with backdrop dim, focus trapping, and Escape/backdrop dismissal. |
+| [`modal`](#modal) | Function | Render a centered modal dialog with backdrop dim, focus trapping, focus restoration, and Escape/backdrop dismissal. |
 | [`overlays`](#overlays) | Constant |  |
 | [`popover`](#popover) | Function | Render a floating capturing popover anchored to `anchor_id`, mutating `open` on dismissal. |
 | [`progressBar`](#progressbar) | Function | Render a horizontal progress bar displaying `fraction` clamped to `[0.0, 1.0]`. |
-| [`radio`](#radio) | Function | Render a radio option selecting `option_value` into `selected` and returning `true` when changed. |
+| [`radio`](#radio) | Function | Render a radio option selecting `option_value` into `selected` and returning `ChangeResult`. |
 | [`richText`](#richtext) | Function | Open a rich BiDi inline paragraph container (`core/flow`). |
-| [`scrollView`](#scrollview) | Function | Render a scrollable viewport with automatic wheel scrolling and a draggable vertical scrollbar overlay. |
-| [`slider`](#slider) | Function | Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard arrow stepping. |
-| [`tabBar`](#tabbar) | Function | Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Right` arrow navigation. |
+| [`scrollView`](#scrollview) | Function | Render a scrollable viewport with automatic wheel scrolling and draggable scrollbar overlays. |
+| [`slider`](#slider) | Function | Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard stepping. |
+| [`tabBar`](#tabbar) | Function | Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Right`/`Home`/`End` navigation. |
 | [`textInput`](#textinput) | Function | Render a single-line BiDi-aware editable text field mutating `buf`. |
 | [`text_input`](#text_input) | Constant |  |
-| [`toggle`](#toggle) | Function | Render a pill toggle switch mutating `on` and returning `true` when toggled. |
-| [`tooltip`](#tooltip) | Function | Display a non-capturing floating tooltip attached to `target` after hovering for `delay_sec`. |
+| [`toggle`](#toggle) | Function | Render a pill toggle switch mutating `on` and returning `ChangeResult`. |
+| [`tooltip`](#tooltip) | Function | Display a non-capturing floating tooltip attached to `target` on hover (after `delay_sec`) or keyboard focus. |
 
 ## Types
 
@@ -65,6 +66,21 @@ Configuration descriptor for `button` and `iconButton`.
 | `.selected` | `Bool` | Selected visual state flag. |
 | `.disabled` | `Bool` | Disabled flag blocking mouse and keyboard activation. |
 
+### `ChangeResult`
+
+```tess
+ChangeResult = ChangeResult
+```
+
+Uniform return value for value-mutating widgets (`checkbox`, `toggle`, `radio`, `slider`, `dropdown`, `tabBar`).
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.changed` | `Bool` | `true` when the bound state value changed on this frame. |
+| `.interaction` | `struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }` | Underlying widget `Interaction` (for attaching tooltips/popovers or inspecting `.id`/`.rect`). |
+
 ### `CheckDesc`
 
 ```tess
@@ -80,6 +96,7 @@ Configuration descriptor for `checkbox`, `toggle`, and `radio`.
 | `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.style` | `StylePatch` | Optional local style override applied to the indicator box. |
+| `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy for the outer row wrapper. |
 | `.disabled` | `Bool` | Disabled flag. |
 
 ### `ChipDesc`
@@ -98,6 +115,7 @@ Configuration descriptor for a selectable filter `chip`.
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_chip`). |
 | `.style` | `StylePatch` | Optional local style overrides. |
+| `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to shrink-wrapping). |
 | `.disabled` | `Bool` | Disabled flag. |
 
 ### `DropdownDesc`
@@ -114,7 +132,10 @@ Configuration descriptor for `dropdown`.
 | --- | --- | --- |
 | `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
+| `.class` | `StyleClassId` | Semantic style class for the trigger button. |
+| `.style` | `StylePatch` | Optional local style overrides for the trigger button. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy for the trigger button. |
+| `.max_menu_height` | `F32` | Maximum menu height before scrolling activates. |
 | `.z_index` | `I16` | Floating z-index for the menu popup (defaults to `140`). |
 | `.disabled` | `Bool` | Disabled flag. |
 
@@ -131,9 +152,12 @@ Configuration descriptor for `label`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Optional style class (for example `core/class_heading` or `core/class_caption`). |
 | `.style` | `StylePatch` | Optional local style override. |
+| `.sizing` | `opt struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Optional container sizing when non-start `text_align` needs a full-width box. |
 | `.text_align` | `enum [Attr backing U8] { .start = 0, .end = 1, .left = 2, .right = 3, .center = 4 }` | Horizontal text alignment. |
+| `.overflow_wrap` | `enum [Attr backing U8] { .normal = 0, .break_word = 1 }` | Overflow wrapping fallback policy. |
 | `.wrap` | `Bool` | Enable soft line wrapping. |
 
 ### `LinkDesc`
@@ -153,6 +177,7 @@ Configuration descriptor for an interactive inline `link`.
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_link`). |
 | `.style` | `StylePatch` | Optional local style override. |
 | `.bidi_mode` | `enum [Attr backing U8] { .normal = 0, .isolate = 1, .ltr_override = 2, .rtl_override = 3 }` | Explicit BiDi isolate/override wrapping mode. |
+| `.disabled` | `Bool` | Disabled flag blocking activation and focus. |
 
 ### `ModalDesc`
 
@@ -213,6 +238,7 @@ Configuration descriptor for `progressBar`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to full width, 8px height). |
 | `.style` | `StylePatch` | Optional track style override. |
 | `.fill_style` | `StylePatch` | Optional fill bar style override. |
@@ -234,10 +260,11 @@ Configuration descriptor for `scrollView`.
 | `.class` | `StyleClassId` | Semantic style class for the scroll container. |
 | `.style` | `StylePatch` | Optional local style overrides. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to growing along both axes). |
+| `.layout` | `enum [Attr backing U8] { .row = 0, .row_ltr = 1, .row_rtl = 2, .col = 3, .inline_flow = 4 }` | Child layout direction inside the scroll viewport (defaults to `.col`). |
 | `.scroll_y` | `Bool` | Enable vertical scrolling. |
 | `.scroll_x` | `Bool` | Enable horizontal scrolling. |
-| `.show_scrollbar` | `Bool` | Show an interactive vertical scrollbar overlay when content overflows vertically. |
-| `.scrollbar_width` | `F32` | Width of the scrollbar track in logical pixels. |
+| `.show_scrollbar` | `Bool` | Show interactive scrollbar overlays when content overflows. |
+| `.scrollbar_width` | `F32` | Width/thickness of the scrollbar thumb in logical pixels. |
 
 ### `SliderDesc`
 
@@ -272,8 +299,10 @@ Configuration descriptor for `tabBar`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy for the tab bar header row. |
 | `.style` | `StylePatch` | Optional local style override for the tab strip container. |
+| `.disabled` | `Bool` | Disabled flag blocking tab switching. |
 
 ### `TextInputDesc`
 
@@ -295,6 +324,8 @@ Configuration descriptor for `textInput`.
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to growing width, fitting height). |
 | `.max_len` | `USize` | Maximum allowed UTF-8 byte length. |
 | `.direction` | `opt enum [Attr backing U8] { .ltr = 0, .rtl = 1, .auto = 2 }` | Optional explicit BiDi base direction (`null` uses `.auto` for natural BiDi typing). |
+| `.read_only` | `Bool` | Read-only mode (focusable, selectable, and copyable without allowing mutations). |
+| `.password` | `Bool` | Mask rendered characters with bullets for password entry (disables clipboard copy/cut). |
 | `.disabled` | `Bool` | Disabled flag blocking edits and focus. |
 
 ### `TextInputResult`
@@ -311,6 +342,7 @@ Return status from `textInput` including caret, selection range, and disjoint re
 | --- | --- | --- |
 | `.changed` | `Bool` | `true` when the text buffer was modified on this frame. |
 | `.submitted` | `Bool` | `true` when `Enter` was pressed while focused. |
+| `.blurred` | `Bool` | `true` when this input lost focus on this frame. |
 | `.focused` | `Bool` | `true` when this input currently holds keyboard focus. |
 | `.caret_byte` | `USize` | Current caret logical UTF-8 byte offset. |
 | `.selection_start` | `USize` | Inclusive selection start logical byte offset. |
@@ -331,6 +363,7 @@ Configuration descriptor for `tooltip`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.delay_sec` | `F32` | Hover delay in seconds before displaying the tooltip (`0.0` shows immediately). |
+| `.max_width` | `F32` | Maximum tooltip width before wrapping text. |
 | `.target_anchor` | `enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 }` | Anchor point on the target element. |
 | `.element_anchor` | `enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 }` | Anchor point on the tooltip box. |
 | `.offset` | `vec 2 F32` | Pixel offset from the anchor point. |
@@ -385,11 +418,11 @@ checkbox : fun
     $Rb: Region
     checked: ptr Rb Bool
     desc: CheckDesc
--> Bool
+-> ChangeResult
     with [/mem/Read Rt, /mem/Read Rb, /mem/Write Rb, Ui]
 ```
 
-Render a labeled checkbox mutating `checked` and returning `true` when toggled.
+Render a labeled checkbox mutating `checked` and returning `ChangeResult`.
 
 ### `chip`
 
@@ -421,7 +454,7 @@ dropdown : fun
     $Ra: Region
     selected: ptr Ra USize
     desc: DropdownDesc
--> Bool
+-> ChangeResult
     with [/mem/Read Ri, /mem/Read Rs, /mem/Read Ra, /mem/Write Ra, Ui]
 ```
 
@@ -465,13 +498,14 @@ modal : fun
     $Ro: Region
     open: ptr Ro Bool
     desc: ModalDesc
+    $O: Type
     $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
+    body: (fun () -> O with [Ui, ...Rest])
 -> Bool
     with [/mem/Read Ro, /mem/Write Ro, Ui, ...Rest]
 ```
 
-Render a centered modal dialog with backdrop dim, focus trapping, and Escape/backdrop dismissal.
+Render a centered modal dialog with backdrop dim, focus trapping, focus restoration, and Escape/backdrop dismissal.
 
 ### `popover`
 
@@ -481,8 +515,9 @@ popover : fun
     $Ro: Region
     open: ptr Ro Bool
     desc: PopoverDesc
+    $O: Type
     $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
+    body: (fun () -> O with [Ui, ...Rest])
 -> Bool
     with [/mem/Read Ro, /mem/Write Ro, Ui, ...Rest]
 ```
@@ -507,11 +542,11 @@ radio : fun
     selected: ptr Rs U32
     option_value: U32
     desc: CheckDesc
--> Bool
+-> ChangeResult
     with [/mem/Read Rt, /mem/Read Rs, /mem/Write Rs, Ui]
 ```
 
-Render a radio option selecting `option_value` into `selected` and returning `true` when changed.
+Render a radio option selecting `option_value` into `selected` and returning `ChangeResult`.
 
 ### `richText`
 
@@ -529,20 +564,20 @@ Open a rich BiDi inline paragraph container (`core/flow`).
 ```tess
 scrollView : fun
     desc: ScrollViewDesc
-    body: fun () -> () with [core/Ui, ...$Rest]
+    body: fun () -> $O with [core/Ui, ...$Rest]
 -> core/Interaction with [core/Ui, ...Rest]
 ```
 
-Render a scrollable viewport with automatic wheel scrolling and a draggable vertical scrollbar overlay.
+Render a scrollable viewport with automatic wheel scrolling and draggable scrollbar overlays.
 
 ### `slider`
 
 ```tess
-slider : fun $Rv: Region, value: ptr Rv F32, desc: SliderDesc -> Bool
+slider : fun $Rv: Region, value: ptr Rv F32, desc: SliderDesc -> ChangeResult
     with [/mem/Read Rv, /mem/Write Rv, Ui]
 ```
 
-Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard arrow stepping.
+Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard stepping.
 
 ### `tabBar`
 
@@ -554,11 +589,11 @@ tabBar : fun
     $Ra: Region
     active_idx: ptr Ra USize
     desc: TabBarDesc
--> Bool
+-> ChangeResult
     with [/mem/Read Rl, /mem/Read Rs, /mem/Read Ra, /mem/Write Ra, Ui]
 ```
 
-Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Right` arrow navigation.
+Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Right`/`Home`/`End` navigation.
 
 ### `textInput`
 
@@ -591,11 +626,11 @@ toggle : fun
     $Rb: Region
     on: ptr Rb Bool
     desc: CheckDesc
--> Bool
+-> ChangeResult
     with [/mem/Read Rt, /mem/Read Rb, /mem/Write Rb, Ui]
 ```
 
-Render a pill toggle switch mutating `on` and returning `true` when toggled.
+Render a pill toggle switch mutating `on` and returning `ChangeResult`.
 
 ### `tooltip`
 
@@ -607,5 +642,5 @@ tooltip : fun
 -> Bool with [core/Ui, /mem/Read R]
 ```
 
-Display a non-capturing floating tooltip attached to `target` after hovering for `delay_sec`.
+Display a non-capturing floating tooltip attached to `target` on hover (after `delay_sec`) or keyboard focus.
 

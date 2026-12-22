@@ -78,7 +78,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`border_zero`](#border_zero) | Constant | Zero border widths. |
 | [`box`](#box) | Function | Open a general container box, run `body`, and close the box cleanly even on early return or unwind. |
 | [`boxInteract`](#boxinteract) | Function | Open a box, run `body`, close it, and return its `Interaction` state. |
-| [`caretXForByte`](#caretxforbyte) | Function | Compute the visual caret X coordinate for logical UTF-8 byte offset `byte_off`. |
+| [`caretXForByte`](#caretxforbyte) | Function | Compute the visual caret X coordinate for logical UTF-8 byte offset `byte_off`. At mixed LTR/RTL run boundaries, prefers the run matching `line.base_dir` so every grapheme boundary maps to a unique, collision-free visual stop. |
 | [`class_badge`](#class_badge) | Constant | Built-in neutral pill badge class (`22`). |
 | [`class_badge_accent`](#class_badge_accent) | Constant | Built-in accent pill badge class (`23`). |
 | [`class_badge_ok`](#class_badge_ok) | Constant | Built-in positive status badge class (`24`). |
@@ -128,6 +128,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`fixed2`](#fixed2) | Function | Exact fixed `(w, h)` sizing in logical pixels. |
 | [`floating`](#floating) | Function | Open a detached z-ordered floating root container. |
 | [`floatingBox`](#floatingbox) | Function | Open a detached z-ordered floating container with full `BoxDesc` styling and return its `Interaction`. |
+| [`floorUtf8Boundary`](#floorutf8boundary) | Function | Return the largest valid UTF-8 codepoint boundary `<= max_bytes` inside `s`. |
 | [`flow`](#flow) | Function | Open a rich BiDi inline formatting container (`.layout = .inline_flow`). |
 | [`grow`](#grow) | Function | Standard `.grow` axis size with weight `1.0`. |
 | [`grow2`](#grow2) | Function | Grow along both axes (`width = grow`, `height = grow`). |
@@ -154,9 +155,12 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`key_escape`](#key_escape) | Constant | Escape key. |
 | [`key_home`](#key_home) | Constant | Home key. |
 | [`key_left`](#key_left) | Constant | Left arrow key. |
+| [`key_page_down`](#key_page_down) | Constant | Page Down key. |
+| [`key_page_up`](#key_page_up) | Constant | Page Up key. |
 | [`key_right`](#key_right) | Constant | Right arrow key. |
 | [`key_space`](#key_space) | Constant | Spacebar key. |
 | [`key_tab`](#key_tab) | Constant | Tab key. |
+| [`key_unknown`](#key_unknown) | Constant | Unknown keyboard key code. |
 | [`key_up`](#key_up) | Constant | Up arrow key. |
 | [`key_v`](#key_v) | Constant | Letter `V` key. |
 | [`key_x`](#key_x) | Constant | Letter `X` key. |
@@ -176,7 +180,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`percent`](#percent) | Function | Fractional `.percent` axis size (`0.0..=1.0`). |
 | [`radiiAll`](#radiiall) | Function | Uniform corner radii across all four corners. |
 | [`radii_zero`](#radii_zero) | Constant | Zero corner radii. |
-| [`readState`](#readstate) | Function | Read a persisted fixed-size widget state struct `T` for `id`, returning `default_val` if absent. |
+| [`readState`](#readstate) | Function | Read a persisted fixed-size POD widget state struct `T` for `id`, returning `default_val` if absent. |
 | [`rgb`](#rgb) | Function | Construct an opaque RGB `Color` from normalized `[0.0, 1.0]` components. |
 | [`rgba`](#rgba) | Function | Construct an RGBA `Color` from normalized `[0.0, 1.0]` components. |
 | [`row`](#row) | Function | Open a logical horizontal flex row container (`.layout = .row`). |
@@ -184,7 +188,8 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`selectionRectsForRange`](#selectionrectsforrange) | Function | Compute coalesced (and naturally disjoint across mixed BiDi runs) selection highlight rects for `[lo_byte, hi_byte)`. |
 | [`size_unbounded`](#size_unbounded) | Constant | Large finite upper bound sentinel for unconstrained layout sizing (avoids `Inf - Inf` NaN hazards). |
 | [`sizing`](#sizing-1) | Function | Construct a `Sizing` pair from explicit `width` and `height` axis policies. |
-| [`spacer`](#spacer) | Function | Emit a flexible empty spacer growing along the main axis. |
+| [`spacer`](#spacer) | Function | Emit a flexible empty spacer growing along both axes. |
+| [`spacerFixed`](#spacerfixed) | Function | Emit a fixed-size empty spacer box (`px x px`). |
 | [`span`](#span) | Function | Emit a styled inline span inside an `.inline_flow` container and return its `Interaction`. |
 | [`state`](#state) | Constant |  |
 | [`style`](#style) | Constant |  |
@@ -196,7 +201,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`withDirection`](#withdirection) | Function | Run `body` with an overridden inherited bidirectional `Direction` preference. |
 | [`withStyleSheet`](#withstylesheet) | Function | Run `body` with an alternate registered `StyleSheetId` active for the subtree. |
 | [`withTextStyle`](#withtextstyle) | Function | Run `body` with an overridden inherited `TextStylePatch`. |
-| [`writeState`](#writestate) | Function | Persist a fixed-size widget state struct `T` for `id` across frames. |
+| [`writeState`](#writestate) | Function | Persist a fixed-size POD widget state struct `T` for `id` across frames. |
 
 ## Effects
 
@@ -245,13 +250,16 @@ Immediate-mode UI builder effect designed with flat, region-free operations for 
 | `popTextStyle` | `fun () -> ()` | Pop the topmost inherited typography override. |
 | `currentDirection` | `fun () -> Direction` | Query the active inherited `Direction` preference. |
 | `currentTextStyle` | `fun () -> TextStyle` | Query the active inherited `TextStyle`. |
-| `resolveClass` | `fun StyleClassId, StateFlags -> ResolvedStyle` | Resolve a style class with state flags against the active `StyleSheet` and override stack. |
+| `resolveClass` | `fun StyleClassId, StateFlags, StylePatch -> ResolvedStyle` | Resolve a style class with state flags and local overrides against the active `StyleSheet` and override stack. |
 | `queryInteraction` | `fun ElementId -> Interaction` | Query previous-frame bounds and current-frame pointer/focus interaction for `id`. |
 | `frameInput` | `fun () -> FrameInput` | Return a copy of the current frame's `FrameInput` snapshot. |
+| `pointerMoved` | `fun () -> Bool` | Return `true` if the pointer moved since the previous frame. |
+| `consumeEscape` | `fun ElementId -> Bool` | Consume an `Escape` press exclusively for the topmost dismissible overlay `owner_id`. |
 | `setCursor` | `fun CursorShape -> ()` | Request a platform cursor shape hint for this frame. |
 | `copyToClipboard` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Request copying UTF-8 `text` to the host clipboard in `FrameOutput`. |
 | `requestPaste` | `fun () -> ()` | Request host clipboard paste text on the next frame in `FrameOutput`. |
-| `requestFocus` | `fun ElementId -> ()` | Programmatically move keyboard focus to `id`. |
+| `focusedId` | `fun () -> ElementId` | Return the currently focused `ElementId` (`ElementId.none` when unfocused). |
+| `requestFocus` | `fun ElementId, Bool -> ()` | Programmatically move focus to `id` (`via_keyboard` controls keyboard focus-ring visibility). |
 | `releaseFocus` | `fun () -> ()` | Programmatically clear keyboard focus. |
 | `setScrollOffset` | `fun ElementId, F32, F32 -> ()` | Programmatically update persisted scroll offset `(sx, sy)` on scrollable container `id`. |
 | `readStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> Bool with [/mem/Write R]` | Read raw bytes from persistent typed widget state slot `(id, type_hash)` into `dst`. |
@@ -651,7 +659,7 @@ Re-exported scaled vertical font metrics.
 ### `FrameInput`
 
 ```tess
-FrameInput = newtype struct { .viewport_w: F32 = 800.0, .viewport_h: F32 = 600.0, .scale_factor: F32 = 1.0, .dt: F32 = 0.0166667, .pointer_x: F32 = -1.0, .pointer_y: F32 = -1.0, .pointer_in_window: Bool = true, .mouse_down: U8 = 0, .mouse_pressed: U8 = 0, .mouse_released: U8 = 0, .scroll_dx: F32 = 0.0, .scroll_dy: F32 = 0.0, .modifiers: Modifiers = /op/convert Modifiers 0, .key_events: array 16 KeyEvent = /op/repeat (array 16 KeyEvent) (array 1 KeyEvent [KeyEvent { .key: 0, .pressed: true, .repeat: false, .mods: /op/convert Modifiers 0 }]) 16, .key_event_count: U8 = 0, .chars: array 16 U32 = /op/repeat (array 16 U32) (array 1 U32 [/op/convert U32 0]) 16, .char_count: U8 = 0, .paste_text: array 256 U8 = /op/repeat (array 256 U8) (array 1 U8 [/op/convert U8 0]) 256, .paste_len: U16 = 0 }
+FrameInput = newtype struct { .viewport_w: F32 = 800.0, .viewport_h: F32 = 600.0, .scale_factor: F32 = 1.0, .dt: F32 = 0.0166667, .pointer_x: F32 = -1.0, .pointer_y: F32 = -1.0, .pointer_in_window: Bool = true, .mouse_down: U8 = 0, .mouse_pressed: U8 = 0, .mouse_released: U8 = 0, .scroll_dx: F32 = 0.0, .scroll_dy: F32 = 0.0, .modifiers: Modifiers = /op/convert Modifiers 0, .key_events: array 32 KeyEvent = /op/repeat (array 32 KeyEvent) (array 1 KeyEvent [KeyEvent { .key: 0, .pressed: true, .repeat: false, .mods: /op/convert Modifiers 0 }]) 32, .key_event_count: U8 = 0, .chars: array 32 U32 = /op/repeat (array 32 U32) (array 1 U32 [/op/convert U32 0]) 32, .char_count: U8 = 0, .paste_text: array 1024 U8 = /op/repeat (array 1024 U8) (array 1 U8 [/op/convert U8 0]) 1024, .paste_len: U16 = 0 }
 ```
 
 Per-frame input snapshot supplied to `UiContext.beginFrame` (zero-allocation, fixed capacity).
@@ -673,11 +681,11 @@ Per-frame input snapshot supplied to `UiContext.beginFrame` (zero-allocation, fi
 | `.scroll_dx` | `F32` | Horizontal scroll wheel delta in logical pixels. |
 | `.scroll_dy` | `F32` | Vertical scroll wheel delta in logical pixels (positive scrolls content downward). |
 | `.modifiers` | `Modifiers` | Active keyboard modifiers for the frame. |
-| `.key_events` | `array 16 KeyEvent` | Queued discrete keyboard events for this frame. |
+| `.key_events` | `array 32 KeyEvent` | Queued discrete keyboard events for this frame. |
 | `.key_event_count` | `U8` | Number of populated entries in `key_events`. |
-| `.chars` | `array 16 U32` | Queued typed UTF-32 Unicode scalar values for this frame. |
+| `.chars` | `array 32 U32` | Queued typed UTF-32 Unicode scalar values for this frame. |
 | `.char_count` | `U8` | Number of populated entries in `chars`. |
-| `.paste_text` | `array 256 U8` | Optional incoming UTF-8 clipboard text supplied in response to paste. |
+| `.paste_text` | `array 1024 U8` | Optional incoming UTF-8 clipboard text supplied in response to paste. |
 | `.paste_len` | `U16` | Byte length of `paste_text`. |
 
 **Methods & Associates**
@@ -695,14 +703,16 @@ Per-frame input snapshot supplied to `UiContext.beginFrame` (zero-allocation, fi
 | `pushKey` | `fun $R: Region, self: ptr R FrameInput, key: U16, pressed: Bool, repeat: Bool, mods: Modifiers -> () with [/mem/Read R, /mem/Write R]` | Append a keyboard press or release event. |
 | `pushChar` | `fun $R: Region, self: ptr R FrameInput, cp: U32 -> () with [/mem/Read R, /mem/Write R]` | Append a typed UTF-32 Unicode scalar value. |
 | `pushUtf8Chars` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Decode a UTF-8 string and enqueue each codepoint as a typed character. |
-| `setPasteText` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Populate incoming clipboard paste bytes for this frame. |
-| `keyPressed` | `fun $R: Region, self: ptr R FrameInput, key: U16 -> Bool with [/mem/Read R]` | Return `true` if `key` had a press or repeat event on this frame. |
-| `keyPressedShift` | `fun $R: Region, self: ptr R FrameInput, key: U16, want_shift: Bool -> Bool with [/mem/Read R]` | Return `true` if `key` was pressed with Shift held (or unheld when `want_shift` is `false`). |
+| `setPasteText` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Populate incoming clipboard paste bytes for this frame (preserving valid UTF-8 boundaries). |
+| `keyPressed` | `fun $R: Region, self: ptr R FrameInput, key: U16 -> Bool with [/mem/Read R]` | Return `true` if `key` had a non-repeat press event without `Ctrl`/`Alt` modifiers. |
+| `keyPressedRepeat` | `fun $R: Region, self: ptr R FrameInput, key: U16 -> Bool with [/mem/Read R]` | Return `true` if `key` had a press or OS key-repeat event without `Ctrl`/`Alt` modifiers. |
+| `keyChord` | `fun $R: Region, self: ptr R FrameInput, key: U16, want_ctrl: Bool, want_shift: Bool -> Bool with [/mem/Read R]` | Return `true` if `key` had a press or repeat event with exact `want_ctrl` and `want_shift` modifiers. |
+| `keyPressedShift` | `fun $R: Region, self: ptr R FrameInput, key: U16, want_shift: Bool -> Bool with [/mem/Read R]` | Return `true` if `key` was pressed with Shift held (or unheld when `want_shift` is `false`), excluding `Ctrl`/`Alt`. |
 
 ### `FrameOutput`
 
 ```tess
-FrameOutput = newtype struct { .cursor_shape: CursorShape = .default, .want_capture_pointer: Bool = false, .want_capture_keyboard: Bool = false, .clipboard_copy: array 256 U8 = /op/repeat (array 256 U8) (array 1 U8 [/op/convert U8 0]) 256, .clipboard_copy_len: U16 = 0, .request_clipboard_paste: Bool = false, .focused_id: ElementId = /op/convert ElementId 0, .hovered_id: ElementId = /op/convert ElementId 0 }
+FrameOutput = newtype struct { .cursor_shape: CursorShape = .default, .want_capture_pointer: Bool = false, .want_capture_keyboard: Bool = false, .clipboard_copy: array 1024 U8 = /op/repeat (array 1024 U8) (array 1 U8 [/op/convert U8 0]) 1024, .clipboard_copy_len: U16 = 0, .request_clipboard_paste: Bool = false, .focused_id: ElementId = /op/convert ElementId 0, .hovered_id: ElementId = /op/convert ElementId 0 }
 ```
 
 Per-frame host output hints produced by Slate (`cursor_shape`, capture flags, clipboard).
@@ -714,7 +724,7 @@ Per-frame host output hints produced by Slate (`cursor_shape`, capture flags, cl
 | `.cursor_shape` | `CursorShape` | Requested platform cursor shape for this frame. |
 | `.want_capture_pointer` | `Bool` | `true` when the pointer is over an interactive UI element or active drag/modal. |
 | `.want_capture_keyboard` | `Bool` | `true` when a UI element currently holds keyboard focus. |
-| `.clipboard_copy` | `array 256 U8` | Outgoing UTF-8 text requested for copying to the system clipboard. |
+| `.clipboard_copy` | `array 1024 U8` | Outgoing UTF-8 text requested for copying to the system clipboard. |
 | `.clipboard_copy_len` | `U16` | Byte length of `clipboard_copy` (`0` when no copy was requested this frame). |
 | `.request_clipboard_paste` | `Bool` | `true` when the focused widget requested clipboard paste text. |
 | `.focused_id` | `ElementId` | Currently focused element identifier (`ElementId.none` when unfocused). |
@@ -725,7 +735,7 @@ Per-frame host output hints produced by Slate (`cursor_shape`, capture flags, cl
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `FrameOutput` | Reset per-frame output hints at the start of a new frame. |
-| `setClipboardCopy` | `fun $R: Region, self: ptr R FrameOutput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Record UTF-8 text to be copied to the host clipboard. |
+| `setClipboardCopy` | `fun $R: Region, self: ptr R FrameOutput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Record UTF-8 text to be copied to the host clipboard (preserving valid UTF-8 boundaries). |
 | `clipboardCopySlice` | `fun $R: Region, self: ptr R FrameOutput -> ptr R slice U8 with [/mem/Read R]` | Return the slice of outgoing clipboard copy bytes. |
 
 ### `GlyphFlags`
@@ -804,6 +814,7 @@ Z-ordered hit-test record emitted in Pass 6 and queried on the following frame.
 | `.pointer_mode` | `PointerMode` | Pointer routing mode of the owning layer (`.capture` vs `.passthrough`). |
 | `.is_modal_backdrop` | `Bool` | `true` when this entry represents a full-viewport modal backdrop catcher. |
 | `.interactive` | `Bool` | `true` when this entry is interactive (receives hover/click). |
+| `.disabled` | `Bool` | `true` when this entry is disabled (blocks lower hover and emits cursor hints without activating). |
 | `.focusable` | `Bool` | `true` when clicking this entry should transfer keyboard focus to `id`. |
 | `.is_scroll` | `Bool` | `true` when this entry represents a scrollable container. |
 | `.scroll_x` | `Bool` | `true` when horizontal wheel scrolling is enabled. |
@@ -1534,7 +1545,7 @@ Single-inheritance compiled stylesheet supporting O(1) runtime style resolution.
 | `findClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rn: Region, name: ptr Rn slice U8 -> opt StyleClassId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a previously registered custom class by UTF-8 name. |
 | `compile` | `fun $Rs: Region, self: ptr Rs (StyleSheet R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Validate against inheritance cycles and pre-flatten every class chain for O(1) lookup. |
 | `isDescendantOf` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, ancestor: StyleClassId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `class_id` equals `ancestor` or inherits from `ancestor`. |
-| `resolveInto` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, flags: StateFlags, $Rt: Region, inherited_text: ptr Rt TextStyle, $Ro: Region, overrides: ptr Ro slice struct { .class_id: StyleClassId = /op/convert StyleClassId 0, .patch: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .include_descendants: Bool = false }, $Rp: Region, local_patch: ptr Rp StylePatch, $Rx: Region, out: ptr Rx ResolvedStyle -> () with [/mem/Read R, /mem/Read Rs, /mem/Read Rt, /mem/Read Ro, /mem/Read Rp, /mem/Write Rx]` | Resolve an element's concrete style in strict O(1) precedence order, writing directly into `out`. |
+| `resolveInto` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, flags: StateFlags, $Rt: Region, inherited_text: ptr Rt TextStyle, $Ro: Region, overrides: ptr Ro slice struct { .class_id: StyleClassId = /op/convert StyleClassId 0, .patch: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .include_descendants: Bool = false }, $Rp: Region, local_patch: ptr Rp StylePatch, parent_opacity: F32, $Rx: Region, out: ptr Rx ResolvedStyle, $Rrt: Region, out_raw_text: ptr Rrt TextStyle -> () with [/mem/Read R, /mem/Read Rs, /mem/Read Rt, /mem/Read Ro, /mem/Read Rp, /mem/Write Rx, /mem/Write Rrt]` | Resolve an element's concrete style in strict O(1) precedence order, writing directly into `out` and writing the un-opacified inherited `TextStyle` into `out_raw_text`. |
 | `resolve` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, flags: StateFlags, inherited_text: TextStyle, $Ro: Region, overrides: ptr Ro slice struct { .class_id: StyleClassId = /op/convert StyleClassId 0, .patch: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .include_descendants: Bool = false }, local_patch: StylePatch -> ResolvedStyle with [/mem/Read R, /mem/Read Rs, /mem/Read Ro]` | Resolve an element's concrete style in strict O(1) precedence order. |
 
 ### `StyleSheetId`
@@ -1629,19 +1640,26 @@ Standalone region-polymorphic immediate-mode UI runtime context.
 | `.store` | `StateStore R` | Persistent ID-keyed runtime state, scroll offsets, typed slots, and `FocusManager`. |
 | `.stylesheets` | `ArrayList R (StyleSheet R)` | Compiled `StyleSheet` table indexed by `StyleSheetId.raw ()`. |
 | `.prev_hits` | `ArrayList R HitEntry` | Previous frame's z-ordered `HitEntry` list queried during `beginFrame`. |
+| `.prev_float_parents` | `ArrayList R struct { .id: ElementId = /op/convert ElementId 0, .parent_id: ElementId = /op/convert ElementId 0 }` | Previous frame's nested floating root parent links for descendant `outside_clicked` checks. |
+| `.top_escape_id` | `ElementId` | Previous frame's topmost dismissible overlay ID eligible to consume `Escape`. |
+| `.escape_consumed` | `Bool` | `true` once an overlay has consumed `Escape` on the current frame. |
+| `.prev_pointer_x` | `F32` | Previous frame's pointer X coordinate for detecting actual pointer motion. |
+| `.prev_pointer_y` | `F32` | Previous frame's pointer Y coordinate for detecting actual pointer motion. |
+| `.pointer_moved` | `Bool` | `true` when the pointer coordinates changed compared to the previous frame. |
 | `.input` | `FrameInput` | Current frame's input snapshot. |
 | `.output` | `FrameOutput` | Current frame's host output hints. |
-| `.hit` | `struct { .hovered_id: ElementId = /op/convert ElementId 0, .hovered_focusable: Bool = false, .hit_floating_root_id: ElementId = /op/convert ElementId 0, .scroll_target_id: ElementId = /op/convert ElementId 0, .pointer_captured_by_ui: Bool = false, .clicked_modal_backdrop_root: ElementId = /op/convert ElementId 0 }` | Result of running z-ordered hit-testing at `beginFrame`. |
+| `.hit` | `struct { .hovered_id: ElementId = /op/convert ElementId 0, .hovered_disabled_id: ElementId = /op/convert ElementId 0, .hovered_focusable: Bool = false, .hit_floating_root_id: ElementId = /op/convert ElementId 0, .scroll_target_id: ElementId = /op/convert ElementId 0, .scroll_x_target_id: ElementId = /op/convert ElementId 0, .scroll_y_target_id: ElementId = /op/convert ElementId 0, .pointer_captured_by_ui: Bool = false, .clicked_modal_backdrop_root: ElementId = /op/convert ElementId 0 }` | Result of running z-ordered hit-testing at `beginFrame`. |
 | `.active_id` | `ElementId` | Element currently holding pointer capture while primary button is held. |
 | `.clicked_id` | `ElementId` | Element that completed a primary click on this frame. |
 | `.released_id` | `ElementId` | Element whose pointer capture ended on this frame. |
 | `.frame_index` | `U64` | Monotonic frame counter (`1`-based once first frame starts). |
-| `.box_stack` | `ArrayList R struct { .node_idx: U32 = 0, .pushed_dir: Bool = false, .pushed_text: Bool = false, .pushed_id: Bool = false }` | Active open box stack during tree construction. |
+| `.box_stack` | `ArrayList R struct { .node_idx: U32 = 0, .pushed_dir: Bool = false, .pushed_text: Bool = false, .pushed_id: Bool = false, .pushed_opacity: Bool = false }` | Active open box stack during tree construction. |
 | `.id_stack` | `ArrayList R struct { .base_id: ElementId = /op/convert ElementId 0, .next_ordinal: U32 = 0 }` | Hierarchical `ElementId` scope stack. |
 | `.dir_stack` | `ArrayList R Direction` | Inherited `Direction` stack. |
 | `.sheet_stack` | `ArrayList R StyleSheetId` | Scoped `StyleSheetId` stack. |
 | `.override_stack` | `ArrayList R struct { .class_id: StyleClassId = /op/convert StyleClassId 0, .patch: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .include_descendants: Bool = false }` | Scoped `overrideClass` patch stack. |
 | `.text_style_stack` | `ArrayList R TextStyle` | Inherited `TextStyle` stack. |
+| `.opacity_stack` | `ArrayList R F32` | Hierarchical opacity multiplier stack (`1.0` at root). |
 
 **Methods & Associates**
 
@@ -1655,7 +1673,7 @@ Standalone region-polymorphic immediate-mode UI runtime context.
 | `beginFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, Alloc R]` | Begin a new immediate-mode frame: swap hit tables, resolve hover/capture/focus, and reset arenas. |
 | `runUi` | `fun $Rs: Region, self: ptr Rs (UiContext R), $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, TextShaper, Alloc R, ...Rest]` | Execute `body` with `effect Ui` handled by this `UiContext`. |
 | `endFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, TextShaper, Alloc R]` | Finalize the frame: execute the 6-pass layout solver, sweep dead state IDs, and return RenderCommands. |
-| `runFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput, $Rest: Row, body: (fun () -> () with [Ui, ...Rest]) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, TextShaper, Alloc R, ...Rest]` | Run a complete immediate-mode frame (`beginFrame`, `runUi`, `endFrame`) and return the RenderCommand slice. |
+| `runFrame` | `fun $Rs: Region, self: ptr Rs (UiContext R), $Ri: Region, input: ptr Ri FrameInput, $O: Type, $Rest: Row, body: (fun () -> O with [Ui, ...Rest]) -> ptr R slice RenderCommand with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Ri, TextShaper, Alloc R, ...Rest]` | Run a complete immediate-mode frame (`beginFrame`, `runUi`, `endFrame`) and return the RenderCommand slice. |
 | `shapedGlyphs` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice ShapedGlyph with [/mem/Read R, /mem/Read Rs]` | Return the slice of visual left-to-right `ShapedGlyph`s referenced by this frame's `GlyphRunCmd`s. |
 | `commands` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> ptr R slice RenderCommand with [/mem/Read R, /mem/Read Rs]` | Return the frame's `RenderCommand` slice produced by `endFrame ()`. |
 | `frameOutput` | `fun $Rs: Region, self: ptr Rs (UiContext R) -> FrameOutput with [/mem/Read Rs]` | Return the host output hints (`cursor_shape`, capture flags, clipboard) for the completed frame. |
@@ -2065,6 +2083,22 @@ key_left : U16
 
 Left arrow key.
 
+### `key_page_down`
+
+```tess
+key_page_down : U16
+```
+
+Page Down key.
+
+### `key_page_up`
+
+```tess
+key_page_up : U16
+```
+
+Page Up key.
+
 ### `key_right`
 
 ```tess
@@ -2088,6 +2122,14 @@ key_tab : U16
 ```
 
 Tab key.
+
+### `key_unknown`
+
+```tess
+key_unknown : U16
+```
+
+Unknown keyboard key code.
 
 ### `key_up`
 
@@ -2212,8 +2254,9 @@ Open a general container box, run `body`, and close the box cleanly even on earl
 ```tess
 boxInteract : fun
     desc: BoxDesc
+    $O: Type
     $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
+    body: (fun () -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
@@ -2235,6 +2278,8 @@ caretXForByte : fun
 ```
 
 Compute the visual caret X coordinate for logical UTF-8 byte offset `byte_off`.
+At mixed LTR/RTL run boundaries, prefers the run matching `line.base_dir` so every
+grapheme boundary maps to a unique, collision-free visual stop.
 
 ### `col`
 
@@ -2344,13 +2389,23 @@ Open a detached z-ordered floating root container.
 floatingBox : fun
     desc_in: BoxDesc
     fdesc: FloatingDesc
+    $O: Type
     $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
+    body: (fun () -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
 
 Open a detached z-ordered floating container with full `BoxDesc` styling and return its `Interaction`.
+
+### `floorUtf8Boundary`
+
+```tess
+floorUtf8Boundary : fun $R: Region, s: ptr R slice U8, max_bytes: USize -> USize
+    with [/mem/Read R]
+```
+
+Return the largest valid UTF-8 codepoint boundary `<= max_bytes` inside `s`.
 
 ### `flow`
 
@@ -2644,10 +2699,14 @@ Uniform corner radii across all four corners.
 ### `readState`
 
 ```tess
-readState : fun T: Type, id: ElementId, default_val: T -> T with [Ui]
+readState : fun
+    T: Type
+    id: t/ElementId
+    default_val: T
+-> T with [Ui, isPodStateType T]
 ```
 
-Read a persisted fixed-size widget state struct `T` for `id`, returning `default_val` if absent.
+Read a persisted fixed-size POD widget state struct `T` for `id`, returning `default_val` if absent.
 
 ### `rgb`
 
@@ -2685,8 +2744,9 @@ Open a logical horizontal flex row container (`.layout = .row`).
 scroll : fun
     desc_in: BoxDesc
     clip: ClipDesc
+    $O: Type
     $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
+    body: (fun () -> O with [Ui, ...Rest])
 -> Interaction
     with [Ui, ...Rest]
 ```
@@ -2715,10 +2775,10 @@ selectionRectsForRange : fun
         /mem/Read Rl
         /mem/Read R
         /mem/Read Rt
-        /mem/Write Ra
         /mem/Read Ro
         /mem/Write Ro
         /mem/Read Ra
+        /mem/Write Ra
         Alloc Ra
     ]
 ```
@@ -2739,7 +2799,15 @@ Construct a `Sizing` pair from explicit `width` and `height` axis policies.
 spacer : fun () -> () with [Ui]
 ```
 
-Emit a flexible empty spacer growing along the main axis.
+Emit a flexible empty spacer growing along both axes.
+
+### `spacerFixed`
+
+```tess
+spacerFixed : fun px: F32 -> () with [Ui]
+```
+
+Emit a fixed-size empty spacer box (`px x px`).
 
 ### `span`
 
@@ -2825,8 +2893,12 @@ Run `body` with an overridden inherited `TextStylePatch`.
 ### `writeState`
 
 ```tess
-writeState : fun T: Type, id: ElementId, value: T -> () with [Ui]
+writeState : fun
+    T: Type
+    id: t/ElementId
+    value: T
+-> () with [Ui, isPodStateType T]
 ```
 
-Persist a fixed-size widget state struct `T` for `id` across frames.
+Persist a fixed-size POD widget state struct `T` for `id` across frames.
 
