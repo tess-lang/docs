@@ -979,32 +979,21 @@ Build a versioned shared-library output path `<cache_dir>/<name>_v<gen><ext>`.
 
 ```tess
 deserializeWorldMigrating : fun
-    $Rw: Region
-    $RM: Region
-    $RSlab: Region
-    world: ptr Rw (World RM RSlab)
-    $RB: Region
-    bytes: ptr RB slice U8
-    $RMap: Region
-    remap_out: ptr RMap (HashMapCustom RM EntityId EntityId ((Hash EntityId).hash) ((Hash EntityId).eql))
+    world: ptr $Rw (ecs/World $RM $RSlab)
+    bytes: ptr $RB slice U8
+    remap_out: ptr $RMap (/mem/HashMap RM ecs/EntityId ecs/EntityId)
     policy: MigrationPolicy
-    $RRep: Region
-    report_out: ptr RRep MigrationReport
--> struct { .version: U32 = 0, .world_id: WorldId = /op/convert WorldId 0, .flags: U32 = 0, .entity_count: U32 = 0 }
-    with [
-        /ctrl/Err
-        /mem/Read Rw
-        /mem/Read RM
-        /mem/Read RSlab
-        /mem/Write RM
-        Alloc RM
-        /mem/Write RSlab
-        /mem/Read RMap
-        /mem/Read RB
-        /mem/Write RMap
-        /mem/Read RRep
-        /mem/Write RRep
-    ]
+    report_out: ptr $RRep MigrationReport
+-> ecs/SnapshotHeader with [
+    /mem/Read Rw
+    /mem/Read RB
+    /mem/ReadWrite RMap
+    /mem/ReadWrite RRep
+    /mem/ReadWrite RM
+    /mem/ReadWrite RSlab
+    /mem/Alloc RM
+    /ctrl/Err
+]
 ```
 
 Deserialize a `"KITWORLD"` v1 snapshot into `world`, automatically migrating any component or

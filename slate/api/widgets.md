@@ -369,11 +369,9 @@ text_input : Module
 
 ```tess
 button : fun
-    $R: Region
-    text: ptr R slice U8
+    text: ptr $R slice U8
     desc: ButtonDesc
--> struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    with [/mem/Read R, Ui]
+-> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
 Render a themed interactive push button with mouse click and keyboard `Enter`/`Space` activation.
@@ -397,12 +395,10 @@ Render a labeled checkbox mutating `checked` and returning `true` when toggled.
 
 ```tess
 chip : fun
-    $R: Region
-    text: ptr R slice U8
+    text: ptr $R slice U8
     selected: Bool
     desc: ChipDesc
--> struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    with [/mem/Read R, Ui]
+-> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
 Render a selectable pill chip using `class_chip` and `.selected` variant styling.
@@ -435,11 +431,9 @@ Render a dropdown selector button with a floating keyboard-navigable menu mutati
 
 ```tess
 iconButton : fun
-    $R: Region
-    glyph_text: ptr R slice U8
+    glyph_text: ptr $R slice U8
     desc_in: ButtonDesc
--> struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    with [/mem/Read R, Ui]
+-> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
 Render a compact square icon button with custom glyph or icon text.
@@ -457,11 +451,9 @@ Render a non-interactive text label inheriting active tree typography.
 
 ```tess
 link : fun
-    $R: Region
-    text: ptr R slice U8
+    text: ptr $R slice U8
     desc: LinkDesc
--> struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    with [/mem/Read R, Ui]
+-> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
 Render an interactive inline hyperlink supporting multi-line/BiDi fragment hit-testing and keyboard activation.
@@ -525,12 +517,9 @@ Render a radio option selecting `option_value` into `selected` and returning `tr
 
 ```tess
 richText : fun
-    desc_in: struct { .id: opt ptr 'Constant slice U8 = null, .id_raw: opt ElementId = null, .id_index: U64 = 0, .class: StyleClassId = /op/convert StyleClassId 0, .style: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .sizing: struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) } = struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) } { .width: /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }, .aspect_ratio: opt F32 = null, .layout: enum [Attr backing U8] { .row = 0, .row_ltr = 1, .row_rtl = 2, .col = 3, .inline_flow = 4 } = .row, .wrap: Bool = false, .justify: enum [Attr backing U8] { .start = 0, .center = 1, .end = 2, .space_between = 3, .space_around = 4, .space_evenly = 5 } = .start, .align_items: enum [Attr backing U8] { .start = 0, .center = 1, .end = 2, .stretch = 3, .baseline = 4 } = .start, .align_content: enum [Attr backing U8] { .start = 0, .center = 1, .end = 2, .space_between = 3, .space_around = 4, .space_evenly = 5 } = .start, .text_align: enum [Attr backing U8] { .start = 0, .end = 1, .left = 2, .right = 3, .center = 4 } = .start, .line_gap: F32 = 0.0, .overflow_wrap: enum [Attr backing U8] { .normal = 0, .break_word = 1 } = .normal, .direction: opt enum [Attr backing U8] { .ltr = 0, .rtl = 1, .auto = 2 } = null, .clip: struct { .clip_x: Bool = false, .clip_y: Bool = false, .scroll_x: Bool = false, .scroll_y: Bool = false } = struct { .clip_x: Bool = false, .clip_y: Bool = false, .scroll_x: Bool = false, .scroll_y: Bool = false } { .clip_x: false, .clip_y: false, .scroll_x: false, .scroll_y: false }, .floating: opt struct { .attach_to: union [Attr tag enum { .parent, .root, .pointer, .element }] { .parent: (), .root: (), .pointer: (), .element: ElementId } = /op/variant union [Attr tag enum { .parent, .root, .pointer, .element }] { .parent: (), .root: (), .pointer: (), .element: ElementId } parent (), .element_anchor: enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 } = .top_start, .target_anchor: enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 } = .bottom_start, .offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .expand: vec 2 F32 = vec 2 F32 [0.0, 0.0], .z_index: I16 = 1, .clip_to: enum [Attr backing U8] { .none = 0, .attached_parent = 1 } = .none, .pointer_mode: enum [Attr backing U8] { .capture = 0, .passthrough = 1 } = .capture, .collision: enum [Attr backing U8] { .none = 0, .clamp = 1, .flip_x = 2, .flip_y = 3, .flip_and_clamp = 4 } = .flip_and_clamp, .viewport_margin: F32 = 8.0, .modal: Bool = false, .backdrop_color: opt array 4 F32 = null } = null, .interactive: Bool = false, .focusable: Bool = false, .selected: Bool = false, .disabled: Bool = false, .cursor: opt enum [Attr backing U8] { .default = 0, .pointer = 1, .text = 2, .resize_ew = 3, .resize_ns = 4, .grab = 5, .grabbing = 6, .not_allowed = 7 } = null }
-    $O: Type
-    $Rest: Row
-    body: (fun () -> O with [Ui, ...Rest])
--> O
-    with [Ui, ...Rest]
+    desc_in: core/BoxDesc
+    body: fun () -> $O with [core/Ui, ...$Rest]
+-> O with [core/Ui, ...Rest]
 ```
 
 Open a rich BiDi inline paragraph container (`core/flow`).
@@ -540,10 +529,8 @@ Open a rich BiDi inline paragraph container (`core/flow`).
 ```tess
 scrollView : fun
     desc: ScrollViewDesc
-    $Rest: Row
-    body: (fun () -> () with [Ui, ...Rest])
--> struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    with [Ui, ...Rest]
+    body: fun () -> () with [core/Ui, ...$Rest]
+-> core/Interaction with [core/Ui, ...Rest]
 ```
 
 Render a scrollable viewport with automatic wheel scrolling and a draggable vertical scrollbar overlay.
@@ -614,12 +601,10 @@ Render a pill toggle switch mutating `on` and returning `true` when toggled.
 
 ```tess
 tooltip : fun
-    target: struct { .id: ElementId = /op/convert ElementId 0, .rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .clip_rect: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .hovered: Bool = false, .pressed: Bool = false, .clicked: Bool = false, .released: Bool = false, .dragging: Bool = false, .focused: Bool = false, .focus_via_keyboard: Bool = false, .outside_clicked: Bool = false, .scroll_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .content_size: vec 2 F32 = vec 2 F32 [0.0, 0.0] }
-    $R: Region
-    text: ptr R slice U8
+    target: core/Interaction
+    text: ptr $R slice U8
     desc: TooltipDesc
--> Bool
-    with [/mem/Read R, Ui]
+-> Bool with [core/Ui, /mem/Read R]
 ```
 
 Display a non-capturing floating tooltip attached to `target` after hovering for `delay_sec`.
