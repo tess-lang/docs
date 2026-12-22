@@ -15,13 +15,18 @@ Public `/slate/font` facade for pure-Tess font parsing, rasterization, and glyph
 | [`GlyphOutline`](#glyphoutline) | Type | Owned vector outline extracted from a glyph (in unscaled Y-up font design units). |
 | [`HMetric`](#hmetric) | Type | Horizontal glyph metrics in unscaled font design units. |
 | [`OutlineCmd`](#outlinecmd) | Type | 2D vector outline command in unscaled font design units (Y-up). |
+| [`RasterizedColorGlyph`](#rasterizedcolorglyph) | Type | Rasterized premultiplied `RGBA8` color glyph bitmap ready for `GlyphAtlas.insertColorBitmap`. |
 | [`RasterizedGlyph`](#rasterizedglyph) | Type | Rasterized single-channel `R8` glyph bitmap and integer baseline placement offsets. |
 | [`RectU32`](#rectu32) | Type | Integer pixel rectangle used for atlas regions and dirty-upload tracking. |
+| [`RgbaBitmap`](#rgbabitmap) | Type | Decoded premultiplied `RGBA8` bitmap owned by allocator region `R`. |
 | [`atlas`](#atlas) | Constant |  |
 | [`baked`](#baked) | Constant |  |
 | [`bundled`](#bundled) | Constant |  |
+| [`cbdt`](#cbdt) | Constant |  |
 | [`cff`](#cff) | Constant |  |
+| [`colr`](#colr) | Constant |  |
 | [`default_font`](#default_font) | Constant |  |
+| [`png`](#png) | Constant |  |
 | [`raster`](#raster) | Constant |  |
 | [`rasterizeGlyph`](#rasterizeglyph) | Function | Convenience wrapper extracting `gid`'s outline from `face` and rasterizing at `font_size` and `sub_x`. |
 | [`rasterizeOutline`](#rasterizeoutline) | Function | Rasterize a `GlyphOutline` (in Y-up design units) at `scale = font_size / units_per_em` and subpixel `sub_x`. |
@@ -45,6 +50,7 @@ Placement and UV metadata for a single cached glyph inside `GlyphAtlas`.
 | `.bearing_x` | `I32` | Horizontal pixel offset from glyph origin to left edge of bitmap. |
 | `.bearing_y` | `I32` | Vertical pixel offset from baseline to top edge of bitmap (positive upward). |
 | `.is_sdf` | `Bool` | True when the entry stores SDF distances rather than coverage alpha. |
+| `.is_color` | `Bool` | True when the entry stores premultiplied `RGBA8` color glyph pixels (in an `initRgba` atlas). |
 
 ### `BakedFont`
 
@@ -177,6 +183,10 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 | `.gdef` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `GDEF` table span. |
 | `.gsub` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `GSUB` table span. |
 | `.gpos` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `GPOS` table span. |
+| `.cpal` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `CPAL` color palette table span. |
+| `.colr` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `COLR` vector color glyph table span. |
+| `.cblc` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `CBLC` color bitmap location table span. |
+| `.cbdt` | `struct { .offset: USize = 0, .length: USize = 0 }` | Cached `CBDT` color bitmap data table span. |
 | `.cmap_fmt12_off` | `USize` | Offset relative to `data` of the chosen `cmap` Format 12 subtable (`0` if absent). |
 | `.cmap_fmt4_off` | `USize` | Offset relative to `data` of the chosen `cmap` Format 4 subtable (`0` if absent). |
 | `.cmap_fmt14_off` | `USize` | Offset relative to `data` of the `cmap` Format 14 UVS subtable (`0` if absent). |
@@ -190,6 +200,12 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 | `gdefSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GDEF` table slice if present. |
 | `gsubSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GSUB` table slice if present. |
 | `gposSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GPOS` table slice if present. |
+| `cpalSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CPAL` color palette slice if present. |
+| `colrSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `COLR` vector color glyph slice if present. |
+| `cblcSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CBLC` color bitmap location slice if present. |
+| `cbdtSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CBDT` color bitmap data slice if present. |
+| `isColorFont` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> Bool with [/mem/Read Rs]` | Return `true` when this face carries `COLR`/`CPAL` or `CBLC`/`CBDT` color glyph tables. |
+| `ttcFaceCount` | `fun $Rd: Region, data: ptr Rd slice U8 -> U32 with [/mem/Read Rd]` | Return the number of faces in a `.ttc` / `.otc` collection (`1` for standalone fonts, `0` if invalid). |
 | `metricsAt` | `fun $Rs: Region, self: ptr Rs (FontFace R), font_size: F32 -> struct { .units_per_em: U16 = 1000, .ascent: F32 = 0.0, .descent: F32 = 0.0, .line_gap: F32 = 0.0, .x_height: F32 = 0.0, .cap_height: F32 = 0.0, .underline_pos: F32 = 0.0, .underline_thickness: F32 = 1.0 } with [/mem/Read Rs]` | Return scaled `FontMetrics` for logical pixel size `font_size`. |
 | `glyphIndex` | `fun $Rs: Region, self: ptr Rs (FontFace R), cp: U32 -> U32 with [/mem/Read R, /mem/Read Rs]` | Look up the glyph index (`gid`) for Unicode scalar `cp` (`0` = `.notdef`). |
 | `variationGlyphIndex` | `fun $Rs: Region, self: ptr Rs (FontFace R), cp: U32, vs: U32 -> opt U32 with [/mem/Read R, /mem/Read Rs]` | Look up a Unicode Variation Sequence `(cp, vs)` in `cmap` Format 14, returning `null` if unmapped. |
@@ -212,7 +228,8 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 | `.width` | `U32` | Current atlas width in pixels. |
 | `.height` | `U32` | Current atlas height in pixels. |
 | `.max_size` | `U32` | Maximum allowed dimension in pixels before atlas reset. |
-| `.pixels` | `ArrayList R U8` | Row-major `R8` pixel data (`width * height` bytes). |
+| `.bytes_per_pixel` | `U32` | Bytes per pixel (`1` for `R8_UNORM` alpha/SDF atlas, `4` for premultiplied `RGBA8_UNORM` color atlas). |
+| `.pixels` | `ArrayList R U8` | Row-major pixel data (`width * height * bytes_per_pixel` bytes). |
 | `.skyline` | `ArrayList R struct { .x: U32 = 0, .y: U32 = 0, .w: U32 = 0 }` | Active bottom-left skyline contour segments. |
 | `.entries` | `HashMapCustom R GlyphKey AtlasEntry ((Hash GlyphKey).hash) ((Hash GlyphKey).eql)` | Cached `GlyphKey -> AtlasEntry` table. |
 | `.dirty_rect` | `opt RectU32` | Pending dirty bounding rectangle awaiting GPU upload (`null` when clean). |
@@ -222,7 +239,9 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new `GlyphAtlas` with dimensions `initial_size x initial_size` and upper bound `max_size`. |
+| `initWithBpp` | `fun initial_size: U32, max_size: U32, bpp: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new `GlyphAtlas` with dimensions `initial_size x initial_size`, upper bound `max_size`, and `bpp` bytes per pixel (`1` for `R8`, `4` for `RGBA8`). |
+| `init` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new single-channel `R8` `GlyphAtlas` with dimensions `initial_size x initial_size`. |
+| `initRgba` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new premultiplied `RGBA8` `GlyphAtlas` for color glyphs (`COLR`/`CPAL` and `CBDT`/`CBLC`). |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all memory owned by this atlas. |
 | `clear` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Reset all cached glyphs and skyline shelves in place while retaining current texture dimensions. |
 | `get` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey -> opt AtlasEntry with [/mem/Read R, /mem/Read Rs]` | Look up an already-cached glyph entry by `key`. |
@@ -230,7 +249,8 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 | `pixelSlice` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> ptr R slice U8 with [/mem/Read Rs]` | Return the raw `R8` pixel buffer slice (`width * height` bytes). |
 | `uvRect` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), entry: AtlasEntry -> vec 4 F32 with [/mem/Read Rs]` | Compute normalized `[u0, v0, u1, v1]` UV coordinates for `entry`. |
 | `insertBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, is_sdf: Bool, $Rp: Region, src_pixels: ptr Rp slice U8 -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert raw `R8` bitmap `src_pixels` (`w x h`) under `key`, growing the atlas if needed. |
-| `insertGlyph` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, $Rg: Region, $Rgmem: Region, glyph: ptr Rg (RasterizedGlyph Rgmem) -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rgmem, /mem/Read Rg, Alloc R]` | Insert a `RasterizedGlyph` into the atlas under `key`. |
+| `insertColorBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, $Rp: Region, src_pixels: ptr Rp slice U8 -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert a premultiplied `RGBA8` bitmap (`w x h * 4` bytes) under `key` into an `initRgba` atlas. |
+| `insertGlyph` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, $Rg: Region, $Rgmem: Region, glyph: ptr Rg (RasterizedGlyph Rgmem) -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rg, /mem/Read Rgmem, Alloc R]` | Insert a `RasterizedGlyph` into the atlas under `key`. |
 
 ### `GlyphKey`
 
@@ -309,6 +329,31 @@ OutlineCmd = OutlineCmd
 | `.cubic_to` | `struct { .c1x: F32, .c1y: F32, .c2x: F32, .c2y: F32, .x: F32, .y: F32 }` | Cubic Bezier segment with controls `(c1x, c1y)`, `(c2x, c2y)` and endpoint `(x, y)`. |
 | `.close` | `()` | Close the current contour back to its initial point. |
 
+### `RasterizedColorGlyph`
+
+```tess
+RasterizedColorGlyph : fun R: Region -> Type
+```
+
+Rasterized premultiplied `RGBA8` color glyph bitmap ready for `GlyphAtlas.insertColorBitmap`.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.width` | `U32` | Bitmap width in physical pixels. |
+| `.height` | `U32` | Bitmap height in physical pixels. |
+| `.bearing_x` | `I32` | Horizontal offset from glyph origin to left edge of bitmap in physical pixels. |
+| `.bearing_y` | `I32` | Vertical offset from baseline to top edge of bitmap in physical pixels (positive upward). |
+| `.pixels` | `ArrayList R U8` | Row-major premultiplied `RGBA8` pixel data (`width * height * 4` bytes). |
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `empty` | `RasterizedColorGlyph R` | Empty `0x0` color glyph. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RasterizedColorGlyph R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
+
 ### `RasterizedGlyph`
 
 ```tess
@@ -351,6 +396,29 @@ Integer pixel rectangle used for atlas regions and dirty-upload tracking.
 | `.w` | `U32` | Width in pixels. |
 | `.h` | `U32` | Height in pixels. |
 
+### `RgbaBitmap`
+
+```tess
+RgbaBitmap : fun R: Region -> Type
+```
+
+Decoded premultiplied `RGBA8` bitmap owned by allocator region `R`.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.width` | `U32` | Image width in pixels. |
+| `.height` | `U32` | Image height in pixels. |
+| `.pixels` | `ArrayList R U8` | Row-major premultiplied `RGBA8` pixel bytes (`width * height * 4`). |
+
+**Methods & Associates**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `empty` | `RgbaBitmap R` | Empty `0x0` RGBA bitmap. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RgbaBitmap R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
+
 ## Constants
 
 ### `atlas`
@@ -371,16 +439,34 @@ baked : Module
 bundled : Module
 ```
 
+### `cbdt`
+
+```tess
+cbdt : Module
+```
+
 ### `cff`
 
 ```tess
 cff : Module
 ```
 
+### `colr`
+
+```tess
+colr : Module
+```
+
 ### `default_font`
 
 ```tess
 default_font : Module
+```
+
+### `png`
+
+```tess
+png : Module
 ```
 
 ### `raster`

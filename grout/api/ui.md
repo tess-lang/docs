@@ -12,6 +12,7 @@ and `/grout/window` across native hosts and browser WebGPU hosts (`wasm32` + `na
 | [`UiQuadInstance`](#uiquadinstance) | Type | 96-byte `std140`-compatible per-instance UI quad uploaded inside each `UiQuadBatchUniform` chunk. |
 | [`UiRenderStats`](#uirenderstats) | Type | Per-frame rendering and atlas upload telemetry emitted by `GroutUiRenderer`. |
 | [`kind_alpha_glyph`](#kind_alpha_glyph) | Constant | Quad kind value for single-channel R8 alpha-coverage glyphs. |
+| [`kind_color_glyph`](#kind_color_glyph) | Constant | Quad kind value for premultiplied `RGBA8` color glyphs (`COLR`/`CBDT`). |
 | [`kind_image`](#kind_image) | Constant | Quad kind value for rounded textured images. |
 | [`kind_rect`](#kind_rect) | Constant | Quad kind value for solid, rounded, and bordered rectangles. |
 | [`kind_sdf_glyph`](#kind_sdf_glyph) | Constant | Quad kind value for single-channel R8 signed-distance-field glyphs. |
@@ -66,12 +67,15 @@ Portable Slate UI renderer over Layer 2 `GroutGfx` supporting WebGPU, WebGL2, an
 | `.batch_buf` | `BufferHandle` | Growable 256-byte-strided uniform buffer holding per-batch `UiQuadBatchUniform` chunks. |
 | `.batch_cap` | `U32` | Current capacity of `batch_buf` in `UiQuadBatchUniform` chunks. |
 | `.atlas_tex` | `TextureHandle` | Single-channel `r8_unorm` GPU glyph atlas texture handle. |
+| `.color_atlas_tex` | `TextureHandle` | Multi-channel `rgba8_unorm` GPU color-glyph atlas texture handle (`COLR`/`CBDT`). |
 | `.white_tex` | `TextureHandle` | 1x1 opaque white `rgba8_unorm` texture bound when an `ImageCmd` uses `texture_id == 0`. |
-| `.linear_samp` | `SamplerHandle` | Linear clamp-to-edge sampler used for SDF glyphs and custom image quads. |
+| `.linear_samp` | `SamplerHandle` | Linear clamp-to-edge sampler used for SDF glyphs, color glyphs, and custom image quads. |
 | `.nearest_samp` | `SamplerHandle` | Nearest clamp-to-edge sampler used for crisp 1:1 coverage glyphs and 8x8 fallback. |
 | `.batch_bgs` | `ArrayList R struct { .chunk_idx: U32 = 0, .texture_id: U32 = 0, .bind_group: BindGroupHandle = /op/convert BindGroupHandle 0 }` | Cached bind groups keyed by `(chunk_idx, texture_id)`. |
 | `.atlas` | `GlyphAtlas R` | Skyline `R8` glyph texture atlas on CPU with dirty-rect tracking. |
 | `.atlas_gpu_gen` | `U32` | Generation counter last uploaded to `atlas_tex`. |
+| `.color_atlas` | `GlyphAtlas R` | Skyline `RGBA8` color-glyph texture atlas on CPU with dirty-rect tracking. |
+| `.color_atlas_gpu_gen` | `U32` | Generation counter last uploaded to `color_atlas_tex`. |
 | `.default_font` | `DefaultFontStorage R` | Embedded 8x8 ASCII bitmap default font storage (registered at `FontId.default`). |
 | `.owned_fonts` | `ArrayList R (ArrayList R U8)` | Owned `.ttf`/`.otf` font byte buffers kept alive for `fonts`. |
 | `.fonts` | `FontRegistry R R` | Font registry discharging `effect TextShaper` and lazy atlas rasterization. |
@@ -91,10 +95,17 @@ Portable Slate UI renderer over Layer 2 `GroutGfx` supporting WebGPU, WebGL2, an
 | --- | --- | --- |
 | `init` | `fun initial_quad_cap: U32 -> GroutUiRenderer R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, GroutGfx]` | Initialize GPU pipeline, chunked uniform buffer, `r8_unorm` glyph atlas texture, and embedded default font. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, GroutGfx]` | Release all GPU handles and CPU buffers owned by this renderer. |
+| `loadTtfBytesFace` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), $Rb: Region, ttf_bytes: ptr Rb slice U8, face_index: U32 -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rb, Alloc R]` | Copy `ttf_bytes` into owned storage, parse face `face_index` (supporting `.ttc` collections), and register it. |
 | `loadTtfBytes` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), $Rb: Region, ttf_bytes: ptr Rb slice U8 -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rb, Alloc R]` | Copy `ttf_bytes` into owned storage, parse the TrueType/OpenType face, and register it. |
-| `loadBundledSans` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled `IBM Plex Sans Regular` TrueType font (no host font install required). |
-| `loadBundledBold` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled `IBM Plex Sans Bold` TrueType font. |
-| `loadBundledMono` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled `IBM Plex Mono Regular` TrueType font. |
+| `registerStaticTtf` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), ttf_bytes: ptr 'Constant slice U8, face_index: U32 -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Parse and register a zero-copy `'Constant` embedded TrueType/OpenType face (`face_index` supports `.ttc`). |
+| `loadBundledSans` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled sans-serif Regular TrueType font (zero-copy `'Constant`). |
+| `loadBundledBold` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled sans-serif Bold TrueType font (zero-copy `'Constant`). |
+| `loadBundledMono` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register Slate's bundled monospace Regular TrueType font (zero-copy `'Constant`). |
+| `addFallbackFont` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append `fallback` to the global fallback chain. |
+| `addFontFallback` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), primary: FontId, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append a per-primary fallback font link. |
+| `addScriptFallback` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), script: Script, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a script-specific fallback font (for example `Script.arabic` or `Script.han`). |
+| `addLanguageFallback` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), language: OtTag, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a language-specific fallback font (for Han Unification tags like `JAN `, `ZHS `, `ZHT `). |
+| `setFontMeta` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), font_id: FontId, meta: struct { .is_emoji: Bool = false, .language: OtTag = /op/convert OtTag 0 } -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs]` | Update fallback metadata (`is_emoji`, `language`) on a registered font. |
 | `runTextShaper` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), $O: Type, $Rest: Row, body: (fun () -> O with [TextShaper, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R, ...Rest]` | Discharge `effect TextShaper` against this renderer's `FontRegistry`. |
 | `uploadAndPrepare` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R), viewport_w: F32, viewport_h: F32, scale_factor: F32, $Rc: Region, commands: ptr Rc slice union [Attr tag enum { .rect, .image, .glyph_run, .scissor_push, .scissor_pop, .custom }] { .rect: struct { .bounds: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .fill: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .border_color: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .border_widths: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .corner_radii: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .shadow_color: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .shadow_offset: vec 2 F32 = vec 2 F32 [0.0, 0.0], .shadow_blur: F32 = 0.0 }, .image: struct { .bounds: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .uv: vec 4 F32 = vec 4 F32 [0.0, 0.0, 1.0, 1.0], .tint: array 4 F32 = array 4 F32 [1.0, 1.0, 1.0, 1.0], .corner_radii: array 4 F32 = array 4 F32 [0.0, 0.0, 0.0, 0.0], .texture_id: U32 = 0 }, .glyph_run: struct { .origin: vec 2 F32 = vec 2 F32 [0.0, 0.0], .clip_bounds: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .color: array 4 F32 = array 4 F32 [1.0, 1.0, 1.0, 1.0], .font_id: FontId = /op/convert FontId 0, .font_size: F32 = 14.0, .glyph_offset: U32 = 0, .glyph_count: U32 = 0, .underline: Bool = false, .strikethrough: Bool = false }, .scissor_push: Rect, .scissor_pop: (), .custom: struct { .bounds: Rect = Rect { .x: 0.0, .y: 0.0, .w: 0.0, .h: 0.0 }, .tag: U32 = 0, .user_data: U64 = 0 } }, $Rg: Region, shaped_glyphs: ptr Rg slice struct { .glyph_id: U32 = 0, .cluster: U32 = 0, .x_advance: F32 = 0.0, .y_advance: F32 = 0.0, .x_offset: F32 = 0.0, .y_offset: F32 = 0.0, .flags: GlyphFlags = /op/convert GlyphFlags 0 } -> UiRenderStats with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rc, /mem/Read Rg, GroutGfx]` | Lower `commands` and `shaped_glyphs` into GPU buffers and upload any newly rasterized glyphs. |
 | `drawPrepared` | `fun $Rs: Region, self: ptr Rs (GroutUiRenderer R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, GroutGfx]` | Encode all prepared scissor/texture draw batches into an already-open `GroutGfx` render pass. |
@@ -181,6 +192,14 @@ kind_alpha_glyph : F32
 ```
 
 Quad kind value for single-channel R8 alpha-coverage glyphs.
+
+### `kind_color_glyph`
+
+```tess
+kind_color_glyph : F32
+```
+
+Quad kind value for premultiplied `RGBA8` color glyphs (`COLR`/`CBDT`).
 
 ### `kind_image`
 

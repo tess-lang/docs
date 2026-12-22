@@ -12,8 +12,8 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 |---|---|---|
 | `/slate/core` | [core](api/core.md) | `UiContext R`, `effect Ui`, 6-pass layout solver, `StyleSheet`, `FocusManager`, `FrameInput`/`FrameOutput`, `RenderCommand` |
 | `/slate/widgets` | [widgets](api/widgets.md) | Layered starter widget kit built strictly atop `/slate/core` |
-| `/slate/text` | [text](api/text.md) | Unicode 18.0.0 UAX #9 BiDi, UAX #14 LineBreak, UAX #24 Script Itemization, OpenType `GDEF`/`GSUB`/`GPOS` shaper, `FontRegistry`, `effect TextShaper` |
-| `/slate/font` | [font](api/font.md) | Zero-copy `.ttf`/`.otf` parser (`FontFace`), analytical scanline rasterizer, `GlyphAtlas`, `BakedFont`, 8×8 `DefaultFontStorage`, bundled IBM Plex family (`bundled`) |
+| `/slate/text` | [text](api/text.md) | Unicode 18.0.0 UAX #9 BiDi, UAX #14 LineBreak, UAX #24 Script Itemization, OpenType `GDEF`/`GSUB`/`GPOS` shaper, cluster-atomic font fallback (`FontRegistry`, `effect TextShaper`) |
+| `/slate/font` | [font](api/font.md) | Zero-copy `.ttf`/`.otf`/`.ttc` parser (`FontFace`), CFF v1.0, `COLR` v0/v1 + `CPAL`, `CBDT`/`CBLC` + PNG decoder, analytical scanline rasterizer, `R8`/`RGBA8` `GlyphAtlas`, `BakedFont`, 8×8 `DefaultFontStorage`, bundled Noto Sans/Mono (`bundled`) |
 | `/slate/testing` | [testing](api/testing.md) | Deterministic `MonospaceShaper` and multi-frame headless `TestHarness R` |
 
 ---
@@ -40,7 +40,7 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 |---|---|
 | `box`, `row`, `col`, `flow`, `inlineBox` | `defer`-safe container builders taking `BoxDesc` and child closure |
 | `text`, `span`, `lineBreak`, `image`, `custom` | Leaf builders for standalone text, inline spans, line breaks, textures, and custom commands |
-| `idScope`, `withDirection`, `withStyleSheet`, `overrideClass`, `withTextStyle` | `defer`-safe hierarchical context scopes |
+| `idScope`, `withDirection`, `withStyleSheet`, `overrideClass`, `withTextStyle`, `withLanguage` | `defer`-safe hierarchical context scopes (including Han Unification BCP-47 `otLanguageFromBcp47`) |
 | `queryInteraction`, `frameInput`, `setCursor`, `copyToClipboard`, `requestPaste`, `requestFocus`, `releaseFocus`, `focusedId`, `pointerMoved`, `consumeEscape`, `setScrollOffset` | Immediate-mode interaction, focus, escape dismissal, & host hint operations |
 | `readState`, `writeState` | Persistent ID-keyed compile-time-verified POD widget state slots with automatic dead-ID GC |
 
@@ -68,9 +68,9 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 
 ## `/slate/text` & `/slate/font` — Unicode, Shaping & Fonts
 
-- **Unicode 18.0.0 Layout:** `bidi/resolveParagraph` (UAX #9 + L1/L2 visual runs), `linebreak/computeLineBreaks` (UAX #14), `script/itemizeScripts` (UAX #24 with `Script_Extensions`).
-- **OpenType Shaper:** `shaper/shapeFaceUnits` & `FontRegistry R Rsrc` (`registerTtf`, `registerBaked`, `isBaked`, `metrics`, `shapeRun`, `ensureGlyphInAtlas`, `ensureGlyphInAtlasSubpixel`, `run` handler for `effect TextShaper`).
-- **Fonts:** `ttf/FontFace R`, `cff/CffFont`, `raster/rasterizeGlyph`, `atlas/GlyphAtlas R` (Skyline packer + dirty-rect tracking + `clear`), `baked/BakedFont R`, `default_font/DefaultFontStorage R` (8×8 ASCII), `bundled` (`sans_regular_ttf`, `sans_bold_ttf`, `mono_regular_ttf`, `parseSansRegular`, `parseSansBold`, `parseMonoRegular`).
+- **Unicode 18.0.0 Layout:** `bidi/resolveParagraph` & `bidi/resolveParagraphWithFallback` (UAX #9 + L1/L2 visual runs with `layout_dir` tie-breaker), `linebreak/findLineBreaks` (UAX #14), `script/itemizeScripts` (UAX #24 with `Script_Extensions`).
+- **OpenType Shaper & Fallbacks:** `shaper/shapeFaceUnits` & `FontRegistry R Rsrc` (`registerTtf`, `registerStaticTtf`, `registerBaked`, `setFontMeta`, `addFallback`, `addScriptFallback`, `addLanguageFallback`, `addGlobalFallback`, `resolveFontRun`, `isBaked`, `isColorFont`, `metrics`, `ensureGlyphInAtlas`, `ensureGlyphInAtlasSubpixel`, `ensureGlyphInAtlasesSubpixel`, `run` handler for `effect TextShaper`).
+- **Fonts & Color Emoji:** `ttf/FontFace R`, `ttf/ttcFaceCount`, `cff/CffFont`, `png/decodePng`, `cbdt/rasterizeCbdtGlyph`, `colr/rasterizeColrGlyph`, `raster/rasterizeGlyph`, `atlas/GlyphAtlas R` (`init` R8 + `initRgba` RGBA8, Skyline packer, dirty-rect tracking, `clear`), `baked/BakedFont R`, `default_font/DefaultFontStorage R` (8×8 ASCII), `bundled` (Noto Sans Regular/Bold + Noto Mono Regular), plus companion package `slate-fonts` (`/slate_fonts/{scripts,cjk,emoji,pack}`).
 
 ---
 

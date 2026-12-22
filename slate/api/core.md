@@ -26,6 +26,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`FloatingDesc`](#floatingdesc) | Type | Configuration detaching an element into an independent z-ordered floating subtree. |
 | [`FontId`](#fontid) | Type | Re-exported registered font identifier. |
 | [`FontMetrics`](#fontmetrics) | Type | Re-exported scaled vertical font metrics. |
+| [`FontRunSpan`](#fontrunspan) | Type | Re-exported resolved font-fallback run span. |
 | [`FrameInput`](#frameinput) | Type | Per-frame input snapshot supplied to `UiContext.beginFrame` (zero-allocation, fixed capacity). |
 | [`FrameOutput`](#frameoutput) | Type | Per-frame host output hints produced by Slate (`cursor_shape`, capture flags, clipboard). |
 | [`GlyphFlags`](#glyphflags) | Type | Re-exported shaped glyph safety flags. |
@@ -171,6 +172,8 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`mouse_middle`](#mouse_middle) | Constant | Middle mouse button. |
 | [`mouse_right`](#mouse_right) | Constant | Secondary (right) mouse button. |
 | [`moveCaretVisual`](#movecaretvisual) | Function | Move the caret one UAX #29 grapheme stop visually left or right across mixed LTR/RTL runs. |
+| [`otLanguageFromBcp47`](#otlanguagefrombcp47) | Function | Re-exported BCP-47 to OpenType language tag helper. |
+| [`otTag`](#ottag-1) | Function | Re-exported 4-byte OpenType tag constructor. |
 | [`overrideClass`](#overrideclass) | Function | Run `body` with a temporary scoped `StylePatch` merged onto `class_id` (and optionally its descendants). |
 | [`overrideClassTree`](#overrideclasstree) | Function | Run `body` with a temporary scoped `StylePatch` merged onto `class_id` and all classes inheriting from it. |
 | [`pad`](#pad) | Function | Construct uniform padding on all four edges. |
@@ -199,6 +202,7 @@ input/hit-testing, render commands, BiDi inline editing helpers, `effect Ui`, an
 | [`validateCommandStream`](#validatecommandstream) | Function | Verify that every `scissor_push` is balanced by a `scissor_pop` and all glyph ranges are in bounds. |
 | [`withAlpha`](#withalpha) | Function | Return `c` with its alpha channel replaced by `a`. |
 | [`withDirection`](#withdirection) | Function | Run `body` with an overridden inherited bidirectional `Direction` preference. |
+| [`withLanguage`](#withlanguage) | Function | Run `body` with an overridden OpenType language tag (such as `otTag "JAN "` or `otLanguageFromBcp47 "zh-Hans"`). |
 | [`withStyleSheet`](#withstylesheet) | Function | Run `body` with an alternate registered `StyleSheetId` active for the subtree. |
 | [`withTextStyle`](#withtextstyle) | Function | Run `body` with an overridden inherited `TextStylePatch`. |
 | [`writeState`](#writestate) | Function | Persist a fixed-size POD widget state struct `T` for `id` across frames. |
@@ -218,6 +222,7 @@ Re-exported pluggable text shaping effect.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` |  |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` |  |
 | `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` |  |
 
 ### `Ui`
@@ -265,6 +270,7 @@ Immediate-mode UI builder effect designed with flat, region-free operations for 
 | `readStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> Bool with [/mem/Write R]` | Read raw bytes from persistent typed widget state slot `(id, type_hash)` into `dst`. |
 | `writeStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Write raw bytes `src` into persistent typed widget state slot `(id, type_hash)`. |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` | Query scaled typographic vertical metrics for `(font_id, font_size)` via the active `TextShaper`. |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
 | `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` storage via the active `TextShaper`, returning the total glyph count produced. |
 
 ## Types
@@ -655,6 +661,21 @@ Re-exported scaled vertical font metrics.
 | `.cap_height` | `F32` |  |
 | `.underline_pos` | `F32` |  |
 | `.underline_thickness` | `F32` |  |
+
+### `FontRunSpan`
+
+```tess
+FontRunSpan = FontRunSpan
+```
+
+Re-exported resolved font-fallback run span.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.font_id` | `FontId` |  |
+| `.byte_len` | `U32` |  |
 
 ### `FrameInput`
 
@@ -1409,6 +1430,7 @@ Descriptor for a standalone text leaf or styled span inside an `.inline_flow` co
 | `.text_align` | `TextAlign` | Horizontal alignment when emitted as a standalone text leaf outside `.inline_flow`. |
 | `.wrap` | `Bool` | Enable soft wrapping when emitted as a standalone text leaf outside `.inline_flow`. |
 | `.overflow_wrap` | `OverflowWrap` | Overflow wrapping fallback policy. |
+| `.direction` | `opt Direction` | Optional explicit BiDi paragraph base direction for standalone text (`null` defaults to `.auto`). |
 | `.bidi_mode` | `InlineBidiMode` | Explicit BiDi isolate/override wrapping inside `.inline_flow`. |
 | `.interactive` | `Bool` | Mark this span as interactive (registers every visual fragment for hit-testing). |
 | `.focusable` | `Bool` | Mark this span as focusable via keyboard `Tab`. |
@@ -2613,6 +2635,23 @@ moveCaretVisual : fun
 
 Move the caret one UAX #29 grapheme stop visually left or right across mixed LTR/RTL runs.
 
+### `otLanguageFromBcp47`
+
+```tess
+otLanguageFromBcp47 : fun $R: Region, bcp47: ptr R slice U8 -> OtTag
+    with [/mem/Read R]
+```
+
+Re-exported BCP-47 to OpenType language tag helper.
+
+### `otTag`
+
+```tess
+otTag : fun $R: Region, s: ptr R slice U8 -> OtTag with [/mem/Read R]
+```
+
+Re-exported 4-byte OpenType tag constructor.
+
 ### `overrideClass`
 
 ```tess
@@ -2861,6 +2900,20 @@ withDirection : fun
 ```
 
 Run `body` with an overridden inherited bidirectional `Direction` preference.
+
+### `withLanguage`
+
+```tess
+withLanguage : fun
+    language: OtTag
+    $O: Type
+    $Rest: Row
+    body: (fun () -> O with [Ui, ...Rest])
+-> O
+    with [Ui, ...Rest]
+```
+
+Run `body` with an overridden OpenType language tag (such as `otTag "JAN "` or `otLanguageFromBcp47 "zh-Hans"`).
 
 ### `withStyleSheet`
 

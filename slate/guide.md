@@ -21,18 +21,22 @@ Standalone `slate` Package (`base/`-only, zero C/C++):
   /slate/core     UiContext R, effect Ui, 6-pass deterministic layout solver (LTR/RTL flex,
                   flex-wrap, BiDi inline_flow, floating layers), O(1) StyleSheet, FocusManager
   /slate/text     Unicode 18.0.0 UAX #9 BiDi, UAX #14 LineBreak, UAX #24 Script Itemization,
-                  pure-Tess OpenType GDEF/GSUB/GPOS shaper (HarfBuzz differential oracle verified)
-  /slate/font     Zero-copy .ttf/.otf (TrueType glyf + CFF v1.0) parser, analytical scanline rasterizer,
-                  Skyline GlyphAtlas, embedded 8x8 fallback font, and bundled IBM Plex Sans/Mono family
+                  pure-Tess OpenType GDEF/GSUB/GPOS shaper, cluster-atomic font fallback & Han Unification
+  /slate/font     Zero-copy .ttf/.otf/.ttc (glyf + CFF v1.0 + COLR v0/v1 + CBDT/CBLC + PNG) parser,
+                  analytical scanline rasterizer, R8/RGBA8 Skyline GlyphAtlas, bundled Noto Sans/Mono family
   /slate/testing  Headless synthetic interaction driver and deterministic monospace TextShaper
+
+Optional Companion Package (`slate-fonts/`):
+  /slate_fonts    Vendored SIL OFL 1.1 Noto Global Pack (18 script/symbol fonts, 10-face Pan-CJK .ttc,
+                  and NotoColorEmoji.ttf) with opt-in compile-time tiers and zero-copy registration
 ```
 
 ### Core Guarantees
 
 1. **Zero Per-Frame Heap Churn:** After warmup, `UiContext R` reuses its flat per-frame node, inline-flow, hit-test, and `RenderCommand` arenas with zero per-frame allocations.
 2. **Region Polymorphism & Determinism:** All runtime storage is parameterized by caller memory region `R` and uses deterministic `/math` floating-point operations so layouts match bit-for-bit across `x86_64`, `aarch64`, and `wasm32`.
-3. **Full BiDi & Complex Scripts:** Logical LTR/RTL flex rows, mixed-direction `.inline_flow` paragraphs with inline-block widgets (`U+FFFC`), UAX #9 L1/L2 visual line reordering, and OpenType shaping across Latin, Greek, Cyrillic, Arabic, Syriac, Hebrew, Indic, and USE scripts.
-4. **Bundled Out-of-the-Box Typography:** `/slate/font/bundled` embeds the permissive SIL OFL 1.1 **IBM Plex** static TrueType family (`IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexMono-Regular.ttf`) via `/comptime/embedFile`. Binaries that do not import `/slate/font/bundled` pay zero binary size overhead and can still use the tiny 768-byte 8×8 bitmap fallback (`DefaultFontStorage`).
+3. **Full BiDi & Complex Scripts:** Logical LTR/RTL flex rows, separated UI layout direction vs. per-paragraph UAX #9 P2/P3 `Direction.auto` base direction (with `layout_dir` tie-breaking for neutral/numeric strings), mixed-direction `.inline_flow` paragraphs with inline-block widgets (`U+FFFC`), UAX #9 L1/L2 visual line reordering, and OpenType shaping across Latin, Greek, Cyrillic, Arabic, Syriac, Hebrew, Indic, USE, CJK, and emoji scripts.
+4. **Bundled Out-of-the-Box Typography & Global Font Pack:** `/slate/font/bundled` embeds the SIL OFL 1.1 **Noto Sans / Noto Mono** core family (`NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoMono-Regular.ttf`) via `/comptime/embedFile`, while the companion **`slate-fonts`** package (`/slate_fonts`) provides opt-in global script, 10-face Pan-CJK (`.ttc`), and full-color emoji (`NotoColorEmoji.ttf`) packs registered zero-copy from `'Constant` memory. Binaries that do not import `/slate/font/bundled` pay zero binary size overhead and can still use the tiny 768-byte 8×8 bitmap fallback (`DefaultFontStorage`).
 
 ---
 
@@ -143,19 +147,22 @@ Every element selects at most **one** semantic `StyleClassId` (`sc/class_card`, 
 
 ---
 
-## 6. Fonts & Bundled Typography
+## 6. Fonts, Fallback Chains & Color Emoji
 
-Slate ships three font tiers with zero C/C++ dependencies:
+Slate ships four typography tiers with zero C/C++ dependencies:
 
-1. **Bundled IBM Plex family (`/slate/font/bundled`):**
-   - `sans_regular_ttf` (`IBMPlexSans-Regular.ttf`, ~203 KiB, SIL OFL 1.1)
-   - `sans_bold_ttf` (`IBMPlexSans-Bold.ttf`, ~203 KiB, SIL OFL 1.1)
-   - `mono_regular_ttf` (`IBMPlexMono-Regular.ttf`, ~169 KiB, SIL OFL 1.1)
-   - Load directly in GPU backends via `renderer.loadBundledSans ()`, `renderer.loadBundledBold ()`, or `renderer.loadBundledMono ()`, or parse zero-copy from `'Constant` memory with `sf/bundled/parseSansRegular ()`.
-2. **Runtime `.ttf`/`.otf` loading (`/slate/font/ttf`, `/slate/font/cff`):**
-   - Parse any TrueType (`glyf`) or OpenType CFF v1.0 (`CFF ` + `GDEF`/`GSUB`/`GPOS`) font face from memory (`loadTtfBytes`) or disk (`loadTtfFile`, e.g. for Arabic, Hebrew, Devanagari, CJK, or `.otf` PostScript outline fonts).
-   - Quarter-pixel subpixel analytical scanline rasterization (`rasterizeGlyph`) packs glyphs on demand into the dynamic `GlyphAtlas R` (Skyline shelf packer) and uploads only dirty sub-rectangles to the GPU.
-3. **Zero-Asset 8×8 Bitmap Fallback (`/slate/font/default_font`):**
+1. **Bundled Noto Sans / Noto Mono core family (`/slate/font/bundled`):**
+   - `sans_regular_ttf` (`NotoSans-Regular.ttf`, ~501 KiB, SIL OFL 1.1 — Latin, Greek, Cyrillic)
+   - `sans_bold_ttf` (`NotoSans-Bold.ttf`, ~504 KiB, SIL OFL 1.1)
+   - `mono_regular_ttf` (`NotoMono-Regular.ttf`, ~106 KiB, SIL OFL 1.1)
+   - Load zero-copy in GPU backends via `renderer.loadBundledSans ()`, `renderer.loadBundledBold ()`, or `renderer.loadBundledMono ()`, or parse directly from `'Constant` memory with `sf/bundled/parseSansRegular ()`.
+2. **Optional Noto Global Font Pack (`slate-fonts/` -> `/slate_fonts`):**
+   - Opt-in compile-time tiers: `/slate_fonts/scripts` (18 script & symbol fonts, ~3.1 MB), `/slate_fonts/cjk` (`NotoSansCJK-Regular.ttc` 10-face Pan-CJK collection, ~19 MB), `/slate_fonts/emoji` (`NotoColorEmoji.ttf`, ~11 MB), or `/slate_fonts/pack` (`registerFullPack @renderer.fonts`) registering all tiers zero-copy onto `FontRegistry`.
+3. **Runtime `.ttf`/`.otf`/`.ttc` loading, Fallback Chains & Color Emoji (`/slate/font/*`, `/slate/text/shaper`):**
+   - Parse any TrueType (`glyf`), OpenType CFF v1.0 (`CFF `), multi-face `.ttc` collection, or color emoji font (`COLR` v0/v1 + `CPAL` vector Paint DAGs and `CBDT`/`CBLC` embedded PNG strikes decoded via `/slate/font/png`) from memory (`loadTtfBytesFace`, `registerStaticTtf`) or disk (`loadTtfFileFace`).
+   - Register tiered fallback chains (`addFallback`, `addScriptFallback`, `addLanguageFallback`, `addGlobalFallback`) so mixed-script text, Han Unification (`sc/withLanguage (sc/otLanguageFromBcp47 "ja")` vs `"zh-Hans"`), and `U+FE0F`/`U+FE0E` emoji/text presentation split automatically at cluster boundaries via `TextShaper.resolveFontRun`.
+   - Monochrome outlines pack into an `R8_UNORM` `GlyphAtlas` (quarter-pixel subpixel analytical scanline rasterizer), while `COLR` and `CBDT` color glyphs pack into a parallel premultiplied `RGBA8_UNORM` `GlyphAtlas.initRgba` rendered with `kind_color_glyph` across `/grout/ui` (WebGPU + WebGL2) and `/mosaic/ui` (Vulkan 1.3).
+4. **Zero-Asset 8×8 Bitmap Fallback (`/slate/font/default_font`):**
    - Always registered at `FontId.default` (768 bytes, 95 printable ASCII glyphs + `.notdef`) for minimal debug overlays and headless unit tests.
 
 ---

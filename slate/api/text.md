@@ -7,9 +7,11 @@ Public `/slate/text` facade for Unicode layout algorithms and pure-Tess OpenType
 | [`BidiClass`](#bidiclass) | Type | UAX #9 Unicode Bidirectional Character Type (`Bidi_Class`). |
 | [`BreakKind`](#breakkind) | Type | Classification of a line-break opportunity at a logical UTF-8 byte boundary. |
 | [`Direction`](#direction) | Type | Bidirectional layout direction preference. |
+| [`FontEntryMeta`](#fontentrymeta) | Type | Per-font fallback classification metadata stored alongside registered faces. |
 | [`FontId`](#fontid) | Type | Opaque identifier referencing a registered font face. |
 | [`FontMetrics`](#fontmetrics) | Type | Typographic vertical metrics scaled to logical pixels for a `(FontId, font_size)` pair. |
-| [`FontRegistry`](#fontregistry) | Type | Registry mapping `FontId` handles to loaded font faces and discharging `effect TextShaper`. |
+| [`FontRegistry`](#fontregistry) | Type | Registry mapping `FontId` handles to loaded font faces, fallback chains, and `effect TextShaper`. |
+| [`FontRunSpan`](#fontrunspan) | Type | Resolved homogeneous font-fallback run span covering a prefix of a script/BiDi run. |
 | [`GlyphFlags`](#glyphflags) | Type | Bitflags carried by each shaped glyph matching HarfBuzz glyph flags. |
 | [`LineBreakClass`](#linebreakclass) | Type | UAX #14 Unicode Line_Break property values (Unicode 18.0.0). |
 | [`OtTag`](#ottag) | Type | Big-endian 4-byte OpenType table, script, language, or feature tag. |
@@ -24,6 +26,7 @@ Public `/slate/text` facade for Unicode layout algorithms and pure-Tess OpenType
 | [`gpos`](#gpos) | Constant |  |
 | [`gsub`](#gsub) | Constant |  |
 | [`linebreak`](#linebreak) | Constant |  |
+| [`otLanguageFromBcp47`](#otlanguagefrombcp47) | Function | Map common BCP-47 language tags (such as `"ja"`, `"zh-Hans"`, `"zh-Hant"`, `"zh-HK"`, `"ko"`, `"ar"`, `"he"`, `"hi"`, `"th"`, `"vi"`) to OpenType 4-byte language system tags (`locl` & Han routing). |
 | [`otTag`](#ottag-1) | Function | Construct an OpenType tag from a 4-byte string literal or byte slice. |
 | [`ot_tables`](#ot_tables) | Constant |  |
 | [`script`](#script-1) | Constant |  |
@@ -54,6 +57,7 @@ Pluggable shaping provider decoupling Slate's layout core from font and OpenType
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` | Query scaled typographic vertical metrics for `(font_id, font_size)`. |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` that should be shaped with a single concrete `FontId` (walking primary, language, script, per-font, and global fallback chains). |
 | `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` slice, returning the total glyph count produced (caller grows `out` and retries if return > `out.len`). |
 
 ## Types
@@ -126,6 +130,21 @@ Bidirectional layout direction preference.
 | `.rtl` | `1` | Right-to-left base direction. |
 | `.auto` | `2` | Infer base direction from the first strong directional character (UAX #9 P2/P3). |
 
+### `FontEntryMeta`
+
+```tess
+FontEntryMeta = FontEntryMeta
+```
+
+Per-font fallback classification metadata stored alongside registered faces.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.is_emoji` | `Bool` | `true` when this face is a color or emoji presentation font (auto-detected from `COLR`/`CBDT`). |
+| `.language` | `OtTag` | Optional OpenType language affinity (for example `JAN `, `ZHS `, `ZHT `, `ZHH `, `KOR `). |
+
 ### `FontId`
 
 ```tess
@@ -168,13 +187,18 @@ Typographic vertical metrics scaled to logical pixels for a `(FontId, font_size)
 FontRegistry : fun R: Region, Rsrc: Region -> Type
 ```
 
-Registry mapping `FontId` handles to loaded font faces and discharging `effect TextShaper`.
+Registry mapping `FontId` handles to loaded font faces, fallback chains, and `effect TextShaper`.
 
 **Fields**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.fonts` | `ArrayList R union [Attr tag enum { .ttf, .baked }] { .ttf: FontFace Rsrc, .baked: BakedFont Rsrc }` | Registered fonts indexed by `FontId.raw ()`. |
+| `.fonts` | `ArrayList R union [Attr tag enum { .ttf, .ttf_const, .baked }] { .ttf: FontFace Rsrc, .ttf_const: FontFace 'Constant, .baked: BakedFont Rsrc }` | Registered fonts indexed by `FontId.raw ()`. |
+| `.metas` | `ArrayList R FontEntryMeta` | Per-font fallback classification metadata parallel to `fonts`. |
+| `.per_font_fallbacks` | `ArrayList R struct { .primary: FontId = /op/convert FontId 0, .fallback: FontId = /op/convert FontId 0 }` | Explicit per-primary fallback links tried before global fallbacks. |
+| `.script_fallbacks` | `ArrayList R struct { .script: Script = /op/convert Script 0, .fallback: FontId = /op/convert FontId 0 }` | Script-specific fallback links (for example `.arabic`, `.devanagari`, `.han`). |
+| `.lang_fallbacks` | `ArrayList R struct { .language: OtTag = /op/convert OtTag 0, .fallback: FontId = /op/convert FontId 0 }` | Language-specific fallback links (used for Han Unification `JAN `/`ZHS `/`ZHT `/`ZHH `/`KOR `). |
+| `.global_fallbacks` | `ArrayList R FontId` | Global fallback fonts tried in registration order after script and per-font lists. |
 
 **Methods & Associates**
 
@@ -182,14 +206,39 @@ Registry mapping `FontId` handles to loaded font faces and discharging `effect T
 | --- | --- | --- |
 | `empty` | `FontRegistry R Rsrc` | Empty font registry. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release registry table memory (does not free borrowed font bytes in `Rsrc`). |
+| `fontCount` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> USize with [/mem/Read R, /mem/Read Rs]` | Return the number of registered font faces. |
 | `registerTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace Rsrc -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a parsed TrueType/OpenType `FontFace` and return its assigned `FontId`. |
+| `registerStaticTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace 'Constant -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a zero-copy `'Constant` TrueType/OpenType `FontFace` and return its assigned `FontId`. |
 | `registerBaked` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), bf: BakedFont Rsrc -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a `BakedFont` and return its assigned `FontId`. |
+| `setFontMeta` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId, meta: FontEntryMeta -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs]` | Update fallback classification metadata (`is_emoji`, `language`) for `font_id`. |
+| `addFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), primary: FontId, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append a per-font fallback `fallback` tried when `primary` lacks coverage for a cluster. |
+| `addScriptFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), script: Script, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for Unicode `script` (for example `Script.arabic` or `Script.han`). |
+| `addLanguageFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), language: OtTag, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for OpenType language tag `language` (for example `JAN `, `ZHS `, `ZHT `, `ZHH `, `KOR `). |
+| `addGlobalFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append `fallback` to the global fallback chain tried across all primary fonts. |
+| `resolveFontRun` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), primary_font: FontId, script: Script, language: OtTag, $Rt: Region, text: ptr Rt slice U8 -> FontRunSpan with [/mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rt]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
 | `metrics` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId, font_size: F32 -> FontMetrics with [/mem/Read R, /mem/Read Rs]` | Query scaled `FontMetrics` for `(font_id, font_size)`. |
 | `isBaked` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `font_id` refers to a baked bitmap or SDF font atlas. |
 | `isSdfFont` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `font_id` refers to a baked SDF font atlas. |
+| `isColorFont` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `font_id` contains `COLR`/`CPAL` or `CBLC`/`CBDT` color glyph tables. |
+| `ensureGlyphInAtlasesSubpixel` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), $Ra1: Region, r8_atlas: ptr Ra1 (GlyphAtlas R), $Ra2: Region, rgba_atlas: ptr Ra2 (GlyphAtlas R), font_id: FontId, glyph_id: U32, font_size: F32, scale_factor: F32, subpixel_bin: U8, fg_color: array 4 F32 -> opt ResolvedAtlasGlyph with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Write R, /mem/Read Ra1, /mem/Read Ra2, /mem/Write Ra2, Alloc R, /mem/Write Ra1]` | Look up or lazily rasterize `(font_id, glyph_id)` into either `r8_atlas` (monochrome/SDF) or `rgba_atlas` (`COLR` v0/v1 and `CBDT`/`CBLC` premultiplied `RGBA8` color glyphs). |
 | `ensureGlyphInAtlasSubpixel` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), $Ra: Region, atlas: ptr Ra (GlyphAtlas R), font_id: FontId, glyph_id: U32, font_size: F32, scale_factor: F32, subpixel_bin: U8 -> opt ResolvedAtlasGlyph with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Write R, /mem/Read Ra, Alloc R, /mem/Write Ra]` | Look up or lazily rasterize/insert `(font_id, glyph_id)` into `atlas` with quarter-pixel horizontal `subpixel_bin` (`0..=3`), returning UVs and logical-pixel scale. |
 | `ensureGlyphInAtlas` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), $Ra: Region, atlas: ptr Ra (GlyphAtlas R), font_id: FontId, glyph_id: U32, font_size: F32, scale_factor: F32 -> opt ResolvedAtlasGlyph with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Write R, /mem/Read Ra, Alloc R, /mem/Write Ra]` | Look up or lazily rasterize/insert `(font_id, glyph_id)` into `atlas`, returning UVs and scale. |
 | `run` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), $O: Type, $Rest: Row, body: (fun () -> O with [TextShaper, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Write R, Alloc R, ...Rest]` | Discharge `effect TextShaper` against this `FontRegistry`. |
+
+### `FontRunSpan`
+
+```tess
+FontRunSpan = FontRunSpan
+```
+
+Resolved homogeneous font-fallback run span covering a prefix of a script/BiDi run.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.font_id` | `FontId` | Resolved `FontId` selected to shape this prefix. |
+| `.byte_len` | `U32` | Non-zero UTF-8 byte length covered by `font_id` (bounded by input `text.len`). |
 
 ### `GlyphFlags`
 
@@ -301,7 +350,7 @@ Atlas placement, UV coordinates, and logical-pixel scaling for one resolved glyp
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.entry` | `struct { .rect: struct { .x: U32 = 0, .y: U32 = 0, .w: U32 = 0, .h: U32 = 0 } = struct { .x: U32 = 0, .y: U32 = 0, .w: U32 = 0, .h: U32 = 0 } { .x: 0, .y: 0, .w: 0, .h: 0 }, .bearing_x: I32 = 0, .bearing_y: I32 = 0, .is_sdf: Bool = false }` | Packed entry inside `GlyphAtlas` (`rect.w == 0` for whitespace/empty glyphs). |
+| `.entry` | `struct { .rect: struct { .x: U32 = 0, .y: U32 = 0, .w: U32 = 0, .h: U32 = 0 } = struct { .x: U32 = 0, .y: U32 = 0, .w: U32 = 0, .h: U32 = 0 } { .x: 0, .y: 0, .w: 0, .h: 0 }, .bearing_x: I32 = 0, .bearing_y: I32 = 0, .is_sdf: Bool = false, .is_color: Bool = false }` | Packed entry inside `GlyphAtlas` (`rect.w == 0` for whitespace/empty glyphs). |
 | `.uv` | `vec 4 F32` | Normalized `[u0, v0, u1, v1]` UV coordinates inside `GlyphAtlas`. |
 | `.px_scale` | `F32` | Logical pixels per atlas texel (`1.0 / scale_factor` for TTF, `font_size / base_size` for baked). |
 
@@ -530,6 +579,16 @@ ucd : Module
 ```
 
 ## Functions
+
+### `otLanguageFromBcp47`
+
+```tess
+otLanguageFromBcp47 : fun $R: Region, bcp47: ptr R slice U8 -> OtTag
+    with [/mem/Read R]
+```
+
+Map common BCP-47 language tags (such as `"ja"`, `"zh-Hans"`, `"zh-Hant"`, `"zh-HK"`, `"ko"`,
+`"ar"`, `"he"`, `"hi"`, `"th"`, `"vi"`) to OpenType 4-byte language system tags (`locl` & Han routing).
 
 ### `otTag`
 
