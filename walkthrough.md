@@ -490,6 +490,46 @@ test boundary_effect_local_handler = fun -> () with [/ctrl/Err].
     /testing/expectEqual (USize 6) total
 ```
 
+### Flattening Scopes & Stacking Handlers (`using` and `where` Values)
+
+To avoid staircase indentation when stacking scoped wrappers or effect runners, Tess provides two complementary idioms:
+
+- **`using`** desugars the remainder of the enclosing block into a call's trailing `fun` (`using withScope a`, `using x = withVal 10`, `using a, b = withPair 1 2`).
+- **Bare values in `where`** stack `.run`-method handlers (`/c/c_allocator`, `/time/FixedClock.init 100`, stateful `Place`/`ptr` handlers), runner functions (`/thread/onMainThread`), partial calls (`writer.runOut 'Log`), and `Instance` values in top-to-bottom (outermost-to-innermost) order alongside inline `=>` arms:
+
+```tess
+Step = effect.
+    take : fun -> I32
+
+StepCounter = newtype struct {
+    .cur: I32 = 0
+} with
+    init = fun start: I32 -> Self. { .cur = start }
+    run = fun self: ptr $Rs Self, body: fun -> $O with [Step, ...$Rest] -> O
+        with [/mem/ReadWrite Rs, ...Rest].
+            body () where
+                Step.take () => do
+                    v = self.cur
+                    self.cur <- v + 1
+                    v
+
+withScaled = fun factor: I32, body: fun v: I32 -> $O with [Step, ...$Rest] -> O
+    with [Step, ...Rest].
+        body (Step.take () * factor)
+
+test using_and_where_handler_values = fun -> () with [/ctrl/Err].
+    ctr = local StepCounter.init 10
+    total = do
+        using a = withScaled 2
+        using b = withScaled 3
+        a + b + /instr/castWrap I32 (/time/nowNs ())
+    where
+        ctr
+        /time/FixedClock.init 5
+    ;; a = 10 * 2 = 20, b = 11 * 3 = 33, clock = 5
+    /testing/expectEqual (I32 58) total
+```
+
 ### Tier 4: One-Shot Delimited Continuations (`/ctrl/Cont`)
 
 Operations declared with a trailing `/ctrl/Cont Reply $R -> R` parameter (like `/ctrl/Yield T` in the standard library) suspend the computation and hand a directly callable, one-shot continuation `k : /ctrl/Cont Reply Result` to the enclosing `where` handler. Dropping `k` cleanly runs all suspended `defer` blocks:

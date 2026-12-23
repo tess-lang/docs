@@ -257,7 +257,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
         >     g y
         > ```
         > is equivalent to `f (do g x; g y)` (`g x` discards its value and accumulates effects; `g y` is the argument).
-* **Function definitions:** Omit outer parens around parameter lists, omit `()` on zero-arg functions/types (`fun.`, `fun -> Ret`, `fun with [...]`), and juxtapose trailing closures directly (`withHeap fun.`, `f a fun x. x + 1`):
+* **Function definitions & `using` flattening:** Omit outer parens around parameter lists, omit `()` on zero-arg functions/types (`fun.`, `fun -> Ret`, `fun with [...]`), and juxtapose trailing closures directly (`withHeap fun.`, `f a fun x. x + 1`). To flatten stacked scoped callbacks inside a block without staircase indentation, use Koka-style `using` (`using withScope a`, `using tgt = mw.withFrame fid cmd`, `using a, b = withPair x`), which desugars the rest of the enclosing block into the call's trailing `fun` argument (note: `return` inside the tail exits that closure and `break`/`continue` cannot cross it):
     > ```tess
     > add = fun a: I32, b: I32 -> I32. a + b
     > greet = fun -> () with [/host/Interop]. /io/stdout.println "hi"
@@ -365,7 +365,8 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
     - `Eff.op arg k => expr` or `Eff.op => handler_fn` (resumptive `/ctrl/Cont` op; `k : /ctrl/Cont Reply Result` is directly callable and may be invoked at most once per path)
     - `/ctrl/Unwind u => expr` (binds payload when body has 1 unwind type) or `/ctrl/Unwind _ => fallback` (catches all unwinds)
     - `/ctrl/Return o => expr` (transforms normal completion; runs outside sibling unwind handlers)
-    - `instance Iface T. ...` (locally installs an interface instance for the body)
+    - `instance Iface T. ...` or a bare `Instance` expression (`my_inst`, `/ops/Eq.derive T`) (locally installs an interface instance for the body)
+    - Bare handler/runner values (evaluated top-to-bottom = outermost-to-innermost, composable with inline `=>` arms): `.run`-method handlers (`/c/c_allocator`, `/mem/systemAllocator 'C`, `/time/host_clock`, `/fs/hostFsRead 'C`, `arena`, `@step_clock`), runner functions (`/thread/onMainThread`), and partial runner/method calls (`stream.runOut 'Log`, `renderer.runTextShaper`, `withStyleSheet sheet`)
     - `return` inside a `where` handler arm is **arm-local** (exits that arm, not the enclosing function)
 * **`catch` sugar:** `expr catch fallback` is shorthand for `do expr where /ctrl/Unwind _ => fallback`.
 * **Unified `defer` (LIFO order):**

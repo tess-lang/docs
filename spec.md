@@ -530,13 +530,13 @@ Prefixing any non-trivia lexeme with `\` (e.g., `\fun`, `\if`, `\1`, `\+`) sets
   ```text
   name ::= (Unicode XID_Start | '_') (Unicode XID_Continue)*
   ```
-- **Reserved keywords (`Token.Keyword` — 66 keywords):** Matched via exact trie
+- **Reserved keywords (`Token.Keyword` — 67 keywords):** Matched via exact trie
   lookup (`Token.kw_trie`) over scanned names:
 
 | Category | Keywords |
 |---|---|
 | **Literal / sentinel atoms** | `undefined`, `true`, `false`, `inf`, `nan`, `null`, `trap`, `unreachable` |
-| **Visibility & headers** | `public`, `private`, `protected`, `test`, `use`, `infer`, `erase` |
+| **Visibility & headers** | `public`, `private`, `protected`, `test`, `use`, `using`, `infer`, `erase` |
 | **Storage & patterns** | `local`, `shared`, `val` |
 | **Type & value constructors** | `newtype`, `struct`, `union`, `enum`, `opt`, `ptr`, `vec`, `array`, `slice`, `buffer`, `select` |
 | **Callables, modules & abstraction** | `fun`, `patt`, `interface`, `effect`, `instance`, `impl`, `external`, `shader` |
@@ -796,6 +796,7 @@ attach).
 |---|---|
 | `do` | `do <block-body(;)> [where <block-body(;)>]` |
 | `defer` | `defer <block-body(;)>` |
+| `using` | `using [<param-list(,)> =] <call-expr>` (statement-level CPS desugaring wrapping the remainder of the enclosing block into a trailing `fun`) |
 | `if` | `if <header-args(,)> . <dot-body(;)> [where <arms>] else <dot-body(;)> [where <arms>]` |
 | `when` / `unless` | `(when \| unless) <header-args(,)> . <dot-body(;)> [where <arms>]` |
 | `match` | `match <header-args(,)> . <dot-body(;)> [where <arms>]` |
@@ -2267,6 +2268,33 @@ A `where` expression evaluates `body` under a handler table, producing
   - **Instance arm:** `instance Iface T. ...` — locally installs an interface
     instance for `body` (evaluated in a fresh lexical scope before `body`,
     rejecting same-scope conflicts).
+  - **Bare handler, runner, partial-call & instance value arms:** A bare
+    expression without `=>` in `where` is resolved top-to-bottom
+    (outermost-to-innermost, preserving relative order with contiguous runs of
+    inline `=>`/`instance` arms):
+    - *`Instance` value:* `my_inst` or `/ops/Eq.derive T` activates the instance
+      in the `where` scope.
+    - *Handler value with `.run`:* Any value, `ptr`, or `Place` whose type
+      defines `run` taking `(self, body: fun -> $O with [...])` (e.g.
+      `/c/c_allocator`, `/mem/systemAllocator 'C`, `/time/host_clock`,
+      `/fs/hostFsRead 'C`, `FixedClock.init ns`, `arena`, `@step_clock`) wraps
+      the inner scope as `h.run (fun. inner)`.
+    - *Runner function or partial runner/method call:* Any function taking a
+      single zero-argument thunk (e.g. `/thread/onMainThread`) or a partial
+      function/method call missing its trailing zero-argument thunk (e.g.
+      `stream.runOut 'Log`, `renderer.runTextShaper`, `ui_ctx.runFrame @inp`,
+      `withStyleSheet sheet`) wraps the inner scope as `f args... (fun. inner)`.
+    - Because handler and runner arms desugar via closure application, `return`
+      inside the wrapped body exits the handler closure (returning through the
+      wrapper) and `break`/`continue` to outer loops cannot cross it.
+- **`using` statement flattening (CPS desugaring):** Inside any statement block
+  (`do`, `fun`, `if`/`else`, `when`/`unless`, `while`, `loop`, `defer`, or
+  trailing-dot `lhs.`), `using call` desugars the remainder of the enclosing
+  block into `call (fun. rest...)`, and `using a, b = call` (with optional type
+  annotations) desugars into `call (fun a, b. rest...)`. `using` must be
+  followed by at least one statement in the same block and is rejected outside
+  statement blocks. Because it desugars to a `fun` closure, `return` exits that
+  closure and `break`/`continue` cannot cross it.
 - **Effect discharge (`dischargeContext`):**
   `ε_escaping = (ε_body \ ε_handled) ∪ ε_handlers`
 - **`catch` sugar:** `expr catch fallback` is equivalent to
