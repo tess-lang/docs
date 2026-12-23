@@ -102,7 +102,7 @@ Return the host CPU architecture.
 ### `arg`
 
 ```tess
-arg : fun idx: USize -> ptr 'Constant slice U8 with [/host/Interop]
+arg : fun idx: USize -> str 'Constant with [/host/Interop]
 ```
 
 Return the `idx`-th CLI passthrough argument (empty slice if out of bounds).
@@ -118,7 +118,7 @@ Return the number of CLI passthrough arguments supplied after `--`.
 ### `argv0`
 
 ```tess
-argv0 : fun -> ptr 'Constant slice U8 with [/host/Interop]
+argv0 : fun -> str 'Constant with [/host/Interop]
 ```
 
 Return the raw `argv[0]` executable invocation name.
@@ -174,8 +174,7 @@ Unload a dynamic library handle previously returned by `dlOpen`, returning `true
 ### `dlError`
 
 ```tess
-dlError : fun $R: Region, dst: ptr R slice U8 -> USize
-    with [/host/Interop, /mem/Write R]
+dlError : fun $R: Region, dst: str R -> USize with [/host/Interop, /mem/Write R]
 ```
 
 Copy the most recent thread-local dynamic-loader error message into `dst`, returning bytes written.
@@ -183,7 +182,7 @@ Copy the most recent thread-local dynamic-loader error message into `dst`, retur
 ### `dlOpen`
 
 ```tess
-dlOpen : fun $R: Region, path: ptr R slice U8 -> DynLibHandle
+dlOpen : fun $R: Region, path: str R -> DynLibHandle
     with [/host/Interop, /mem/Read R]
 ```
 
@@ -193,11 +192,7 @@ Returns `null` if sandbox permissions deny reading `path` or if loading fails (i
 ### `dlSym`
 
 ```tess
-dlSym : fun
-    handle: DynLibHandle
-    $R: Region
-    symbol: ptr R slice U8
--> DynLibHandle
+dlSym : fun handle: DynLibHandle, $R: Region, symbol: str R -> DynLibHandle
     with [/host/Interop, /mem/Read R]
 ```
 
@@ -206,7 +201,7 @@ Resolve exported symbol `symbol` from a loaded dynamic library handle, or return
 ### `envGet`
 
 ```tess
-envGet : fun $R: Region, key: ptr R slice U8 -> ptr 'Constant slice U8
+envGet : fun $R: Region, key: str R -> str 'Constant
     with [/host/Interop, /ctrl/Err, /mem/Read R]
 ```
 
@@ -240,7 +235,7 @@ Return the host operating system.
 ### `readFile`
 
 ```tess
-readFile : fun $R: Region, path: ptr R slice U8 -> ptr 'Constant slice U8
+readFile : fun $R: Region, path: str R -> str 'Constant
     with [/host/Interop, /ctrl/Err, /mem/Read R]
 ```
 
@@ -250,7 +245,7 @@ Unwinds `/ctrl/Error` (`'IoError` or `'PermissionDenied`).
 ### `sandboxCanEnv`
 
 ```tess
-sandboxCanEnv : fun $Rk: Region, key: ptr Rk slice U8 -> Bool
+sandboxCanEnv : fun $Rk: Region, key: str Rk -> Bool
     with [/host/Interop, /mem/Read Rk]
 ```
 
@@ -259,7 +254,7 @@ Return `true` when the native sandbox (`TESS_SANDBOX_MODE=1`) permits reading en
 ### `sandboxCanRead`
 
 ```tess
-sandboxCanRead : fun $Rp: Region, path: ptr Rp slice U8 -> Bool
+sandboxCanRead : fun $Rp: Region, path: str Rp -> Bool
     with [/host/Interop, /mem/Read Rp]
 ```
 
@@ -276,7 +271,7 @@ Return `true` when the native sandbox (`TESS_SANDBOX_MODE=1`) permits spawning s
 ### `sandboxCanWrite`
 
 ```tess
-sandboxCanWrite : fun $Rp: Region, path: ptr Rp slice U8 -> Bool
+sandboxCanWrite : fun $Rp: Region, path: str Rp -> Bool
     with [/host/Interop, /mem/Read Rp]
 ```
 
@@ -293,7 +288,7 @@ Sleep for at least `ms` milliseconds.
 ### `stdinRead`
 
 ```tess
-stdinRead : fun $R: Region, buf: ptr R slice U8 -> USize
+stdinRead : fun $R: Region, buf: str R -> USize
     with [/host/Interop, /mem/Write R, /mem/Read R]
 ```
 
@@ -302,12 +297,7 @@ Read up to `buf.len` bytes from host stdin; return bytes read (`0` on EOF).
 ### `writeFile`
 
 ```tess
-writeFile : fun
-    $R1: Region
-    path: ptr R1 slice U8
-    $R2: Region
-    data: ptr R2 slice U8
--> ()
+writeFile : fun $R1: Region, path: str R1, $R2: Region, data: str R2 -> ()
     with [/host/Interop, /ctrl/Err, /mem/Read R1, /mem/Read R2]
 ```
 

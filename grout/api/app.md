@@ -84,11 +84,11 @@ Concrete realtime application container uniting `MetaWorld`, `HookRegistry`, `As
 | `setMaxFixedSteps` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), max_steps: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM]` | Configure the maximum number of fixed steps executed per `stepFrame`. |
 | `tickCount` | `fun $Rs: Region, self: ptr Rs (App RM RSlab) -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs]` | Return the current fixed-update tick count. |
 | `frameCount` | `fun $Rs: Region, self: ptr Rs (App RM RSlab) -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs]` | Return the current rendered frame count. |
-| `createSimWorld` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Rn: Region, name: ptr Rn slice U8, owner: opt EntityId -> WorldId with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Read RSlab, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Write RSlab]` | Create and register a new Simulation World in this app and its Host `MetaWorld`. |
+| `createSimWorld` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Rn: Region, name: str Rn, owner: opt EntityId -> WorldId with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Read RSlab, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Write RSlab]` | Create and register a new Simulation World in this app and its Host `MetaWorld`. |
 | `simWorldPtr` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), world_id: WorldId -> opt ptr RM (World RM RSlab) with [/ctrl/Err, /mem/Read RM, /mem/Read Rs]` | Look up a managed Simulation World pointer by `world_id`, or `null`. |
 | `addNativeExtension` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), desc: struct { .manifest: ModManifest RM, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null } -> ModHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Register a trusted native or built-in extension with the application orchestrator. |
 | `addWasmMod` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), desc: (do ByteBuf = ArrayList RM U8; struct { .manifest: opt (ModManifest RM) = null, .wasm_bytes: ArrayList RM U8 = ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 }, .sidecar_abi_json: ArrayList RM U8 = ArrayList RM U8 { .data: null, .count: 0, .capacity: 0 }, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .deny, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 } }) -> ModHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Register a sandboxed Wasm32 guest mod with the application orchestrator. |
-| `addScheduleGuest` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), kind: ScheduleKind, owner_id: U32, phase: enum [Attr backing U8] { .before = 0, .around = 1, .after = 2 }, dep_rank: I32, priority: I32, guest_id: U32, $Re: Region, export_name: ptr Re slice U8 -> HookHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, /mem/Read Re]` | Register a guest hook export on one of the six concrete app schedules. |
+| `addScheduleGuest` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), kind: ScheduleKind, owner_id: U32, phase: enum [Attr backing U8] { .before = 0, .around = 1, .after = 2 }, dep_rank: I32, priority: I32, guest_id: U32, $Re: Region, export_name: str Re -> HookHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, /mem/Read Re]` | Register a guest hook export on one of the six concrete app schedules. |
 | `startupWithBackend` | `fun $Rs: Region, self: ptr Rs (App RM RSlab) -> OrchestratorReport RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, GuestHookDispatch RM, ModWasmBackend RM]` | Bootstrap all registered mods (`DAG` -> `declare` -> `wire` -> `ready`) and execute `"app.startup"` using an ambient `ModWasmBackend RM` and `/ext/GuestHookDispatch RM`. |
 | `startup` | `fun $Rs: Region, self: ptr Rs (App RM RSlab) -> OrchestratorReport RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Bootstrap all native extensions and execute `"app.startup"` without a Wasm backend. |
 | `runFixedUpdateWithDispatch` | `fun $Rs: Region, self: ptr Rs (App RM RSlab) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, GuestHookDispatch RM]` | Execute a single `"app.fixed_update"` tick with an ambient `/ext/GuestHookDispatch RM`. |
@@ -98,8 +98,8 @@ Concrete realtime application container uniting `MetaWorld`, `HookRegistry`, `As
 | `stepFrame` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), dt: F32 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Advance one realtime frame for native-only hooks (`fixed_update` -> `frame_update` -> `render`). |
 | `triggerReloadWithDispatch` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), owner_id: U32, generation: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, GuestHookDispatch RM]` | Fire the `"app.reload"` Hook Chain with an ambient `/ext/GuestHookDispatch RM`. |
 | `triggerReload` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), owner_id: U32, generation: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Fire the `"app.reload"` Hook Chain for native-only hooks. |
-| `unloadModWithBackend` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Ri: Region, mod_id: ptr Ri slice U8, cascade: Bool -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Ri, Alloc RM, ModWasmBackend RM]` | Cleanly unload mod `mod_id` through the orchestrator using Meta-World `DependsOn`/`OwnedBy` queries. |
-| `unloadMod` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Ri: Region, mod_id: ptr Ri slice U8, cascade: Bool -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Ri, Alloc RM]` | Cleanly unload a native mod without an active Wasm backend. |
+| `unloadModWithBackend` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Ri: Region, mod_id: str Ri, cascade: Bool -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Ri, Alloc RM, ModWasmBackend RM]` | Cleanly unload mod `mod_id` through the orchestrator using Meta-World `DependsOn`/`OwnedBy` queries. |
+| `unloadMod` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), $Ri: Region, mod_id: str Ri, cascade: Bool -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Ri, Alloc RM]` | Cleanly unload a native mod without an active Wasm backend. |
 | `shutdownWithBackend` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), exit_code: I32 -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, GuestHookDispatch RM, ModWasmBackend RM]` | Fire `"app.shutdown"` and unload all remaining active mods in reverse topological order. |
 | `shutdown` | `fun $Rs: Region, self: ptr Rs (App RM RSlab), exit_code: I32 -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM]` | Fire `"app.shutdown"` and unload all remaining native extensions. |
 
@@ -312,7 +312,7 @@ Version tag of the `/grout/app` module contract.
 ### `schedule_fixed_update`
 
 ```tess
-schedule_fixed_update : ptr 'Constant slice U8
+schedule_fixed_update : str 'Constant
 ```
 
 Canonical hook point name for the fixed-timestep simulation schedule.
@@ -320,7 +320,7 @@ Canonical hook point name for the fixed-timestep simulation schedule.
 ### `schedule_frame_update`
 
 ```tess
-schedule_frame_update : ptr 'Constant slice U8
+schedule_frame_update : str 'Constant
 ```
 
 Canonical hook point name for the variable-timestep frame update schedule.
@@ -328,7 +328,7 @@ Canonical hook point name for the variable-timestep frame update schedule.
 ### `schedule_reload`
 
 ```tess
-schedule_reload : ptr 'Constant slice U8
+schedule_reload : str 'Constant
 ```
 
 Canonical hook point name for the live hot-reload notification schedule.
@@ -336,7 +336,7 @@ Canonical hook point name for the live hot-reload notification schedule.
 ### `schedule_render`
 
 ```tess
-schedule_render : ptr 'Constant slice U8
+schedule_render : str 'Constant
 ```
 
 Canonical hook point name for the render submission schedule.
@@ -344,7 +344,7 @@ Canonical hook point name for the render submission schedule.
 ### `schedule_shutdown`
 
 ```tess
-schedule_shutdown : ptr 'Constant slice U8
+schedule_shutdown : str 'Constant
 ```
 
 Canonical hook point name for the graceful shutdown schedule.
@@ -352,7 +352,7 @@ Canonical hook point name for the graceful shutdown schedule.
 ### `schedule_startup`
 
 ```tess
-schedule_startup : ptr 'Constant slice U8
+schedule_startup : str 'Constant
 ```
 
 Canonical hook point name for the application startup schedule.
@@ -409,7 +409,7 @@ Discharge `GroutTime` natively against a `FrameTime` struct via a zero-overhead 
 ### `scheduleName`
 
 ```tess
-scheduleName : fun kind: ScheduleKind -> ptr 'Constant slice U8
+scheduleName : fun kind: ScheduleKind -> str 'Constant
 ```
 
 Return the canonical Hook Chain point name for a `ScheduleKind`.

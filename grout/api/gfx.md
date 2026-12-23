@@ -91,15 +91,15 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `registerShader` | `fun $R: Region, ptr R slice U8, enum [Attr backing U8] { .spirv32 = 0, .spirv64 = 1 }, U64, $R1: Region, ptr R1 slice U8, $R2: Region, ptr R2 slice U8 -> ShaderHandle with [/mem/Read R, /mem/Read R2, /mem/Read R1]` | Register a compiled SPIR-V 1.6 shader binary and reflection manifest, returning a `ShaderHandle`. |
-| `replaceShader` | `fun ShaderHandle, U64, $R: Region, ptr R slice U8, $R1: Region, ptr R1 slice U8 -> Bool with [/mem/Read R, /mem/Read R1]` | Replace an existing shader's SPIR-V bytecode and manifest in place for live `HotPipeline` reload. |
+| `registerShader` | `fun $R: Region, str R, enum [Attr backing U8] { .spirv32 = 0, .spirv64 = 1 }, U64, $R1: Region, str R1, $R2: Region, str R2 -> ShaderHandle with [/mem/Read R, /mem/Read R2, /mem/Read R1]` | Register a compiled SPIR-V 1.6 shader binary and reflection manifest, returning a `ShaderHandle`. |
+| `replaceShader` | `fun ShaderHandle, U64, $R: Region, str R, $R1: Region, str R1 -> Bool with [/mem/Read R, /mem/Read R1]` | Replace an existing shader's SPIR-V bytecode and manifest in place for live `HotPipeline` reload. |
 | `destroyShader` | `fun ShaderHandle -> ()` | Release a registered shader handle. |
 | `createBuffer` | `fun BufferDesc -> BufferHandle` | Allocate a GPU buffer matching `desc`. |
-| `writeBuffer` | `fun BufferHandle, U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload raw `data` bytes into `handle` starting at byte `offset`. |
+| `writeBuffer` | `fun BufferHandle, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload raw `data` bytes into `handle` starting at byte `offset`. |
 | `destroyBuffer` | `fun BufferHandle -> ()` | Release a GPU buffer handle. |
 | `createTexture` | `fun TextureDesc -> TextureHandle` | Allocate a 2D GPU texture matching `desc`. |
-| `writeTexture` | `fun TextureHandle, U32, U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload tightly packed RGBA/texel `pixels` into `handle`. |
-| `writeTextureRegion` | `fun TextureHandle, U32, U32, U32, U32, U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload a sub-rectangle `(x, y, width, height)` of texel `pixels` with row stride `bytes_per_row` into `handle`. |
+| `writeTexture` | `fun TextureHandle, U32, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload tightly packed RGBA/texel `pixels` into `handle`. |
+| `writeTextureRegion` | `fun TextureHandle, U32, U32, U32, U32, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload a sub-rectangle `(x, y, width, height)` of texel `pixels` with row stride `bytes_per_row` into `handle`. |
 | `destroyTexture` | `fun TextureHandle -> ()` | Release a GPU texture handle. |
 | `createSampler` | `fun SamplerDesc -> SamplerHandle` | Create a GPU texture sampler matching `desc`. |
 | `destroySampler` | `fun SamplerHandle -> ()` | Release a GPU sampler handle. |
@@ -113,7 +113,7 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `beginRenderPass` | `fun RenderPassDesc -> ()` | Open a render pass targeting `desc.target` (or the swapchain when `TextureHandle.swapchain`). |
 | `setPipeline` | `fun PipelineHandle -> ()` | Bind `pipeline` inside the active render or compute pass. |
 | `setBindGroup` | `fun U32, BindGroupHandle -> ()` | Bind `group` to descriptor set / `@group(set_index)` inside the active pass. |
-| `setPushConstants` | `fun U32, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Upload inline push-constant bytes at `offset` (Vulkan native push constants / WebGPU uniform fallback). |
+| `setPushConstants` | `fun U32, $R: Region, str R -> () with [/mem/Read R]` | Upload inline push-constant bytes at `offset` (Vulkan native push constants / WebGPU uniform fallback). |
 | `setVertexBuffer` | `fun U32, BufferHandle, U32 -> ()` | Bind vertex buffer `buffer` at input `slot` starting at byte `offset`. |
 | `setScissorRect` | `fun U32, U32, U32, U32 -> ()` | Restrict fragment rasterization to physical pixel rectangle `(x, y, width, height)` inside the active render pass. |
 | `draw` | `fun U32, U32, U32, U32 -> ()` | Issue a non-indexed instanced draw call inside the active render pass. |
@@ -329,11 +329,11 @@ Freestanding in-memory `GroutGfx` recording and validation backend for native an
 | `deinit` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all recorded lists and buffers. |
 | `clearCommands` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> () with [/mem/Read Rs, /mem/Write Rs]` | Clear recorded commands and frame draw/dispatch counters while preserving GPU resources. |
 | `findShaderPtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), handle: ShaderHandle -> opt ptr RM RecordedShader with [/mem/Read RM, /mem/Read Rs]` | Look up a recorded shader by `handle`. |
-| `findShaderByNamePtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), $Rn: Region, name: ptr Rn slice U8 -> opt ptr RM RecordedShader with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Look up an alive recorded shader by `name`. |
+| `findShaderByNamePtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), $Rn: Region, name: str Rn -> opt ptr RM RecordedShader with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Look up an alive recorded shader by `name`. |
 | `findBufferPtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), handle: BufferHandle -> opt ptr RM RecordedBuffer with [/mem/Read RM, /mem/Read Rs]` | Look up a recorded buffer by `handle`. |
 | `aliveShaderCount` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> U32 with [/mem/Read RM, /mem/Read Rs]` | Return the number of currently alive registered shaders. |
 | `commandCount` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> USize with [/mem/Read Rs]` | Return the total number of recorded commands. |
-| `lastWriteBytes` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> ptr RM slice U8 with [/mem/Read RM, /mem/Read Rs]` | Borrow the raw bytes from the most recent `writeBuffer` upload. |
+| `lastWriteBytes` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> str RM with [/mem/Read RM, /mem/Read Rs]` | Borrow the raw bytes from the most recent `writeBuffer` upload. |
 
 ### `LoadOp`
 
@@ -726,7 +726,7 @@ Portable lifecycle callback table exported by a trusted native plugin (mirroring
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `ptr 'Constant slice U8` | Human-readable plugin identifier matching its `ModManifest.id`. |
+| `.id` | `str 'Constant` | Human-readable plugin identifier matching its `ModManifest.id`. |
 | `.on_load` | `opt PluginLifecycleFn` | Optional startup callback mirroring Wasm `on_load`. |
 | `.on_frame` | `opt PluginFrameFn` | Optional per-frame update callback mirroring Wasm `on_frame`. |
 | `.on_render` | `opt PluginRenderFn` | Optional per-frame render callback mirroring Wasm `on_render`. |
@@ -989,7 +989,7 @@ makeDualModeExtension : fun
     RM: Region
     native_desc: struct { .manifest: ModManifest RM, .kind: enum [Attr backing U8] { .builtin = 0, .native = 1, .wasm = 2 } = .native, .policy: struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } = struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } { .default_policy: .allow, .allow_ecs_write: true, .owner_id: 0, .allow_fs_read: false, .allow_fs_write: false, .allow_net: false, .allow_gpu: false, .policy_hash: 0 }, .user_ctx: opt ptr RM Opaque = null, .on_declare: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_wire: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_ready: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null, .on_unload: opt ptr 'Constant (fun ptr RM (ModPhaseCtx RM), opt ptr RM Opaque -> () with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM, ModWasmBackend RM]) = null }
     $Rp: Region
-    wasm_source_path: ptr Rp slice U8
+    wasm_source_path: str Rp
 -> DualModeExtension RM
     with [/ctrl/Err, /mem/Read RM, /mem/Write RM, /mem/Read Rp, Alloc RM]
 ```
@@ -1027,7 +1027,7 @@ Upload a typed push-constant value `value` at byte `offset`.
 ```tess
 registerEmbeddedShader : fun
     $Rw: Region
-    entry: struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
+    entry: struct { .name: str Rw, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: str Rw, .spv_bytes: str Rw }
 -> ShaderHandle
     with [/mem/Read Rw, GroutGfx]
 ```

@@ -158,10 +158,10 @@ Compiler-lowered boundary effect (`"grout.window"`) exposing portable window que
 | `contentScale` | `fun -> F32` | Return the current display DPI content scale factor (`>= 1.0`). |
 | `shouldClose` | `fun -> Bool` | Return `true` when the user or host has requested the window to close. |
 | `requestClose` | `fun -> ()` | Signal that the window should close at the end of the current frame. |
-| `setTitle` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Update the window title (or HTML document title in browser hosts). |
+| `setTitle` | `fun $R: Region, str R -> () with [/mem/Read R]` | Update the window title (or HTML document title in browser hosts). |
 | `setCursorShape` | `fun CursorShape -> ()` | Request an OS/browser pointer cursor shape hint for the window surface. |
-| `setClipboardText` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Write UTF-8 `text` to the platform clipboard. |
-| `clipboardText` | `fun $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` | Read UTF-8 text from the platform clipboard into `dst`, returning the number of bytes written. |
+| `setClipboardText` | `fun $R: Region, str R -> () with [/mem/Read R]` | Write UTF-8 `text` to the platform clipboard. |
+| `clipboardText` | `fun $R: Region, str R -> U32 with [/mem/Write R]` | Read UTF-8 text from the platform clipboard into `dst`, returning the number of bytes written. |
 | `pollEvents` | `fun -> ()` | Poll pending OS or browser window/input events. |
 
 ## Types
@@ -282,14 +282,14 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 | `hide` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Hide the window on the main thread. |
 | `shouldClose` | `fun $R: Region, self: ptr R GlfwWindow -> Bool with [/host/Interop, /mem/Read R]` | Return `true` when the window has been closed or marked to close. |
 | `setShouldClose` | `fun $R: Region, self: ptr R GlfwWindow, close: Bool -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Set the window close request flag. |
-| `setTitle` | `fun $R: Region, self: ptr R GlfwWindow, $Rt: Region, title: ptr Rt slice U8 -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Update the OS window title on the main thread. |
+| `setTitle` | `fun $R: Region, self: ptr R GlfwWindow, $Rt: Region, title: str Rt -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Update the OS window title on the main thread. |
 | `setSize` | `fun $R: Region, self: ptr R GlfwWindow, width: U32, height: U32 -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Resize the logical window dimensions on the main thread. |
 | `windowSize` | `fun $R: Region, self: ptr R GlfwWindow -> vec 2 U32 with [/host/Interop, /mem/Read R]` | Query the logical window size `[width, height]` in screen coordinates. |
 | `framebufferSize` | `fun $R: Region, self: ptr R GlfwWindow -> vec 2 U32 with [/host/Interop, /mem/Read R]` | Query the physical framebuffer size `[width, height]` in pixels. |
 | `contentScale` | `fun $R: Region, self: ptr R GlfwWindow -> F32 with [/host/Interop, /mem/Read R]` | Query the horizontal display DPI content scale (`1.0` fallback). |
 | `setCursorShape` | `fun $R: Region, self: ptr R GlfwWindow, shape: CursorShape -> () with [/host/Interop, /mem/Read R, /mem/Write R, Affinity 'Main]` | Apply a standard platform cursor shape hint to the GLFW window on the main thread. |
-| `setClipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rt: Region, text: ptr Rt slice U8 -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Copy UTF-8 `text` into the OS clipboard on the main thread (up to 1024 bytes, UTF-8 safe). |
-| `clipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rd: Region, dst: ptr Rd slice U8 -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
+| `setClipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rt: Region, text: str Rt -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Copy UTF-8 `text` into the OS clipboard on the main thread (up to 1024 bytes, UTF-8 safe). |
+| `clipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rd: Region, dst: str Rd -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
 | `pollInput` | `fun $R: Region, self: ptr R GlfwWindow, $Ri: Region, dst: ptr Ri InputState -> () with [/host/Interop, /mem/Read R, /mem/Read Ri, /mem/Write Ri, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Sample GLFW keyboard, mouse, scroll, key-repeat, and typed UTF-32 character state into `InputState`. |
 | `syncState` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, dst: ptr Rs WindowState -> () with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Synchronize window dimensions, DPI scale, close flag, and native handle into `WindowState`. |
 | `syncMetaWorld` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, state: ptr Rs WindowState, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write Rs, /mem/Read Rm, /mem/Read RM, /mem/Write Rm, /mem/Write RM, Alloc RM]` | Update the `ecs/WindowHandle` component on `entity` inside the Host `MetaWorld`. |
@@ -369,7 +369,7 @@ Configuration describing a browser HTML `<canvas>` surface bound to a WebGPU con
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.selector` | `ptr 'Constant slice U8` | CSS selector identifying the target `<canvas>` element. |
+| `.selector` | `str 'Constant` | CSS selector identifying the target `<canvas>` element. |
 | `.css_width` | `U32` | Initial CSS logical width in pixels. |
 | `.css_height` | `U32` | Initial CSS logical height in pixels. |
 | `.max_dpr` | `F32` | Maximum device pixel ratio cap (prevents excessive 4K backing buffers on mobile). |
@@ -387,7 +387,7 @@ Portable window creation configuration for desktop GLFW and browser canvas hosts
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.title` | `ptr 'Constant slice U8` | Initial window title or HTML document/canvas label. |
+| `.title` | `str 'Constant` | Initial window title or HTML document/canvas label. |
 | `.width` | `U32` | Initial logical width in screen coordinates / CSS pixels. |
 | `.height` | `U32` | Initial logical height in screen coordinates / CSS pixels. |
 | `.position` | `opt vec 2 I32` | Optional initial screen position `(x, y)` on desktop backends. |
@@ -501,9 +501,9 @@ Portable runtime state snapshot of a window and its input device state.
 | `fromConfig` | `fun cfg: WindowConfig -> WindowState` | Construct a `WindowState` initialized from `cfg`. |
 | `setSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update logical window dimensions. |
 | `setFramebufferSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update physical framebuffer dimensions. |
-| `setTitle` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, title: ptr Rt slice U8 -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored window title. |
-| `setClipboardText` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, text: ptr Rt slice U8 -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored clipboard text (truncated to 256 UTF-8 bytes). |
-| `readClipboardText` | `fun $R: Region, self: ptr R WindowState, $Rd: Region, dst: ptr Rd slice U8 -> U32 with [/mem/Read R, /mem/Write Rd]` | Copy stored clipboard bytes into `dst`, returning the number of bytes written. |
+| `setTitle` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, title: str Rt -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored window title. |
+| `setClipboardText` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, text: str Rt -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored clipboard text (truncated to 256 UTF-8 bytes). |
+| `readClipboardText` | `fun $R: Region, self: ptr R WindowState, $Rd: Region, dst: str Rd -> U32 with [/mem/Read R, /mem/Write Rd]` | Copy stored clipboard bytes into `dst`, returning the number of bytes written. |
 | `toMetaWindowHandle` | `fun $R: Region, self: ptr R WindowState -> struct { .window_id: U32 = 0, .width: U32 = 0, .height: U32 = 0, .is_primary: Bool = false, .is_open: Bool = true, .native_handle: U64 = 0 } with [/mem/Read R]` | Project this window state into a Host Meta-World `ecs/WindowHandle` component. |
 
 ### `WindowStrings`
@@ -518,10 +518,10 @@ Optional platform-specific string hints applied before desktop window creation.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.cocoa_frame_name` | `opt ptr 'Constant slice U8` | macOS Cocoa frame autosave name. |
-| `.x11_class_name` | `opt ptr 'Constant slice U8` | Linux X11 `WM_CLASS` class name. |
-| `.x11_instance_name` | `opt ptr 'Constant slice U8` | Linux X11 `WM_CLASS` instance name. |
-| `.wayland_app_id` | `opt ptr 'Constant slice U8` | Linux Wayland `xdg_toplevel` `app_id`. |
+| `.cocoa_frame_name` | `opt str 'Constant` | macOS Cocoa frame autosave name. |
+| `.x11_class_name` | `opt str 'Constant` | Linux X11 `WM_CLASS` class name. |
+| `.x11_instance_name` | `opt str 'Constant` | Linux X11 `WM_CLASS` instance name. |
+| `.wayland_app_id` | `opt str 'Constant` | Linux Wayland `xdg_toplevel` `app_id`. |
 
 ## Constants
 
@@ -1071,7 +1071,7 @@ Return the number of typed UTF-32 characters queued for the current frame via `G
 ### `clipboardText`
 
 ```tess
-clipboardText : fun $R: Region, dst: ptr R slice U8 -> U32
+clipboardText : fun $R: Region, dst: str R -> U32
     with [/mem/Write R, GroutWindow]
 ```
 
@@ -1101,8 +1101,7 @@ Map a browser `MouseEvent.button` index (`0` = left, `1` = middle, `2` = right) 
 ### `domCodeToKeyCode`
 
 ```tess
-domCodeToKeyCode : fun $R: Region, code: ptr R slice U8 -> U16
-    with [/mem/Read R]
+domCodeToKeyCode : fun $R: Region, code: str R -> U16 with [/mem/Read R]
 ```
 
 Map a browser `KeyboardEvent.code` string (for example `"KeyW"`, `"Space"`, `"ArrowUp"`) to a portable `KeyCode`.
@@ -1246,7 +1245,7 @@ Return the accumulated vertical scroll wheel delta for the current frame via `Gr
 ### `setClipboardText`
 
 ```tess
-setClipboardText : fun $R: Region, text: ptr R slice U8 -> ()
+setClipboardText : fun $R: Region, text: str R -> ()
     with [/mem/Read R, GroutWindow]
 ```
 

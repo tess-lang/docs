@@ -75,7 +75,7 @@ Compile-time descriptor for a struct field (`name`, `ty`, `offset`, `bit_offset`
 ### `TypeInfo`
 
 ```tess
-TypeInfo = union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+TypeInfo = union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Compile-time tagged union describing the structural kind and metadata of a type.
@@ -92,7 +92,7 @@ Compile-time tagged union describing the structural kind and metadata of a type.
 | `.struct` | `struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }` | Field descriptors and layout flags of a struct type. |
 | `.union` | `struct { .variants: Pack, .is_tagged: Bool }` | Variant descriptors and tagged flag of a union type. |
 | `.enum` | `struct { .variants: Pack, .backing: Type }` | Variant descriptors and backing integer type of an enum. |
-| `.newtype` | `struct { .name: ptr 'Constant slice U8, .underlying: Type }` | Nominal name and underlying type of a newtype. |
+| `.newtype` | `struct { .name: str 'Constant, .underlying: Type }` | Nominal name and underlying type of a newtype. |
 | `.array` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Element count and element type of a fixed-size array. |
 | `.vec` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Lane count and scalar element type of a SIMD vector. |
 | `.slice` | `struct { .elem: Type }` | Element type of a dynamically sized slice. |
@@ -398,7 +398,7 @@ Returns the byte size of type `T` for the current target.
 ### `strify`
 
 ```tess
-strify : fun erase Any -> ptr 'Constant slice U8
+strify : fun erase Any -> str 'Constant
 ```
 
 Formats a compile-time value as a `String`.
@@ -448,7 +448,7 @@ Normalizes a compile-time `Pack`, `Row`, or array literal into a closed `Pack`.
 ```tess
 typeInfo : fun
     Type
--> union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: ptr 'Constant slice U8, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+-> union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Returns the compile-time `TypeInfo` descriptor for type `T`.
@@ -456,7 +456,7 @@ Returns the compile-time `TypeInfo` descriptor for type `T`.
 ### `typeName`
 
 ```tess
-typeName : fun Type -> ptr 'Constant slice U8
+typeName : fun Type -> str 'Constant
 ```
 
 Returns the compile-time name string of type `T`.

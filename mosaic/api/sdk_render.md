@@ -35,7 +35,7 @@ Compiler-lowered boundary effect (`"mosaic.render"`) for 2D batched quad renderi
 | --- | --- | --- |
 | `setClearColor` | `fun F32, F32, F32, F32 -> ()` |  |
 | `setCamera` | `fun F32, F32, F32 -> ()` |  |
-| `submitQuadRaw` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
+| `submitQuadRaw` | `fun $R: Region, str R -> () with [/mem/Read R]` |  |
 | `viewportWidth` | `fun -> U32` |  |
 | `viewportHeight` | `fun -> U32` |  |
 | `atlasImage` | `fun -> U32` |  |

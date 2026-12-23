@@ -73,7 +73,7 @@ Self-contained baked bitmap or SDF font backed by borrowed slices in region `R`.
 | `.atlas_height` | `U32` | Atlas height in pixels. |
 | `.glyphs` | `ptr R slice BakedGlyph` | Sorted glyph table (ascending by `cp`). |
 | `.kerns` | `ptr R slice BakedKern` | Sorted kerning pair table (ascending by `(left_gid, right_gid)`). |
-| `.pixels` | `ptr R slice U8` | Row-major `R8` atlas pixel buffer (`atlas_width * atlas_height` bytes). |
+| `.pixels` | `str R` | Row-major `R8` atlas pixel buffer (`atlas_width * atlas_height` bytes). |
 
 **Methods & Associates**
 
@@ -83,7 +83,7 @@ Self-contained baked bitmap or SDF font backed by borrowed slices in region `R`.
 | `lookupGlyph` | `fun $Rs: Region, self: ptr Rs (BakedFont R), cp: U32 -> opt BakedGlyph with [/mem/Read R, /mem/Read Rs]` | Look up a `BakedGlyph` by Unicode codepoint `cp` using binary search. |
 | `lookupByGlyphId` | `fun $Rs: Region, self: ptr Rs (BakedFont R), glyph_id: U32 -> opt BakedGlyph with [/mem/Read R, /mem/Read Rs]` | Look up a `BakedGlyph` by font glyph index `glyph_id` (O(1) fast path when dense). |
 | `lookupKernQ8` | `fun $Rs: Region, self: ptr Rs (BakedFont R), left_gid: U32, right_gid: U32 -> I32 with [/mem/Read R, /mem/Read Rs]` | Look up pairwise kerning adjustment (in Q8.8 baked pixels) between `left_gid` and `right_gid`. |
-| `shapeText` | `fun $Rs: Region, self: ptr Rs (BakedFont R), font_size: F32, letter_spacing: F32, $Rt: Region, text: ptr Rt slice U8, cluster_base: U32, $Ro: Region, $Ra: Region, out: ptr Ro (ArrayList Ra struct { .glyph_id: U32 = 0, .cluster: U32 = 0, .x_advance: F32 = 0.0, .y_advance: F32 = 0.0, .x_offset: F32 = 0.0, .y_offset: F32 = 0.0, .flags: GlyphFlags = /op/convert GlyphFlags 0 }) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rt, /mem/Read Ra, /mem/Read Ro, /mem/Write Ra, /mem/Write Ro, Alloc Ra]` | Shape UTF-8 `text` into positioned `ShapedGlyph`s at `font_size` using baked metrics and kerning. |
+| `shapeText` | `fun $Rs: Region, self: ptr Rs (BakedFont R), font_size: F32, letter_spacing: F32, $Rt: Region, text: str Rt, cluster_base: U32, $Ro: Region, $Ra: Region, out: ptr Ro (ArrayList Ra struct { .glyph_id: U32 = 0, .cluster: U32 = 0, .x_advance: F32 = 0.0, .y_advance: F32 = 0.0, .x_offset: F32 = 0.0, .y_offset: F32 = 0.0, .flags: GlyphFlags = /op/convert GlyphFlags 0 }) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Read Rt, /mem/Read Ra, /mem/Read Ro, /mem/Write Ra, /mem/Write Ro, Alloc Ra]` | Shape UTF-8 `text` into positioned `ShapedGlyph`s at `font_size` using baked metrics and kerning. |
 
 ### `BakedGlyph`
 
@@ -159,7 +159,7 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.data` | `ptr R slice U8` | Borrowed raw font file bytes. |
+| `.data` | `str R` | Borrowed raw font file bytes. |
 | `.face_offset` | `USize` | Byte offset of the SFNT table directory header (`0` for standalone fonts, non-zero inside `ttcf`). |
 | `.num_tables` | `U16` | Number of SFNT tables in the table directory. |
 | `.units_per_em` | `U16` | Font design units per em (`head.unitsPerEm`). |
@@ -195,17 +195,17 @@ Zero-copy SFNT / TrueType / OpenType font face backed by borrowed bytes in regio
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `parse` | `fun data: ptr R slice U8, face_index: U32 -> opt (FontFace R) with [/mem/Read R]` | Parse a zero-copy `FontFace R` from SFNT/TTC bytes `data` at collection index `face_index`. |
-| `tableSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R), tag: OtTag -> opt ptr R slice U8 with [/mem/Read R, /mem/Read Rs]` | Return a borrowed slice of the raw SFNT table matching `tag`, or `null` if absent. |
-| `gdefSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GDEF` table slice if present. |
-| `gsubSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GSUB` table slice if present. |
-| `gposSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `GPOS` table slice if present. |
-| `cpalSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CPAL` color palette slice if present. |
-| `colrSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `COLR` vector color glyph slice if present. |
-| `cblcSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CBLC` color bitmap location slice if present. |
-| `cbdtSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt ptr R slice U8 with [/mem/Read Rs]` | Return the cached raw `CBDT` color bitmap data slice if present. |
+| `parse` | `fun data: str R, face_index: U32 -> opt (FontFace R) with [/mem/Read R]` | Parse a zero-copy `FontFace R` from SFNT/TTC bytes `data` at collection index `face_index`. |
+| `tableSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R), tag: OtTag -> opt str R with [/mem/Read R, /mem/Read Rs]` | Return a borrowed slice of the raw SFNT table matching `tag`, or `null` if absent. |
+| `gdefSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `GDEF` table slice if present. |
+| `gsubSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `GSUB` table slice if present. |
+| `gposSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `GPOS` table slice if present. |
+| `cpalSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `CPAL` color palette slice if present. |
+| `colrSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `COLR` vector color glyph slice if present. |
+| `cblcSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `CBLC` color bitmap location slice if present. |
+| `cbdtSlice` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> opt str R with [/mem/Read Rs]` | Return the cached raw `CBDT` color bitmap data slice if present. |
 | `isColorFont` | `fun $Rs: Region, self: ptr Rs (FontFace R) -> Bool with [/mem/Read Rs]` | Return `true` when this face carries `COLR`/`CPAL` or `CBLC`/`CBDT` color glyph tables. |
-| `ttcFaceCount` | `fun $Rd: Region, data: ptr Rd slice U8 -> U32 with [/mem/Read Rd]` | Return the number of faces in a `.ttc` / `.otc` collection (`1` for standalone fonts, `0` if invalid). |
+| `ttcFaceCount` | `fun $Rd: Region, data: str Rd -> U32 with [/mem/Read Rd]` | Return the number of faces in a `.ttc` / `.otc` collection (`1` for standalone fonts, `0` if invalid). |
 | `metricsAt` | `fun $Rs: Region, self: ptr Rs (FontFace R), font_size: F32 -> struct { .units_per_em: U16 = 1000, .ascent: F32 = 0.0, .descent: F32 = 0.0, .line_gap: F32 = 0.0, .x_height: F32 = 0.0, .cap_height: F32 = 0.0, .underline_pos: F32 = 0.0, .underline_thickness: F32 = 1.0 } with [/mem/Read Rs]` | Return scaled `FontMetrics` for logical pixel size `font_size`. |
 | `glyphIndex` | `fun $Rs: Region, self: ptr Rs (FontFace R), cp: U32 -> U32 with [/mem/Read R, /mem/Read Rs]` | Look up the glyph index (`gid`) for Unicode scalar `cp` (`0` = `.notdef`). |
 | `variationGlyphIndex` | `fun $Rs: Region, self: ptr Rs (FontFace R), cp: U32, vs: U32 -> opt U32 with [/mem/Read R, /mem/Read Rs]` | Look up a Unicode Variation Sequence `(cp, vs)` in `cmap` Format 14, returning `null` if unmapped. |
@@ -246,10 +246,10 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 | `clear` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Reset all cached glyphs and skyline shelves in place while retaining current texture dimensions. |
 | `get` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey -> opt AtlasEntry with [/mem/Read R, /mem/Read Rs]` | Look up an already-cached glyph entry by `key`. |
 | `takeDirtyRect` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> opt RectU32 with [/mem/Read Rs, /mem/Write Rs]` | Consume and clear the pending dirty rectangle for incremental GPU upload. |
-| `pixelSlice` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> ptr R slice U8 with [/mem/Read Rs]` | Return the raw `R8` pixel buffer slice (`width * height` bytes). |
+| `pixelSlice` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> str R with [/mem/Read Rs]` | Return the raw `R8` pixel buffer slice (`width * height` bytes). |
 | `uvRect` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), entry: AtlasEntry -> vec 4 F32 with [/mem/Read Rs]` | Compute normalized `[u0, v0, u1, v1]` UV coordinates for `entry`. |
-| `insertBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, is_sdf: Bool, $Rp: Region, src_pixels: ptr Rp slice U8 -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert raw `R8` bitmap `src_pixels` (`w x h`) under `key`, growing the atlas if needed. |
-| `insertColorBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, $Rp: Region, src_pixels: ptr Rp slice U8 -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert a premultiplied `RGBA8` bitmap (`w x h * 4` bytes) under `key` into an `initRgba` atlas. |
+| `insertBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, is_sdf: Bool, $Rp: Region, src_pixels: str Rp -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert raw `R8` bitmap `src_pixels` (`w x h`) under `key`, growing the atlas if needed. |
+| `insertColorBitmap` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, w: U32, h: U32, bearing_x: I32, bearing_y: I32, $Rp: Region, src_pixels: str Rp -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R, /mem/Read Rp]` | Insert a premultiplied `RGBA8` bitmap (`w x h * 4` bytes) under `key` into an `initRgba` atlas. |
 | `insertGlyph` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey, $Rg: Region, $Rgmem: Region, glyph: ptr Rg (RasterizedGlyph Rgmem) -> opt AtlasEntry with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rg, /mem/Read Rgmem, Alloc R]` | Insert a `RasterizedGlyph` into the atlas under `key`. |
 
 ### `GlyphKey`

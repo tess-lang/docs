@@ -34,7 +34,7 @@ Top-level realtime client configuration.
 | --- | --- | --- |
 | `.validation` | `Bool` |  |
 | `.render_doc_compat` | `Bool` | Forces GLFW to use X11 on Linux for RenderDoc compatibility. |
-| `.application_name` | `ptr 'Constant slice U8` |  |
+| `.application_name` | `str 'Constant` |  |
 | `.application_version` | `SemVer` |  |
 | `.main_window` | `WindowConfig` |  |
 
@@ -58,7 +58,7 @@ SemVer = newtype struct { .major: U16 = 0, .minor: U16 = 0, .patch: U16 = 0 }
 | --- | --- | --- |
 | `zero` | `@0.0 { .major: 0, .minor: 0, .patch: 0 }` |  |
 | `make` | `fun major: U16, minor: U16, patch: U16 -> @1.0` |  |
-| `parse` | `fun $Rs: Region, raw: ptr Rs slice U8 -> @1.0 with [/ctrl/Err, /mem/Read Rs]` |  |
+| `parse` | `fun $Rs: Region, raw: str Rs -> @1.0 with [/ctrl/Err, /mem/Read Rs]` |  |
 | `formatInto` | `fun self: @1.0, $Ro: Region, $R: Region, out: ptr Ro (ArrayList R U8) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Ro, /mem/Write Ro, Alloc R]` |  |
 
 ### `WindowConfig`
@@ -71,7 +71,7 @@ WindowConfig = WindowConfig
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.title` | `ptr 'Constant slice U8` |  |
+| `.title` | `str 'Constant` |  |
 | `.width` | `U32` |  |
 | `.height` | `U32` |  |
 | `.position` | `opt vec 2 I32` |  |
@@ -118,10 +118,10 @@ WindowStrings = WindowStrings
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.cocoa_frame_name` | `opt ptr 'Constant slice U8` |  |
-| `.x11_class_name` | `opt ptr 'Constant slice U8` |  |
-| `.x11_instance_name` | `opt ptr 'Constant slice U8` |  |
-| `.wayland_app_id` | `opt ptr 'Constant slice U8` |  |
+| `.cocoa_frame_name` | `opt str 'Constant` |  |
+| `.x11_class_name` | `opt str 'Constant` |  |
+| `.x11_instance_name` | `opt str 'Constant` |  |
+| `.wayland_app_id` | `opt str 'Constant` |  |
 
 ## Constants
 

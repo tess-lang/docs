@@ -40,9 +40,9 @@ C heap allocator (`malloc` / `free`) discharging `/mem/Alloc R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `allocRaw` | `fun self: CAllocator R, byte_len: USize, alignment: USize -> opt ptr R slice U8 with [/host/Interop]` | Allocate `byte_len` bytes with power-of-two `alignment`, returning `null` on failure. |
-| `resizeRaw` | `fun self: CAllocator R, buf: ptr R slice U8, alignment: USize, new_len: USize -> Bool with [/host/Interop]` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
-| `freeRaw` | `fun self: CAllocator R, buf: ptr R slice U8, alignment: USize -> () with [/host/Interop]` | Release a byte slice previously allocated with `alignment`. |
+| `allocRaw` | `fun self: CAllocator R, byte_len: USize, alignment: USize -> opt str R with [/host/Interop]` | Allocate `byte_len` bytes with power-of-two `alignment`, returning `null` on failure. |
+| `resizeRaw` | `fun self: CAllocator R, buf: str R, alignment: USize, new_len: USize -> Bool with [/host/Interop]` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
+| `freeRaw` | `fun self: CAllocator R, buf: str R, alignment: USize -> () with [/host/Interop]` | Release a byte slice previously allocated with `alignment`. |
 | `run` | `fun self: CAllocator R, $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `/mem/Alloc R` discharged by this C allocator. |
 
 ### `CStr`
@@ -110,7 +110,7 @@ Construct a `CAllocator R` handle targeting memory region `R`.
 ### `cStr`
 
 ```tess
-cStr : fun s: ptr 'Constant slice U8 -> CStr with [/unsafe/Transmute]
+cStr : fun s: str 'Constant -> CStr with [/unsafe/Transmute]
 ```
 
 Reinterpret a constant byte slice (`ptr 'Constant slice U8`) as a NUL-terminated C string.
@@ -126,7 +126,7 @@ Compare two NUL-terminated C strings for equality, handling `null` safely.
 ### `cStrToSlice`
 
 ```tess
-cStrToSlice : fun s: CStr -> ptr 'C slice U8 with [/host/Interop]
+cStrToSlice : fun s: CStr -> str 'C with [/host/Interop]
 ```
 
 View a non-null NUL-terminated C string as a Tess byte slice (`ptr 'C slice U8`).

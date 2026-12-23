@@ -54,13 +54,13 @@ Window = newtype struct { .gpu: opt ptr 'C Gpu = null, .grout_win: GlfwWindow = 
 | `hide` | `fun $R: Region, self: ptr R Window -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |
 | `shouldClose` | `fun $R: Region, self: ptr R Window -> Bool with [/host/Interop, /mem/Read R]` |  |
 | `setShouldClose` | `fun $R: Region, self: ptr R Window, close: Bool -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |
-| `setTitle` | `fun $R: Region, self: ptr R Window, $Rt: Region, title: ptr Rt slice U8 -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` |  |
+| `setTitle` | `fun $R: Region, self: ptr R Window, $Rt: Region, title: str Rt -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` |  |
 | `setSize` | `fun $R: Region, self: ptr R Window, size: UVec2 -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |
 | `extent` | `fun $R: Region, self: ptr R Window -> UVec2 with [/host/Interop, /mem/Read R]` |  |
 | `surfaceFormat` | `fun $R: Region, self: ptr R Window -> Format with [/ctrl/Err, /mem/Read R]` |  |
 | `setCursorShape` | `fun $R: Region, self: ptr R Window, shape: CursorShape -> () with [/host/Interop, /mem/Read R, /mem/Write R, Affinity 'Main]` | Apply a platform pointer cursor shape hint to this desktop window. |
-| `setClipboardText` | `fun $R: Region, self: ptr R Window, $Rt: Region, text: ptr Rt slice U8 -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Copy UTF-8 `text` to the OS clipboard. |
-| `clipboardText` | `fun $R: Region, self: ptr R Window, $Rd: Region, dst: ptr Rd slice U8 -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
+| `setClipboardText` | `fun $R: Region, self: ptr R Window, $Rt: Region, text: str Rt -> () with [/host/Interop, /mem/Read R, /mem/Read Rt, Affinity 'Main]` | Copy UTF-8 `text` to the OS clipboard. |
+| `clipboardText` | `fun $R: Region, self: ptr R Window, $Rd: Region, dst: str Rd -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
 | `pollInput` | `fun $R: Region, self: ptr R Window, $RI: Region, dst: ptr RI InputState -> () with [/host/Interop, /mem/Read R, /mem/Read RI, /mem/Write RI, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Sample keyboard and mouse state into a portable `/grout/window/InputState` and refresh `WindowState`. |
 | `syncMetaWorld` | `fun $R: Region, self: ptr R Window, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rm, /mem/Write Rm, /mem/Read RM, /mem/Write R, /mem/Write RM, Alloc RM]` | Mirror live window state into Host `MetaWorld`'s `WindowHandle` component on `entity`. |
 | `beginFrame` | `fun $R: Region, self: ptr R Window, frame_id: U32, $RC: Region, cmd: ptr RC CommandBuffer -> opt FrameTarget with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read RC, /mem/Write R, /mem/Write RC, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` |  |

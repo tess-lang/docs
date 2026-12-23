@@ -58,7 +58,7 @@ Configuration descriptor for `button` and `iconButton`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_button`; switchable to `class_button_primary`/`danger`). |
 | `.style` | `StylePatch` | Optional local style overrides. |
@@ -93,7 +93,7 @@ Configuration descriptor for `checkbox`, `toggle`, and `radio`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.style` | `StylePatch` | Optional local style override applied to the indicator box. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy for the outer row wrapper. |
@@ -111,7 +111,7 @@ Configuration descriptor for a selectable filter `chip`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_chip`). |
 | `.style` | `StylePatch` | Optional local style overrides. |
@@ -130,7 +130,7 @@ Configuration descriptor for `dropdown`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class for the trigger button. |
 | `.style` | `StylePatch` | Optional local style overrides for the trigger button. |
@@ -151,7 +151,7 @@ Configuration descriptor for `label`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Optional style class (for example `core/class_heading` or `core/class_caption`). |
 | `.style` | `StylePatch` | Optional local style override. |
@@ -173,7 +173,7 @@ Configuration descriptor for an interactive inline `link`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_link`). |
 | `.style` | `StylePatch` | Optional local style override. |
@@ -192,7 +192,7 @@ Configuration descriptor for `modal`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_modal`). |
 | `.style` | `StylePatch` | Optional local style override. |
@@ -214,7 +214,7 @@ Configuration descriptor for `popover`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.target_anchor` | `enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 }` | Anchor point on the trigger element. |
 | `.element_anchor` | `enum [Attr backing U8] { .top_start = 0, .top_center = 1, .top_end = 2, .center_start = 3, .center = 4, .center_end = 5, .bottom_start = 6, .bottom_center = 7, .bottom_end = 8, .top_left = 9, .top_right = 10, .center_left = 11, .center_right = 12, .bottom_left = 13, .bottom_right = 14 }` | Anchor point on the popover surface. |
@@ -238,7 +238,7 @@ Configuration descriptor for `progressBar`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to full width, 8px height). |
 | `.style` | `StylePatch` | Optional track style override. |
@@ -256,7 +256,7 @@ Configuration descriptor for `scrollView`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.class` | `StyleClassId` | Semantic style class for the scroll container. |
 | `.style` | `StylePatch` | Optional local style overrides. |
@@ -279,7 +279,7 @@ Configuration descriptor for `slider`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.min_val` | `F32` | Minimum slider value. |
 | `.max_val` | `F32` | Maximum slider value. |
@@ -299,7 +299,7 @@ Configuration descriptor for `tabBar`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy for the tab bar header row. |
 | `.style` | `StylePatch` | Optional local style override for the tab strip container. |
@@ -317,9 +317,9 @@ Configuration descriptor for `textInput`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label ID. |
+| `.id` | `opt str 'Constant` | Optional static string label ID. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed ID. |
-| `.placeholder` | `ptr 'Constant slice U8` | Placeholder string displayed when the input buffer is empty. |
+| `.placeholder` | `str 'Constant` | Placeholder string displayed when the input buffer is empty. |
 | `.class` | `StyleClassId` | Semantic style class (defaults to `core/class_input`). |
 | `.style` | `StylePatch` | Optional local style override. |
 | `.sizing` | `struct { .width: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }), .height: union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } = /op/variant union [Attr tag enum { .fit, .grow, .fixed, .percent }] { .fit: struct { .min: F32 = 0.0, .max: F32 = 1e+30 }, .grow: struct { .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }, .weight: F32 = 1.0 }, .fixed: F32, .percent: struct { .fraction: F32 = 1.0, .bounds: struct { .min: F32 = 0.0, .max: F32 = 1e+30 } = struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 } } } fit (struct { .min: F32 = 0.0, .max: F32 = 1e+30 } { .min: 0.0, .max: 1e+30 }) }` | Sizing policy (defaults to growing width, fitting height). |
@@ -403,8 +403,8 @@ text_input : Module
 
 ```tess
 button : fun
-    text: ptr $R slice U8
-    desc: ButtonDesc
+    text: str $R
+    desc: ButtonDesc = {}
 -> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
@@ -414,13 +414,10 @@ Render a themed interactive push button with mouse click and keyboard `Enter`/`S
 
 ```tess
 checkbox : fun
-    $Rt: Region
-    text: ptr Rt slice U8
-    $Rb: Region
-    checked: ptr Rb Bool
-    desc: CheckDesc
--> ChangeResult
-    with [/mem/Read Rt, /mem/Read Rb, /mem/Write Rb, Ui]
+    text: str $Rt
+    checked: ptr $Rb Bool
+    desc: CheckDesc = {}
+-> ChangeResult with [core/Ui, /mem/Read Rt, /mem/ReadWrite Rb]
 ```
 
 Render a labeled checkbox mutating `checked` and returning `ChangeResult`.
@@ -429,9 +426,9 @@ Render a labeled checkbox mutating `checked` and returning `ChangeResult`.
 
 ```tess
 chip : fun
-    text: ptr $R slice U8
+    text: str $R
     selected: Bool
-    desc: ChipDesc
+    desc: ChipDesc = {}
 -> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
@@ -440,7 +437,7 @@ Render a selectable pill chip using `class_chip` and `.selected` variant styling
 ### `divider`
 
 ```tess
-divider : fun vertical: Bool -> () with [Ui]
+divider : fun vertical: Bool = false -> () with [Ui]
 ```
 
 Render a thin horizontal (`vertical = false`) or vertical (`vertical = true`) divider line.
@@ -449,14 +446,10 @@ Render a thin horizontal (`vertical = false`) or vertical (`vertical = true`) di
 
 ```tess
 dropdown : fun
-    $Ri: Region
-    $Rs: Region
-    items: ptr Ri slice ptr Rs slice U8
-    $Ra: Region
-    selected: ptr Ra USize
-    desc: DropdownDesc
--> ChangeResult
-    with [/mem/Read Ri, /mem/Read Rs, /mem/Read Ra, /mem/Write Ra, Ui]
+    items: ptr $Ri slice str $Rs
+    selected: ptr $Ra USize
+    desc: DropdownDesc = {}
+-> controls/ChangeResult with [core/Ui, /mem/Read Ri, /mem/Read Rs, /mem/ReadWrite Ra]
 ```
 
 Render a dropdown selector button with a floating keyboard-navigable menu mutating `selected`.
@@ -465,8 +458,8 @@ Render a dropdown selector button with a floating keyboard-navigable menu mutati
 
 ```tess
 iconButton : fun
-    glyph_text: ptr $R slice U8
-    desc_in: ButtonDesc
+    glyph_text: str $R
+    desc_in: ButtonDesc = {}
 -> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
@@ -475,8 +468,10 @@ Render a compact square icon button with custom glyph or icon text.
 ### `label`
 
 ```tess
-label : fun $R: Region, text: ptr R slice U8, desc: LabelDesc -> ElementId
-    with [/mem/Read R, Ui]
+label : fun
+    text: str $R
+    desc: LabelDesc = {}
+-> core/ElementId with [core/Ui, /mem/Read R]
 ```
 
 Render a non-interactive text label inheriting active tree typography.
@@ -485,8 +480,8 @@ Render a non-interactive text label inheriting active tree typography.
 
 ```tess
 link : fun
-    text: ptr $R slice U8
-    desc: LinkDesc
+    text: str $R
+    desc: LinkDesc = {}
 -> core/Interaction with [core/Ui, /mem/Read R]
 ```
 
@@ -528,7 +523,10 @@ Render a floating capturing popover anchored to `anchor_id`, mutating `open` on 
 ### `progressBar`
 
 ```tess
-progressBar : fun fraction: F32, desc: ProgressBarDesc -> () with [Ui]
+progressBar : fun
+    fraction: F32
+    desc: ProgressBarDesc = {}
+-> () with [core/Ui]
 ```
 
 Render a horizontal progress bar displaying `fraction` clamped to `[0.0, 1.0]`.
@@ -537,14 +535,11 @@ Render a horizontal progress bar displaying `fraction` clamped to `[0.0, 1.0]`.
 
 ```tess
 radio : fun
-    $Rt: Region
-    text: ptr Rt slice U8
-    $Rs: Region
-    selected: ptr Rs U32
+    text: str $Rt
+    selected: ptr $Rs U32
     option_value: U32
-    desc: CheckDesc
--> ChangeResult
-    with [/mem/Read Rt, /mem/Read Rs, /mem/Write Rs, Ui]
+    desc: CheckDesc = {}
+-> ChangeResult with [core/Ui, /mem/Read Rt, /mem/ReadWrite Rs]
 ```
 
 Render a radio option selecting `option_value` into `selected` and returning `ChangeResult`.
@@ -574,8 +569,10 @@ Render a scrollable viewport with automatic wheel scrolling and draggable scroll
 ### `slider`
 
 ```tess
-slider : fun $Rv: Region, value: ptr Rv F32, desc: SliderDesc -> ChangeResult
-    with [/mem/Read Rv, /mem/Write Rv, Ui]
+slider : fun
+    value: ptr $Rv F32
+    desc: SliderDesc = {}
+-> ChangeResult with [core/Ui, /mem/ReadWrite Rv]
 ```
 
 Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard stepping.
@@ -584,14 +581,10 @@ Render an RTL-aware horizontal slider with pointer-capture dragging and keyboard
 
 ```tess
 tabBar : fun
-    $Rl: Region
-    $Rs: Region
-    labels: ptr Rl slice ptr Rs slice U8
-    $Ra: Region
-    active_idx: ptr Ra USize
-    desc: TabBarDesc
--> ChangeResult
-    with [/mem/Read Rl, /mem/Read Rs, /mem/Read Ra, /mem/Write Ra, Ui]
+    labels: ptr $Rl slice str $Rs
+    active_idx: ptr $Ra USize
+    desc: TabBarDesc = {}
+-> controls/ChangeResult with [core/Ui, /mem/Read Rl, /mem/Read Rs, /mem/ReadWrite Ra]
 ```
 
 Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Right`/`Home`/`End` navigation.
@@ -600,20 +593,9 @@ Render a focusable horizontal tab strip supporting mouse clicks and `Left`/`Righ
 
 ```tess
 textInput : fun
-    $Rb: Region
-    $Ra: Region
-    buf: ptr Rb (ArrayList Ra U8)
-    desc: TextInputDesc
--> TextInputResult
-    with [
-        /ctrl/Err
-        /mem/Read Rb
-        /mem/Read Ra
-        /mem/Write Rb
-        /mem/Write Ra
-        Alloc Ra
-        Ui
-    ]
+    buf: ptr $Rb (/mem/ArrayList $Ra U8)
+    desc: TextInputDesc = {}
+-> TextInputResult with [core/Ui, /mem/ReadWrite Rb, /mem/ReadWrite Ra, /mem/Alloc Ra, /ctrl/Err]
 ```
 
 Render a single-line BiDi-aware editable text field mutating `buf`.
@@ -622,13 +604,10 @@ Render a single-line BiDi-aware editable text field mutating `buf`.
 
 ```tess
 toggle : fun
-    $Rt: Region
-    text: ptr Rt slice U8
-    $Rb: Region
-    on: ptr Rb Bool
-    desc: CheckDesc
--> ChangeResult
-    with [/mem/Read Rt, /mem/Read Rb, /mem/Write Rb, Ui]
+    text: str $Rt
+    on: ptr $Rb Bool
+    desc: CheckDesc = {}
+-> ChangeResult with [core/Ui, /mem/Read Rt, /mem/ReadWrite Rb]
 ```
 
 Render a pill toggle switch mutating `on` and returning `ChangeResult`.
@@ -638,8 +617,8 @@ Render a pill toggle switch mutating `on` and returning `ChangeResult`.
 ```tess
 tooltip : fun
     target: core/Interaction
-    text: ptr $R slice U8
-    desc: TooltipDesc
+    text: str $R
+    desc: TooltipDesc = {}
 -> Bool with [core/Ui, /mem/Read R]
 ```
 

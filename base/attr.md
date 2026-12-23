@@ -100,7 +100,7 @@ Places a `shared` mutable global in thread-local storage (`.tdata`/`.tbss`, Mach
 ### `abi`
 
 ```tess
-abi : fun erase ptr 'Constant slice U8 -> Attr
+abi : fun erase str 'Constant -> Attr
 ```
 
 Declares an external Wasm/host boundary ABI capability namespace on an `effect`.

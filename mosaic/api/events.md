@@ -79,20 +79,20 @@ GroutEcs = effect
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `activeWorld` | `fun -> WorldId` |  |
-| `registerComponent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> IdU32 'Component with [/mem/Read R]` |  |
-| `registerResource` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> IdU32 'Resource with [/mem/Read R]` |  |
-| `registerEvent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> EventId with [/mem/Read R]` |  |
-| `registerRelation` | `fun $R: Region, ptr R slice U8, enum [Attr backing U8] { .exclusive = 0, .multi = 1 } -> Relation with [/mem/Read R]` |  |
+| `registerComponent` | `fun $R: Region, str R, U64, U32, U32 -> IdU32 'Component with [/mem/Read R]` |  |
+| `registerResource` | `fun $R: Region, str R, U64, U32, U32 -> IdU32 'Resource with [/mem/Read R]` |  |
+| `registerEvent` | `fun $R: Region, str R, U64, U32, U32 -> EventId with [/mem/Read R]` |  |
+| `registerRelation` | `fun $R: Region, str R, enum [Attr backing U8] { .exclusive = 0, .multi = 1 } -> Relation with [/mem/Read R]` |  |
 | `spawn` | `fun -> EntityId` |  |
 | `despawn` | `fun EntityId -> ()` |  |
-| `addRaw` | `fun EntityId, IdU32 'Component, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
+| `addRaw` | `fun EntityId, IdU32 'Component, $R: Region, str R -> () with [/mem/Read R]` |  |
 | `removeRaw` | `fun EntityId, IdU32 'Component -> ()` |  |
-| `readRaw` | `fun EntityId, IdU32 'Component, $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` |  |
-| `writeRaw` | `fun EntityId, IdU32 'Component, $R: Region, ptr R slice U8 -> Bool with [/mem/Read R]` |  |
+| `readRaw` | `fun EntityId, IdU32 'Component, $R: Region, str R -> U32 with [/mem/Write R]` |  |
+| `writeRaw` | `fun EntityId, IdU32 'Component, $R: Region, str R -> Bool with [/mem/Read R]` |  |
 | `hasComp` | `fun EntityId, IdU32 'Component -> Bool` |  |
 | `getCompOffset` | `fun EntityId, IdU32 'Component -> U32` |  |
-| `insertResourceRaw` | `fun IdU32 'Resource, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
-| `readResourceRaw` | `fun IdU32 'Resource, $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` |  |
+| `insertResourceRaw` | `fun IdU32 'Resource, $R: Region, str R -> () with [/mem/Read R]` |  |
+| `readResourceRaw` | `fun IdU32 'Resource, $R: Region, str R -> U32 with [/mem/Write R]` |  |
 | `removeResourceRaw` | `fun IdU32 'Resource -> Bool` |  |
 | `hasResource` | `fun IdU32 'Resource -> Bool` |  |
 | `getResourceOffset` | `fun IdU32 'Resource -> U32` |  |
@@ -120,11 +120,11 @@ GroutEvents = effect
 | --- | --- | --- |
 | `onEvent` | `fun IdU32 'Component, EventId, I32, U32, U32, U32 -> ()` |  |
 | `onGlobalEvent` | `fun EventId, I32, U32, U32 -> ()` |  |
-| `fireRaw` | `fun EventId, EntityId, $R: Region, ptr R slice U8, $R1: Region, ptr R1 slice U8 -> U32 with [/mem/Read R, /mem/Write R, /mem/Read R1]` |  |
-| `fireGlobalRaw` | `fun EventId, $R: Region, ptr R slice U8 -> U32 with [/mem/Read R, /mem/Write R]` |  |
-| `sendRaw` | `fun EventId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` |  |
+| `fireRaw` | `fun EventId, EntityId, $R: Region, str R, $R1: Region, str R1 -> U32 with [/mem/Read R, /mem/Write R, /mem/Read R1]` |  |
+| `fireGlobalRaw` | `fun EventId, $R: Region, str R -> U32 with [/mem/Read R, /mem/Write R]` |  |
+| `sendRaw` | `fun EventId, $R: Region, str R -> () with [/mem/Read R]` |  |
 | `readCount` | `fun EventId, U64 -> U32` |  |
-| `readAt` | `fun EventId, U64, U32, $R: Region, ptr R slice U8 -> U64 with [/mem/Write R]` |  |
+| `readAt` | `fun EventId, U64, U32, $R: Region, str R -> U64 with [/mem/Write R]` |  |
 | `clearQueue` | `fun EventId -> ()` |  |
 
 ## Types
@@ -695,7 +695,7 @@ Synchronously fire `ev` bubbling up one relationship `r0`, excluding `target` it
 ### `modIdHash`
 
 ```tess
-modIdHash : fun $Rm: Region, mod_id: ptr Rm slice U8 -> U64 with [/mem/Read Rm]
+modIdHash : fun $Rm: Region, mod_id: str Rm -> U64 with [/mem/Read Rm]
 ```
 
 Compute the canonical 64-bit FNV-1a hash matching `ModReloadedEvent.mod_id_hash`.

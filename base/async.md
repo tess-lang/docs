@@ -4,11 +4,12 @@ Colorless cooperative async I/O and structured concurrency built on one-shot `/c
 effects, OS readiness polling, non-blocking pipes, nurseries, and worker thread pools.
 
 ```tess
-/time/host_clock.run fun.
-    ans = /async/blockOn fun.
-        /async/sleep (/time/Duration.fromMs 10)
-        I32 42
-    _ = ans
+ans = do
+    /async/sleep (/time/Duration.fromMs 10)
+    I32 42
+where
+    /time/host_clock
+    /async/blockOn
 ```
 
 | Item | Kind | Summary |
@@ -114,10 +115,10 @@ Non-blocking OS pipe with synchronous `try*` and cooperative `Async` read/write 
 | `closeWrite` | `fun $R: Region, self: ptr R Pipe -> () with [/host/Interop, /mem/Write R, /mem/Read R]` | Close the write end of the pipe. |
 | `readFd` | `fun $R: Region, self: ptr R Pipe -> I32 with [/mem/Read R]` | Return the underlying read file descriptor. |
 | `writeFd` | `fun $R: Region, self: ptr R Pipe -> I32 with [/mem/Read R]` | Return the underlying write file descriptor. |
-| `tryRead` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, dst: ptr Rb slice U8 -> opt USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Rb]` | Attempt a non-blocking read into `dst`; returns `null` if no bytes are currently available. |
-| `tryWrite` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, src: ptr Rb slice U8 -> opt USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Read Rb]` | Attempt a non-blocking write from `src`; returns `null` if the pipe buffer is currently full. |
-| `readAsync` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, dst: ptr Rb slice U8 -> USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Rb, Async]` | Cooperatively wait until readable and read bytes into `dst`. |
-| `writeAsync` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, src: ptr Rb slice U8 -> USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Read Rb, Async]` | Cooperatively wait until writable and write bytes from `src`. |
+| `tryRead` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, dst: str Rb -> opt USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Rb]` | Attempt a non-blocking read into `dst`; returns `null` if no bytes are currently available. |
+| `tryWrite` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, src: str Rb -> opt USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Read Rb]` | Attempt a non-blocking write from `src`; returns `null` if the pipe buffer is currently full. |
+| `readAsync` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, dst: str Rb -> USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Write Rb, Async]` | Cooperatively wait until readable and read bytes into `dst`. |
+| `writeAsync` | `fun $Rp: Region, self: ptr Rp Pipe, $Rb: Region, src: str Rb -> USize with [/host/Interop, /ctrl/Err, /mem/Read Rp, /mem/Read Rb, Async]` | Cooperatively wait until writable and write bytes from `src`. |
 
 ### `PollEvent`
 

@@ -35,9 +35,9 @@ Assert that `expected == actual`, unwinding `'ExpectEqualFailed` otherwise.
 ```tess
 expectEqualStrings : fun
     $R1: Region
-    expected: ptr R1 slice U8
+    expected: str R1
     $R2: Region
-    actual: ptr R2 slice U8
+    actual: str R2
 -> ()
     with [/ctrl/Err, /mem/Read R1, /mem/Read R2]
 ```

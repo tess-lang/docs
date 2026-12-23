@@ -91,13 +91,13 @@ so `NativeReloader` remains 100% freestanding and mock-testable on `native` and 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `dlOpen` | `fun ptr Self slice U8 -> opt U64 with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Load dynamic library at `path`, returning a non-zero opaque handle token or `null` on failure. |
-| `dlSym` | `fun U64, ptr Self slice U8 -> opt U64 with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Look up exported symbol `symbol` inside loaded library `handle`, returning a non-zero token or `null`. |
+| `dlOpen` | `fun str Self -> opt U64 with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Load dynamic library at `path`, returning a non-zero opaque handle token or `null` on failure. |
+| `dlSym` | `fun U64, str Self -> opt U64 with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Look up exported symbol `symbol` inside loaded library `handle`, returning a non-zero token or `null`. |
 | `dlClose` | `fun U64 -> Bool with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Unload dynamic library `handle`, returning `true` on success. |
 | `dlLastError` | `fun ptr Self (ArrayList Self U8) -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Append the most recent dynamic-loader error string into `out`. |
 | `callAbiVersion` | `fun U64 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `abi_version` symbol `sym_token` (`fun -> U32`). |
 | `callLifecycle` | `fun U64, opt ptr 'C Opaque -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_load` or `on_unload` symbol `sym_token` (`fun shell -> I32`). |
-| `callOnReload` | `fun U64, opt ptr 'C Opaque, ptr Self slice U8 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_reload` symbol `sym_token` passing `state_bytes` (`fun shell, ptr, len -> I32`). |
+| `callOnReload` | `fun U64, opt ptr 'C Opaque, str Self -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `on_reload` symbol `sym_token` passing `state_bytes` (`fun shell, ptr, len -> I32`). |
 | `callExportState` | `fun U64, opt ptr 'C Opaque, ptr Self (ArrayList Self U8), USize -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `export_state` symbol `sym_token`, writing captured bytes into `out_state`; return status (`0` = ok). |
 | `callStep` | `fun U64, opt ptr 'C Opaque, F32 -> I32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke resolved `step` symbol `sym_token` (`fun shell, dt -> I32`). |
 
@@ -113,7 +113,7 @@ Algebraic effect abstracting in-process (`libtess` / `/tess/embed`), CLI, or moc
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `compileWasmSource` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self slice U8 -> CompiledWasm Self with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self, FsRead Self]` | Compile in-memory Tess `source_bytes` (read from `source_path`) into a Wasm32 guest artifact. |
+| `compileWasmSource` | `fun str Self, str Self, str Self -> CompiledWasm Self with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self, FsRead Self]` | Compile in-memory Tess `source_bytes` (read from `source_path`) into a Wasm32 guest artifact. |
 
 ### `GuestSwapBackend`
 
@@ -127,12 +127,12 @@ Algebraic effect abstracting Wasmtime/JS instance staging, state transfer, and a
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `stageWasm` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self (AbiManifest Self), struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 }, U32, I32 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Compile and link a candidate Wasm instance on an isolated linker before tearing down the old instance. |
+| `stageWasm` | `fun str Self, str Self, ptr Self (AbiManifest Self), struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 }, U32, I32 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Compile and link a candidate Wasm instance on an isolated linker before tearing down the old instance. |
 | `discardStaged` | `fun U32 -> () with [/mem/Read Self, /mem/Write Self, Alloc Self]` | Drop an uncommitted staged instance on rollback. |
 | `exportState` | `fun U32, ptr Self (ArrayList Self U8) -> Bool with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Capture outgoing guest state via `export_state` into `out_state`; return `true` if state was captured. |
-| `callLifecycle` | `fun U32, ptr 'Constant slice U8 -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke a zero-argument lifecycle or phase export on `guest_id` (e.g. `"on_unload"`, `"mod_declare"`, `"on_reload"`). |
-| `commitSwap` | `fun ptr Self slice U8, U32, U32 -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Commit the swap from `old_guest_id` to `new_guest_id`, dropping the old instance and linker. |
-| `importState` | `fun U32, ptr Self slice U8 -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Restore captured state bytes onto the newly swapped `guest_id` via `import_state`. |
+| `callLifecycle` | `fun U32, str 'Constant -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Invoke a zero-argument lifecycle or phase export on `guest_id` (e.g. `"on_unload"`, `"mod_declare"`, `"on_reload"`). |
+| `commitSwap` | `fun str Self, U32, U32 -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Commit the swap from `old_guest_id` to `new_guest_id`, dropping the old instance and linker. |
+| `importState` | `fun U32, str Self -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Restore captured state bytes onto the newly swapped `guest_id` via `import_state`. |
 
 ### `ReloadMigrationHook`
 
@@ -146,7 +146,7 @@ Algebraic effect invoked between `on_unload` and `commitSwap` to run `/refl` `Fi
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `migrateBeforeSwap` | `fun ptr Self slice U8, ptr Self (AbiManifest Self), ptr Self (ArrayList Self U8) -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Migrate live ECS worlds or exported state snapshots for `mod_id`; return number of schemas migrated. |
+| `migrateBeforeSwap` | `fun str Self, ptr Self (AbiManifest Self), ptr Self (ArrayList Self U8) -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Migrate live ECS worlds or exported state snapshots for `mod_id`; return number of schemas migrated. |
 
 ### `ShaderPipelineSwapper`
 
@@ -160,7 +160,7 @@ Algebraic effect receiving changed inline shaders decoded from a reloaded `.wasm
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `swapShader` | `fun ptr Self slice U8, struct { .name: ptr Self slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Self slice U8, .spv_bytes: ptr Self slice U8 } -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Rebuild and atomically swap GPU pipelines for `entry` (unwinding `/ctrl/Err` rolls back to the prior pipeline). |
+| `swapShader` | `fun str Self, struct { .name: str Self, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: str Self, .spv_bytes: str Self } -> () with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self]` | Rebuild and atomically swap GPU pipelines for `entry` (unwinding `/ctrl/Err` rolls back to the prior pipeline). |
 
 ### `SharedLibCompiler`
 
@@ -174,7 +174,7 @@ Algebraic effect compiling a native `.tess` host module into a versioned `.so`/`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `compileSharedLib` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self (ArrayList Self U8) -> Bool with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self, FsRead Self, FsWrite Self]` | Compile `source_path` to a shared library at `out_lib_path`; append diagnostics to `diag_out` and return `true` on success. |
+| `compileSharedLib` | `fun str Self, str Self, ptr Self (ArrayList Self U8) -> Bool with [/ctrl/Err, /mem/Read Self, /mem/Write Self, Alloc Self, FsRead Self, FsWrite Self]` | Compile `source_path` to a shared library at `out_lib_path`; append diagnostics to `diag_out` and return `true` on success. |
 
 ## Types
 
@@ -242,7 +242,7 @@ Live mtime-polled hot reloader for declarative `.asset.tess` / `.tesspack` bundl
 | --- | --- | --- |
 | `init` | `fun config: AssetReloaderConfig -> AssetReloader RM with [Clock]` | Initialize an `AssetReloader` with `config`, recording the initial clock reading. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all watch entries and owned path buffers. |
-| `watchPack` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM), mount_id: MountId, $Rsl: Region, $Rv: Region, $Rp: Region, sources: ptr Rsl slice struct { .virtual_path: ptr Rv slice U8, .source_path: ptr Rp slice U8 } -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsl, Alloc RM, /mem/Read Rv, /mem/Read Rp, FsRead RM]` | Register `sources` to watch and recompile into mounted pack `mount_id` on change. |
+| `watchPack` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM), mount_id: MountId, $Rsl: Region, $Rv: Region, $Rp: Region, sources: ptr Rsl slice struct { .virtual_path: str Rv, .source_path: str Rp } -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsl, Alloc RM, /mem/Read Rv, /mem/Read Rp, FsRead RM]` | Register `sources` to watch and recompile into mounted pack `mount_id` on change. |
 | `unwatchPack` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM), mount_id: MountId -> Bool with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs]` | Stop watching pack `mount_id`, returning `true` if it was actively watched. |
 | `watchStats` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM), mount_id: MountId -> opt AssetWatchStats with [/mem/Read RM, /mem/Read Rs]` | Return reload statistics for watched pack `mount_id`, or `null` if not watched. |
 | `reloadPackNow` | `fun $Rs: Region, self: ptr Rs (AssetReloader RM), $Ra: Region, assets: ptr Ra (AssetServer RM), mount_id: MountId -> AssetReloadEvent RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ra, Alloc RM, /mem/Write Ra, FsRead RM, AssetCompiler RM]` | Trigger an immediate recompile and reload of watched pack `mount_id`. |
@@ -275,8 +275,8 @@ Borrowed virtual-to-source path pair passed to `AssetReloader.watchPack`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.virtual_path` | `ptr Rv slice U8` | Virtual path inside the `.tesspack` bundle. |
-| `.source_path` | `ptr Rs slice U8` | Source file path on disk or in `MemoryFs`. |
+| `.virtual_path` | `str Rv` | Virtual path inside the `.tesspack` bundle. |
+| `.source_path` | `str Rs` | Source file path on disk or in `MemoryFs`. |
 
 ### `AssetWatchInput`
 
@@ -338,7 +338,7 @@ Subprocess CLI compiler adapter discharging `GuestCompiler RM` via `tess build -
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun $R1: Region, tess_bin: ptr R1 slice U8, $R2: Region, stdlib_root: ptr R2 slice U8, $R3: Region, manifest_path: ptr R3 slice U8, $R4: Region, scratch_dir: ptr R4 slice U8 -> CliGuestCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R4, /mem/Read R3]` | Initialize a `CliGuestCompiler` targeting `tess_bin` and `scratch_dir`. |
+| `init` | `fun $R1: Region, tess_bin: str R1, $R2: Region, stdlib_root: str R2, $R3: Region, manifest_path: str R3, $R4: Region, scratch_dir: str R4 -> CliGuestCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R4, /mem/Read R3]` | Initialize a `CliGuestCompiler` targeting `tess_bin` and `scratch_dir`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
 | `run` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM, FsRead RM, FsWrite RM, Process RM, ...Rest]` | Execute `body` with `GuestCompiler RM` discharged via `tess build --target=wasm32`. |
 
@@ -363,7 +363,7 @@ Subprocess CLI compiler adapter discharging `SharedLibCompiler RM` via `tess bui
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun $R1: Region, tess_bin: ptr R1 slice U8, $R2: Region, stdlib_root: ptr R2 slice U8, $R3: Region, manifest_path: ptr R3 slice U8 -> CliSharedLibCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R3]` | Initialize a `CliSharedLibCompiler` targeting `tess_bin`. |
+| `init` | `fun $R1: Region, tess_bin: str R1, $R2: Region, stdlib_root: str R2, $R3: Region, manifest_path: str R3 -> CliSharedLibCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R3]` | Initialize a `CliSharedLibCompiler` targeting `tess_bin`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
 | `run` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [SharedLibCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, Process RM, ...Rest]` | Execute `body` with `SharedLibCompiler RM` discharged via `tess build --target=native --emit=sharedlib`. |
 
@@ -503,7 +503,7 @@ Precomputed, validated migration program transforming raw value bytes from one `
 | `deinit` | `fun $R: Region, self: ptr R (FieldMigrationPlan RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all heap buffers owned by this migration plan. |
 | `identity` | `fun sz: U32, al: U32 -> FieldMigrationPlan RM` | Construct an identity (no-op) plan for a schema of size `sz` and alignment `al`. |
 | `build` | `fun $Ro: Region, old_sc: ptr Ro (TypeSchema RM), $Rn: Region, new_sc: ptr Rn (TypeSchema RM), policy: MigrationPolicy -> FieldMigrationPlan RM with [/ctrl/Err, /mem/Read RM, /mem/Read Ro, /mem/Write RM, /mem/Read Rn, Alloc RM]` | Build and validate a migration plan from `old_sc` to `new_sc` under `policy`. |
-| `migrateValue` | `fun $Rs: Region, self: ptr Rs (FieldMigrationPlan RM), $Rsrc: Region, src: ptr Rsrc slice U8, $Rdst: Region, dst: ptr Rdst slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rdst, /mem/Write Rdst]` | Transform one raw value `src` into `dst` according to this precomputed plan. |
+| `migrateValue` | `fun $Rs: Region, self: ptr Rs (FieldMigrationPlan RM), $Rsrc: Region, src: str Rsrc, $Rdst: Region, dst: str Rdst -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rdst, /mem/Write Rdst]` | Transform one raw value `src` into `dst` according to this precomputed plan. |
 
 ### `FieldMigrationStep`
 
@@ -597,13 +597,13 @@ Live watcher and atomic hot-reload coordinator for Wasm guest mods and inline sh
 | --- | --- | --- |
 | `init` | `fun config: GuestReloaderConfig -> GuestReloader RM with [Clock]` | Initialize a `GuestReloader` with `config`, recording the initial clock reading. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all watch entries and cached shader tables. |
-| `watchMod` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: ptr Rm slice U8, $Rp: Region, source_path: ptr Rp slice U8, $Rd: Region, $Rd2: Region, dep_paths: ptr Rd slice ptr Rd2 slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm, Alloc RM, /mem/Read Rd, /mem/Read Rp, /mem/Read Rd2, FsRead RM]` | Register a source file (and optional dependency paths) for live hot reload of `mod_id`. |
-| `seedShadersFromWasm` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: ptr Rm slice U8, $Rw: Region, wasm_bytes: ptr Rw slice U8 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm, Alloc RM, /mem/Read Rw]` | Seed initial inline shader hashes from a mod's initial `.wasm` binary so unchanged shaders skip swaps on first reload. |
-| `unwatchMod` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: ptr Rm slice U8 -> Bool with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm]` | Stop watching `mod_id`, returning `true` if it was actively watched. |
-| `watchStats` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: ptr Rm slice U8 -> opt GuestWatchStats with [/mem/Read RM, /mem/Read Rs, /mem/Read Rm]` | Return reload statistics for watched mod `mod_id`, or `null` if not watched. |
-| `lastError` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: ptr Rm slice U8 -> ptr RM slice U8 with [/mem/Read RM, /mem/Read Rs, /mem/Read Rm]` | Return the most recent error message recorded for watched mod `mod_id`. |
+| `watchMod` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: str Rm, $Rp: Region, source_path: str Rp, $Rd: Region, $Rd2: Region, dep_paths: ptr Rd slice str Rd2 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm, Alloc RM, /mem/Read Rd, /mem/Read Rp, /mem/Read Rd2, FsRead RM]` | Register a source file (and optional dependency paths) for live hot reload of `mod_id`. |
+| `seedShadersFromWasm` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: str Rm, $Rw: Region, wasm_bytes: str Rw -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm, Alloc RM, /mem/Read Rw]` | Seed initial inline shader hashes from a mod's initial `.wasm` binary so unchanged shaders skip swaps on first reload. |
+| `unwatchMod` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: str Rm -> Bool with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rm]` | Stop watching `mod_id`, returning `true` if it was actively watched. |
+| `watchStats` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: str Rm -> opt GuestWatchStats with [/mem/Read RM, /mem/Read Rs, /mem/Read Rm]` | Return reload statistics for watched mod `mod_id`, or `null` if not watched. |
+| `lastError` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Rm: Region, mod_id: str Rm -> str RM with [/mem/Read RM, /mem/Read Rs, /mem/Read Rm]` | Return the most recent error message recorded for watched mod `mod_id`. |
 | `registerDualMode` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), $Ro: Region, orch: ptr Ro (ModOrchestrator RM), desc_in: DualModeExtension RM -> ModHandle with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ro, Alloc RM, /mem/Write Ro, FsRead RM, GuestCompiler RM]` | Register a first-party dual-mode extension: compiles & watches as hot-reloadable Wasm when `config.dev_mode` is `true`, or links statically as a trusted native extension in release mode. |
-| `reloadModNow` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), host: struct { .meta: ptr RM (MetaWorld RM), .hooks: ptr RM (HookRegistry RM), .assets: ptr RM (AssetServer RM) }, $Ro: Region, orch: ptr Ro (ModOrchestrator RM), $Rm: Region, mod_id: ptr Rm slice U8 -> GuestReloadEvent RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ro, Alloc RM, /mem/Read Rm, /mem/Write Ro, FsRead RM, ReloadMigrationHook RM, ShaderPipelineSwapper RM, GuestCompiler RM, GuestSwapBackend RM]` | Force an immediate reload of watched mod `mod_id` regardless of poll interval or mtime. |
+| `reloadModNow` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), host: struct { .meta: ptr RM (MetaWorld RM), .hooks: ptr RM (HookRegistry RM), .assets: ptr RM (AssetServer RM) }, $Ro: Region, orch: ptr Ro (ModOrchestrator RM), $Rm: Region, mod_id: str Rm -> GuestReloadEvent RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ro, Alloc RM, /mem/Read Rm, /mem/Write Ro, FsRead RM, ReloadMigrationHook RM, ShaderPipelineSwapper RM, GuestCompiler RM, GuestSwapBackend RM]` | Force an immediate reload of watched mod `mod_id` regardless of poll interval or mtime. |
 | `poll` | `fun $Rs: Region, self: ptr Rs (GuestReloader RM), host: struct { .meta: ptr RM (MetaWorld RM), .hooks: ptr RM (HookRegistry RM), .assets: ptr RM (AssetServer RM) }, $Ro: Region, orch: ptr Ro (ModOrchestrator RM), $Re: Region, events_out: ptr Re (ArrayList RM (GuestReloadEvent RM)) -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ro, Alloc RM, /mem/Read Re, /mem/Write Re, /mem/Write Ro, FsRead RM, ReloadMigrationHook RM, ShaderPipelineSwapper RM, Clock, GuestCompiler RM, GuestSwapBackend RM]` | Poll all watched guest mods via `/fs/FsRead` + `/time/Clock`, reloading settled changes and appending events into `events_out`. Returns the number of mods successfully reloaded. |
 
 ### `GuestReloaderConfig`
@@ -659,9 +659,9 @@ Unused by `wasm32` or hosts that do not link `libtess.a` (eliminated by DCE).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun stdlib_root: ptr 'C slice U8, manifest_path: ptr 'C slice U8, release_safe: Bool -> LibTessCCompiler with [/host/Interop, /ctrl/Err, /mem/Read 'C]` | Create a new in-process `libtess` compiler configured with `stdlib_root` and optional `manifest_path`. |
+| `init` | `fun stdlib_root: str 'C, manifest_path: str 'C, release_safe: Bool -> LibTessCCompiler with [/host/Interop, /ctrl/Err, /mem/Read 'C]` | Create a new in-process `libtess` compiler configured with `stdlib_root` and optional `manifest_path`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler -> () with [/host/Interop, /mem/Read Rs, /mem/Write Rs]` | Free the underlying `TessCompiler*` handle. |
-| `compileSource` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, source_path: ptr 'C slice U8, source_bytes: ptr 'C slice U8 -> CompiledWasm 'C with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Compile in-memory Tess `source_bytes` to `.wasm` + `.tess-abi.json` in process. |
+| `compileSource` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, source_path: str 'C, source_bytes: str 'C -> CompiledWasm 'C with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Compile in-memory Tess `source_bytes` to `.wasm` + `.tess-abi.json` in process. |
 | `run` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Execute `body` with `GuestCompiler 'C` discharged in-process by this `libtess` compiler. |
 
 ### `MigrationPolicy`
@@ -830,14 +830,14 @@ and state handoff against a `PersistentShell RM`.
 | `init` | `fun config: NativeReloaderConfig -> NativeReloader RM with [Clock]` | Initialize a `NativeReloader` with `config`. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release entry metadata buffers (call `unloadAll` first to cleanly close loaded OS handles). |
 | `loadModule` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), desc_in: NativeModuleDesc RM -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Write Rsh, FsRead RM, FsWrite RM, DynLibLoader RM, SharedLibCompiler RM]` | Compile, ABI-check, `dlOpen`, and invoke `on_load` for a new native host module (takes ownership of `desc_in`). |
-| `callStep` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: ptr Rn slice U8, $Rsh: Region, shell: ptr Rsh (PersistentShell RM), dt: F32 -> I32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Read Rsh, DynLibLoader RM]` | Invoke the `step` callback on loaded native module `name`, returning its status code. |
-| `resolveSymbol` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: ptr Rn slice U8, $Rsym: Region, symbol: ptr Rsym slice U8 -> opt U64 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Read Rsym, DynLibLoader RM]` | Dynamically resolve an arbitrary exported symbol from loaded native module `name`. |
-| `moduleStats` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: ptr Rn slice U8 -> opt NativeModuleStats with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return reload statistics for native module `name`, or `null` if unknown. |
-| `currentLibPath` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: ptr Rn slice U8 -> ptr RM slice U8 with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return the active versioned shared-library path for native module `name`. |
-| `lastError` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: ptr Rn slice U8 -> ptr RM slice U8 with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return the most recent error message recorded for native module `name`. |
-| `reloadModuleNow` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), $Rn: Region, name: ptr Rn slice U8 -> NativeReloadEvent RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Write Rsh, /mem/Read Rn, FsRead RM, FsWrite RM, DynLibLoader RM, SharedLibCompiler RM]` | Force an immediate reload of native module `name` regardless of poll interval or mtime. |
+| `callStep` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: str Rn, $Rsh: Region, shell: ptr Rsh (PersistentShell RM), dt: F32 -> I32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Read Rsh, DynLibLoader RM]` | Invoke the `step` callback on loaded native module `name`, returning its status code. |
+| `resolveSymbol` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: str Rn, $Rsym: Region, symbol: str Rsym -> opt U64 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Read Rn, Alloc RM, /mem/Read Rsym, DynLibLoader RM]` | Dynamically resolve an arbitrary exported symbol from loaded native module `name`. |
+| `moduleStats` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: str Rn -> opt NativeModuleStats with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return reload statistics for native module `name`, or `null` if unknown. |
+| `currentLibPath` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: str Rn -> str RM with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return the active versioned shared-library path for native module `name`. |
+| `lastError` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rn: Region, name: str Rn -> str RM with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Return the most recent error message recorded for native module `name`. |
+| `reloadModuleNow` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), $Rn: Region, name: str Rn -> NativeReloadEvent RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Write Rsh, /mem/Read Rn, FsRead RM, FsWrite RM, DynLibLoader RM, SharedLibCompiler RM]` | Force an immediate reload of native module `name` regardless of poll interval or mtime. |
 | `poll` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), $Re: Region, events_out: ptr Re (ArrayList RM (NativeReloadEvent RM)) -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Write Rsh, /mem/Read Re, /mem/Write Re, FsRead RM, FsWrite RM, Clock, DynLibLoader RM, SharedLibCompiler RM]` | Poll all watched native host modules via `/fs/FsRead` + `/time/Clock`, reloading settled changes. |
-| `unloadModule` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), $Rn: Region, name: ptr Rn slice U8 -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Read Rn, FsWrite RM, DynLibLoader RM]` | Cleanly invoke `on_unload`, close the OS handle, and remove the versioned library for `name`. |
+| `unloadModule` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM), $Rn: Region, name: str Rn -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, /mem/Read Rn, FsWrite RM, DynLibLoader RM]` | Cleanly invoke `on_unload`, close the OS handle, and remove the versioned library for `name`. |
 | `unloadAll` | `fun $Rs: Region, self: ptr Rs (NativeReloader RM), $Rsh: Region, shell: ptr Rsh (PersistentShell RM) -> USize with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Rsh, Alloc RM, FsWrite RM, DynLibLoader RM]` | Cleanly unload all active native host modules in reverse load order. |
 
 ### `NativeReloaderConfig`
@@ -855,7 +855,7 @@ Configuration for `NativeReloader RM`.
 | `.poll_interval` | `Duration` | Minimum monotonic interval between filesystem mtime polls. |
 | `.debounce_window` | `Duration` | Quiet period after an observed mtime change before recompiling (`Duration.zero` = immediate). |
 | `.expected_abi_version` | `U32` | Expected C-ABI contract version (`native_module_abi_version` by default). |
-| `.lib_ext` | `ptr 'Constant slice U8` | Shared library filename extension (`".so"`, `".dylib"`, or `".dll"`). |
+| `.lib_ext` | `str 'Constant` | Shared library filename extension (`".so"`, `".dylib"`, or `".dll"`). |
 | `.cleanup_old_files` | `Bool` | Whether to remove superseded versioned `.so`/`.dylib`/`.dll` files after `dlClose`. |
 
 ### `NativeSymbolNames`
@@ -870,12 +870,12 @@ C-ABI symbol names resolved by `NativeReloader` from a `--emit=sharedlib` host m
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.abi_version` | `ptr 'Constant slice U8` | Optional `fun -> U32` returning the module's ABI contract version. |
-| `.on_load` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked on initial load (`0` = ok). |
-| `.on_unload` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked prior to unloading (`0` = ok). |
-| `.on_reload` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque, state_ptr: opt ptr 'C buffer U8, state_len: USize -> I32` invoked after swap (`0` = ok). |
-| `.export_state` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque, out_buf: opt ptr 'C buffer U8, cap: USize, out_len: opt ptr 'C USize -> I32` capturing state before unload. |
-| `.step` | `ptr 'Constant slice U8` | Optional `fun shell: opt ptr 'C Opaque, dt: F32 -> I32` per-tick host module entry point. |
+| `.abi_version` | `str 'Constant` | Optional `fun -> U32` returning the module's ABI contract version. |
+| `.on_load` | `str 'Constant` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked on initial load (`0` = ok). |
+| `.on_unload` | `str 'Constant` | Optional `fun shell: opt ptr 'C Opaque -> I32` invoked prior to unloading (`0` = ok). |
+| `.on_reload` | `str 'Constant` | Optional `fun shell: opt ptr 'C Opaque, state_ptr: opt ptr 'C buffer U8, state_len: USize -> I32` invoked after swap (`0` = ok). |
+| `.export_state` | `str 'Constant` | Optional `fun shell: opt ptr 'C Opaque, out_buf: opt ptr 'C buffer U8, cap: USize, out_len: opt ptr 'C USize -> I32` capturing state before unload. |
+| `.step` | `str 'Constant` | Optional `fun shell: opt ptr 'C Opaque, dt: F32 -> I32` per-tick host module entry point. |
 
 ### `PersistentShell`
 
@@ -955,12 +955,12 @@ Canonical C-ABI contract version checked against `tess_host_mod_abi_version`.
 buildVersionedLibPath : fun
     RM: Region
     $Rc: Region
-    cache_dir: ptr Rc slice U8
+    cache_dir: str Rc
     $Rn: Region
-    name: ptr Rn slice U8
+    name: str Rn
     generation: U64
     $Re: Region
-    ext: ptr Re slice U8
+    ext: str Re
 -> ArrayList RM U8
     with [
         /ctrl/Err
@@ -980,7 +980,7 @@ Build a versioned shared-library output path `<cache_dir>/<name>_v<gen><ext>`.
 ```tess
 deserializeWorldMigrating : fun
     world: ptr $Rw (ecs/World $RM $RSlab)
-    bytes: ptr $RB slice U8
+    bytes: str $RB
     remap_out: ptr $RMap (/mem/HashMap RM ecs/EntityId ecs/EntityId)
     policy: MigrationPolicy
     report_out: ptr $RRep MigrationReport
@@ -1009,7 +1009,7 @@ migrateComponent : fun
     world: ptr Rw (World RM RSlab)
     T: Type
     $Rn: Region
-    stable_name: ptr Rn slice U8
+    stable_name: str Rn
     default_val: T
     policy: MigrationPolicy
 -> struct { .component: Component T, .report: MigrationReport = MigrationReport { .status: .unchanged, .rows_migrated: 0, .archetypes_migrated: 0, .added_fields: 0, .removed_fields: 0, .reordered_fields: 0, .widened_fields: 0, .reset_fields: 0 } }
@@ -1062,7 +1062,7 @@ migrateResource : fun
     world: ptr Rw (World RM RSlab)
     T: Type
     $Rn: Region
-    stable_name: ptr Rn slice U8
+    stable_name: str Rn
     default_val: T
     policy: MigrationPolicy
 -> struct { .resource: Resource T, .report: MigrationReport = MigrationReport { .status: .unchanged, .rows_migrated: 0, .archetypes_migrated: 0, .added_fields: 0, .removed_fields: 0, .reordered_fields: 0, .widened_fields: 0, .reset_fields: 0 } }
@@ -1158,7 +1158,7 @@ Discharge `ShaderPipelineSwapper RM` as a no-op for headless or non-GPU hosts.
 ```tess
 sharedLibExtension : fun
     os: enum { .unknown, .linux, .macos, .windows }
--> ptr 'Constant slice U8
+-> str 'Constant
 ```
 
 Return the canonical dynamic shared library file extension for `os` (`".so"`, `".dylib"`, or `".dll"`).

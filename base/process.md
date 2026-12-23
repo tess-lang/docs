@@ -6,12 +6,14 @@ Uses NUL-delimited UTF-8 `argv` packing across the `tess_rt/proc_run_ext` bounda
 (no shell interpolation, executes via `execvp`, portable across native and Wasm32).
 
 ```tess
-(/process/hostProcess 'C).run fun.
+do
     cmd = local (/process/Command 'C).init "echo"
     defer cmd.deinit ()
     cmd.arg "hello"
     out = local cmd.runCapture ()
     defer out.deinit ()
+where
+    /process/hostProcess 'C
 ```
 
 | Item | Kind | Summary |
@@ -46,8 +48,8 @@ Ambient subprocess execution capability targeting argv and capture buffer region
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `runRaw` | `fun ptr Self slice U8 -> RunResult` | Launch a NUL-packed argv command inheriting stdio and return its launch status and exit code. |
-| `runCaptureRaw` | `fun ptr Self slice U8, ptr Self slice U8, ptr Self slice U8 -> CaptureResult` | Launch a NUL-packed argv command capturing stdout and stderr into the provided buffers. |
+| `runRaw` | `fun str Self -> RunResult` | Launch a NUL-packed argv command inheriting stdio and return its launch status and exit code. |
+| `runCaptureRaw` | `fun str Self, str Self, str Self -> CaptureResult` | Launch a NUL-packed argv command capturing stdout and stderr into the provided buffers. |
 
 ## Types
 
@@ -81,8 +83,8 @@ Owned stdout/stderr slices captured from a child process in region `R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.exit_code` | `I32` | Child process exit status code. |
-| `.stdout` | `ptr R slice U8` | Captured standard output bytes allocated in region `R`. |
-| `.stderr` | `ptr R slice U8` | Captured standard error bytes allocated in region `R`. |
+| `.stdout` | `str R` | Captured standard output bytes allocated in region `R`. |
+| `.stderr` | `str R` | Captured standard error bytes allocated in region `R`. |
 | `.max_rss_kb` | `U64` | Peak resident set size of the child process in kibibytes. |
 
 **Methods & Associates**
@@ -133,20 +135,20 @@ Fluent argv builder for running subprocesses via ambient `Process R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun $RP: Region, program: ptr RP slice U8 -> Command R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read RP, Alloc R]` | Construct a new command targeting executable `program`. |
+| `init` | `fun $RP: Region, program: str RP -> Command R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read RP, Alloc R]` | Construct a new command targeting executable `program`. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (Command R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Release all argument, environment, working-directory, and stdin buffers. |
-| `arg` | `fun $R2: Region, self: ptr R2 (Command R), $RA: Region, value: ptr RA slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RA, Alloc R]` | Append a single command-line argument (must not contain NUL bytes). |
-| `setCwd` | `fun $R2: Region, self: ptr R2 (Command R), $RC: Region, dir: ptr RC slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RC, Alloc R]` | Set the child process working directory to `dir`. |
-| `setEnv` | `fun $R2: Region, self: ptr R2 (Command R), $RK: Region, key: ptr RK slice U8, $RV: Region, val_s: ptr RV slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RK, Alloc R, /mem/Read RV]` | Set environment variable `key` to `val_s` in the child process. |
-| `unsetEnv` | `fun $R2: Region, self: ptr R2 (Command R), $RK: Region, key: ptr RK slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RK, Alloc R]` | Remove environment variable `key` from the child process environment. |
-| `setStdin` | `fun $R2: Region, self: ptr R2 (Command R), $RI: Region, bytes: ptr RI slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RI, Alloc R]` | Provide raw bytes to be written to the child process's standard input. |
+| `arg` | `fun $R2: Region, self: ptr R2 (Command R), $RA: Region, value: str RA -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RA, Alloc R]` | Append a single command-line argument (must not contain NUL bytes). |
+| `setCwd` | `fun $R2: Region, self: ptr R2 (Command R), $RC: Region, dir: str RC -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RC, Alloc R]` | Set the child process working directory to `dir`. |
+| `setEnv` | `fun $R2: Region, self: ptr R2 (Command R), $RK: Region, key: str RK, $RV: Region, val_s: str RV -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RK, Alloc R, /mem/Read RV]` | Set environment variable `key` to `val_s` in the child process. |
+| `unsetEnv` | `fun $R2: Region, self: ptr R2 (Command R), $RK: Region, key: str RK -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RK, Alloc R]` | Remove environment variable `key` from the child process environment. |
+| `setStdin` | `fun $R2: Region, self: ptr R2 (Command R), $RI: Region, bytes: str RI -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RI, Alloc R]` | Provide raw bytes to be written to the child process's standard input. |
 | `runTimed` | `fun $R2: Region, self: ptr R2 (Command R) -> TimedRunResult with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2]` | Execute with cwd/env/stdin support and return exit code, wall time, and peak RSS. |
 | `runExt` | `fun $R2: Region, self: ptr R2 (Command R) -> I32 with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2]` | Execute with cwd/env/stdin support, inheriting stdout and stderr. |
 | `runExtChecked` | `fun $R2: Region, self: ptr R2 (Command R) -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2]` | Execute with cwd/env/stdin support and unwind `/ctrl/Error` on non-zero exit. |
 | `runCaptureExtSized` | `fun $R2: Region, self: ptr R2 (Command R), max_bytes: USize -> CapturedOutput R with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` | Execute with cwd/env/stdin support and capture up to `max_bytes` each of stdout and stderr. |
 | `runCaptureExt` | `fun $R2: Region, self: ptr R2 (Command R) -> CapturedOutput R with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` | Execute with cwd/env/stdin support and capture up to 1 MiB each of stdout and stderr. |
-| `spawnToFile` | `fun $R2: Region, self: ptr R2 (Command R), $RL: Region, log_path: ptr RL slice U8 -> Child with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RL]` | Spawn as a background process, redirecting combined stdout and stderr to `log_path`. |
-| `spawnToFiles` | `fun $R2: Region, self: ptr R2 (Command R), $RO: Region, out_path: ptr RO slice U8, $RE: Region, err_path: ptr RE slice U8 -> Child with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RO, /mem/Read RE]` | Spawn as a background process, redirecting stdout and stderr to separate files. |
+| `spawnToFile` | `fun $R2: Region, self: ptr R2 (Command R), $RL: Region, log_path: str RL -> Child with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RL]` | Spawn as a background process, redirecting combined stdout and stderr to `log_path`. |
+| `spawnToFiles` | `fun $R2: Region, self: ptr R2 (Command R), $RO: Region, out_path: str RO, $RE: Region, err_path: str RE -> Child with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read RO, /mem/Read RE]` | Spawn as a background process, redirecting stdout and stderr to separate files. |
 | `run` | `fun $R2: Region, self: ptr R2 (Command R) -> I32 with [/ctrl/Err, /mem/Read R2, Process R]` | Execute the command via ambient `Process R` and return its process exit code. |
 | `runChecked` | `fun $R2: Region, self: ptr R2 (Command R) -> () with [/ctrl/Err, /mem/Read R2, Process R]` | Execute the command and unwind `/ctrl/Error` if its exit code is non-zero. |
 | `runCaptureSized` | `fun $R2: Region, self: ptr R2 (Command R), max_bytes: USize -> CapturedOutput R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R, Process R]` | Execute the command and capture up to `max_bytes` each of stdout and stderr in region `R`. |
@@ -193,8 +195,8 @@ Deterministic in-memory mock process runner for unit testing build and reload pi
 | `deinit` | `fun $R2: Region, self: ptr R2 (MockProcess R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Release all internal capture and recorded-argv buffers. |
 | `setNextExit` | `fun $R2: Region, self: ptr R2 (MockProcess R), code: I32 -> () with [/mem/Write R2]` | Configure the exit code returned by subsequent invocations (sets status to `.ok`). |
 | `setNextStatus` | `fun $R2: Region, self: ptr R2 (MockProcess R), status: ProcessStatus -> () with [/mem/Write R2]` | Configure the launch status returned by subsequent invocations. |
-| `setNextOutput` | `fun $R2: Region, self: ptr R2 (MockProcess R), $RO: Region, out_s: ptr RO slice U8, $RE: Region, err_s: ptr RE slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RO, Alloc R, /mem/Read RE]` | Configure the stdout and stderr payloads returned by subsequent capture calls. |
-| `lastPackedArgv` | `fun $R2: Region, self: ptr R2 (MockProcess R) -> ptr R slice U8 with [/mem/Read R2]` | Return the NUL-packed argv slice recorded from the most recent invocation. |
+| `setNextOutput` | `fun $R2: Region, self: ptr R2 (MockProcess R), $RO: Region, out_s: str RO, $RE: Region, err_s: str RE -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RO, Alloc R, /mem/Read RE]` | Configure the stdout and stderr payloads returned by subsequent capture calls. |
+| `lastPackedArgv` | `fun $R2: Region, self: ptr R2 (MockProcess R) -> str R with [/mem/Read R2]` | Return the NUL-packed argv slice recorded from the most recent invocation. |
 | `run` | `fun $R2: Region, self: ptr R2 (MockProcess R), $O: Type, $Rest: Row, body: (fun -> O with [Process R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Execute `body` with `Process R` handled by this mock runner. |
 
 ### `ProcessStatus`

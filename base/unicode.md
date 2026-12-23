@@ -174,14 +174,14 @@ Iterator yielding UAX #29 extended grapheme cluster slices from a UTF-8 string.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.bytes` | `ptr R slice U8` | Borrowed UTF-8 byte slice. |
+| `.bytes` | `str R` | Borrowed UTF-8 byte slice. |
 | `.pos` | `USize` | Current byte offset into `bytes`. |
 
 **Methods & Associates**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `next` | `fun $Rs: Region, self: ptr Rs (GraphemeIter R) -> opt ptr R slice U8 with [/mem/Read R, /mem/Write Rs, /mem/Read Rs]` | Return the next extended grapheme cluster slice, or `null` at end of input. |
+| `next` | `fun $Rs: Region, self: ptr Rs (GraphemeIter R) -> opt str R with [/mem/Read R, /mem/Write Rs, /mem/Read Rs]` | Return the next extended grapheme cluster slice, or `null` at end of input. |
 
 ### `Utf8Iter`
 
@@ -195,7 +195,7 @@ Streaming UTF-8 codepoint iterator over a borrowed byte slice.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.bytes` | `ptr R slice U8` | Borrowed UTF-8 byte slice. |
+| `.bytes` | `str R` | Borrowed UTF-8 byte slice. |
 | `.pos` | `USize` | Current byte offset into `bytes`. |
 
 **Methods & Associates**
@@ -226,7 +226,7 @@ Unicode Replacement Character (`U+FFFD`).
 ### `unicode_version`
 
 ```tess
-unicode_version : ptr 'Constant slice U8
+unicode_version : str 'Constant
 ```
 
 Official Unicode Character Database version embedded in this module.
@@ -281,8 +281,7 @@ Return the Unicode Canonical Combining Class (`0..255`) of codepoint `cp`.
 ### `countCodepoints`
 
 ```tess
-countCodepoints : fun $R: Region, bytes: ptr R slice U8 -> USize
-    with [/mem/Read R]
+countCodepoints : fun $R: Region, bytes: str R -> USize with [/mem/Read R]
 ```
 
 Count the number of Unicode codepoints in `bytes`, treating each invalid byte as one replacement character.
@@ -311,7 +310,7 @@ Decode one valid UTF-16 codepoint starting at `pos`; return `null` on lone surro
 ### `decodeUtf8`
 
 ```tess
-decodeUtf8 : fun $R: Region, bytes: ptr R slice U8, pos: USize -> opt DecodedCp
+decodeUtf8 : fun $R: Region, bytes: str R, pos: USize -> opt DecodedCp
     with [/mem/Read R]
 ```
 
@@ -329,8 +328,7 @@ Encode scalar `cp` into UTF-16 code units in `dst`, returning the unit count wri
 ### `encodeUtf8`
 
 ```tess
-encodeUtf8 : fun cp: U32, $R: Region, dst: ptr R slice U8 -> opt U8
-    with [/mem/Write R]
+encodeUtf8 : fun cp: U32, $R: Region, dst: str R -> opt U8 with [/mem/Write R]
 ```
 
 Encode scalar `cp` into `dst` as UTF-8, returning the number of bytes written or `null` if invalid or too small.
@@ -338,12 +336,7 @@ Encode scalar `cp` into `dst` as UTF-8, returning the number of bytes written or
 ### `eqlIgnoreCase`
 
 ```tess
-eqlIgnoreCase : fun
-    $Ra: Region
-    a: ptr Ra slice U8
-    $Rb: Region
-    b: ptr Rb slice U8
--> Bool
+eqlIgnoreCase : fun $Ra: Region, a: str Ra, $Rb: Region, b: str Rb -> Bool
     with [/mem/Read Ra, /mem/Read Rb]
 ```
 
@@ -368,7 +361,7 @@ Return the UAX #29 `Grapheme_Cluster_Break` property for codepoint `cp`.
 ### `graphemeCount`
 
 ```tess
-graphemeCount : fun $R: Region, s: ptr R slice U8 -> USize with [/mem/Read R]
+graphemeCount : fun $R: Region, s: str R -> USize with [/mem/Read R]
 ```
 
 Count the number of UAX #29 extended grapheme clusters in UTF-8 string `s`.
@@ -376,7 +369,7 @@ Count the number of UAX #29 extended grapheme clusters in UTF-8 string `s`.
 ### `graphemeIter`
 
 ```tess
-graphemeIter : fun $R: Region, s: ptr R slice U8 -> GraphemeIter R
+graphemeIter : fun $R: Region, s: str R -> GraphemeIter R
 ```
 
 Create a UAX #29 extended grapheme cluster iterator over `s`.
@@ -560,7 +553,7 @@ Return `true` when `cp` is an uppercase letter (`Lu`).
 ### `isValidUtf8`
 
 ```tess
-isValidUtf8 : fun $R: Region, bytes: ptr R slice U8 -> Bool with [/mem/Read R]
+isValidUtf8 : fun $R: Region, bytes: str R -> Bool with [/mem/Read R]
 ```
 
 Return `true` when the entire byte slice `bytes` is well-formed UTF-8.
@@ -592,7 +585,7 @@ Return `true` when `cp` has the Unicode `XID_Start` identifier start property.
 ### `normalizeNfc`
 
 ```tess
-normalizeNfc : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
+normalizeNfc : fun R: Region, $Rs: Region, s: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -601,7 +594,7 @@ Normalize UTF-8 string `s` to Unicode Canonical Composition form (NFC).
 ### `normalizeNfd`
 
 ```tess
-normalizeNfd : fun R: Region, $Rs: Region, s: ptr Rs slice U8 -> ArrayList R U8
+normalizeNfd : fun R: Region, $Rs: Region, s: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -610,7 +603,7 @@ Normalize UTF-8 string `s` to Unicode Canonical Decomposition form (NFD).
 ### `strWidth`
 
 ```tess
-strWidth : fun $R: Region, s: ptr R slice U8 -> USize with [/mem/Read R]
+strWidth : fun $R: Region, s: str R -> USize with [/mem/Read R]
 ```
 
 Return the total terminal cell display width of UTF-8 string `s`.
@@ -642,7 +635,7 @@ Map `cp` to its Unicode Simple Uppercase equivalent.
 ### `utf16Len`
 
 ```tess
-utf16Len : fun $R: Region, bytes: ptr R slice U8 -> USize with [/mem/Read R]
+utf16Len : fun $R: Region, bytes: str R -> USize with [/mem/Read R]
 ```
 
 Return the number of UTF-16 code units equivalent to UTF-8 slice `bytes`.
@@ -666,7 +659,7 @@ Return the UTF-8 encoded byte length (`1..4`) of scalar `cp`, or `0` if `cp` is 
 ### `utf8Iter`
 
 ```tess
-utf8Iter : fun $R: Region, bytes: ptr R slice U8 -> Utf8Iter R
+utf8Iter : fun $R: Region, bytes: str R -> Utf8Iter R
 ```
 
 Create a `Utf8Iter` over `bytes`.

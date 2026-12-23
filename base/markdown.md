@@ -63,10 +63,10 @@ Configuration options controlling Markdown-to-HTML and table of contents renderi
 | `.external_links_blank` | `Bool` | Add `target="_blank" rel="noopener noreferrer"` to external `http://` and `https://` links. |
 | `.allow_raw_html` | `Bool` | Pass raw HTML blocks and inline HTML tags through verbatim. |
 | `.default_noplay` | `Bool` | Mark all fenced code blocks with `data-noplay="true"` by default. |
-| `.table_wrap_class` | `ptr 'Constant slice U8` | CSS class applied to the wrapper `<div>` around GFM tables. |
-| `.table_class` | `ptr 'Constant slice U8` | CSS class applied to GFM `<table>` elements. |
-| `.code_pre_class` | `ptr 'Constant slice U8` | CSS class applied to `<pre>` code block containers. |
-| `.toc_list_class` | `ptr 'Constant slice U8` | CSS class applied to the generated TOC `<ul>` list. |
+| `.table_wrap_class` | `str 'Constant` | CSS class applied to the wrapper `<div>` around GFM tables. |
+| `.table_class` | `str 'Constant` | CSS class applied to GFM `<table>` elements. |
+| `.code_pre_class` | `str 'Constant` | CSS class applied to `<pre>` code block containers. |
+| `.toc_list_class` | `str 'Constant` | CSS class applied to the generated TOC `<ul>` list. |
 
 ### `RenderedDoc`
 
@@ -99,7 +99,7 @@ appendAttrEscaped : fun
     $R: Region
     out: ptr Ro (ArrayList R U8)
     $Rs: Region
-    text: ptr Rs slice U8
+    text: str Rs
 -> ()
     with [
         /ctrl/Err
@@ -122,7 +122,7 @@ appendHtmlEscaped : fun
     $R: Region
     out: ptr Ro (ArrayList R U8)
     $Rs: Region
-    text: ptr Rs slice U8
+    text: str Rs
 -> ()
     with [
         /ctrl/Err
@@ -140,7 +140,7 @@ Append `text` into `out` with HTML text characters (`&`, `<`, `>`) escaped.
 ### `decodeHtml`
 
 ```tess
-decodeHtml : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
+decodeHtml : fun R: Region, $Rs: Region, text: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -149,7 +149,7 @@ Decode basic HTML entities (`&lt;`, `&gt;`, `&quot;`, `&amp;`) into a newly allo
 ### `escapeAttr`
 
 ```tess
-escapeAttr : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
+escapeAttr : fun R: Region, $Rs: Region, text: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -158,7 +158,7 @@ Return an HTML-attribute-escaped copy of `text` allocated in region `R`.
 ### `escapeHtml`
 
 ```tess
-escapeHtml : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
+escapeHtml : fun R: Region, $Rs: Region, text: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -167,7 +167,7 @@ Return an HTML-escaped copy of `text` allocated in region `R`.
 ### `makeSlug`
 
 ```tess
-makeSlug : fun R: Region, $Rs: Region, text: ptr Rs slice U8 -> ArrayList R U8
+makeSlug : fun R: Region, $Rs: Region, text: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 
@@ -176,11 +176,7 @@ Compute a URL-safe heading anchor slug from plain heading text.
 ### `parseFenceInfo`
 
 ```tess
-parseFenceInfo : fun
-    R: Region
-    $Ri: Region
-    info: ptr Ri slice U8
--> FenceMeta R
+parseFenceInfo : fun R: Region, $Ri: Region, info: str Ri -> FenceMeta R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Ri, Alloc R]
 ```
 
@@ -192,7 +188,7 @@ Parse a fenced code block info string into language, optional `title=...`, `nopl
 render : fun
     R: Region
     $Rs: Region
-    src: ptr Rs slice U8
+    src: str Rs
     opts: RenderOptions
 -> RenderedDoc R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
@@ -203,7 +199,7 @@ Render CommonMark + GFM Markdown source `src` into HTML and an optional TOC list
 ### `renderHtml`
 
 ```tess
-renderHtml : fun R: Region, $Rs: Region, src: ptr Rs slice U8 -> ArrayList R U8
+renderHtml : fun R: Region, $Rs: Region, src: str Rs -> ArrayList R U8
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rs, Alloc R]
 ```
 

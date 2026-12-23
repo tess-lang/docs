@@ -38,13 +38,13 @@ Reflected metadata for one descriptor set/binding global.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.name` | `ptr 'Constant slice U8` | Shader global identifier name. |
+| `.name` | `str 'Constant` | Shader global identifier name. |
 | `.set` | `U32` | Descriptor set index. |
 | `.binding` | `U32` | Descriptor binding index within `set`. |
 | `.kind` | `BindingKind` | Classified descriptor resource kind. |
 | `.runtime_array` | `Bool` | `true` when backed by an unsized runtime array (`buffer T`). |
 | `.non_writable` | `Bool` | `true` when the shader never writes through this storage binding. |
-| `.type_name` | `ptr 'Constant slice U8` | Canonical Tess/SPIR-V type name of the bound resource. |
+| `.type_name` | `str 'Constant` | Canonical Tess/SPIR-V type name of the bound resource. |
 | `.size_bytes` | `U64` | Byte size of the bound block type (0 for opaque handles or runtime arrays). |
 | `.align_bytes` | `U64` | Byte alignment of the bound block type. |
 | `.layout_hash` | `U64` | Layout hash matching `/refl/layoutHash` for shared CPU/GPU struct validation. |
@@ -106,8 +106,8 @@ Reflected metadata for a shader push-constant block (`'PushConstant`).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.name` | `ptr 'Constant slice U8` | Shader global identifier name. |
-| `.type_name` | `ptr 'Constant slice U8` | Canonical type name of the push-constant struct. |
+| `.name` | `str 'Constant` | Shader global identifier name. |
+| `.type_name` | `str 'Constant` | Canonical type name of the push-constant struct. |
 | `.offset` | `U32` | Byte offset of the push-constant block (always 0). |
 | `.size_bytes` | `U32` | Total size in bytes of the push-constant block. |
 | `.align_bytes` | `U32` | Byte alignment of the push-constant block. |
@@ -164,13 +164,13 @@ Runtime-erased compiled SPIR-V shader binary and structured reflection payload.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.name` | `ptr 'Constant slice U8` | Shader identifier name (enclosing binding name or `"<shader>"`). |
+| `.name` | `str 'Constant` | Shader identifier name (enclosing binding name or `"<shader>"`). |
 | `.target` | `ShaderTarget` | Target architecture compiled for this shader (`.spirv32` or `.spirv64`). |
 | `.spirv` | `ptr 'Constant slice U32` | 4-byte-aligned compiled SPIR-V 1.6 words ready for Vulkan or WebGPU translation. |
 | `.stages` | `ptr 'Constant slice StageDesc` | Entry-point stage descriptors declared by this shader. |
 | `.bindings` | `ptr 'Constant slice BindingDesc` | Descriptor set/binding declarations reflected from this shader. |
 | `.push_constant` | `opt PushConstantDesc` | Optional push-constant block metadata, or `null` when no push constants are declared. |
-| `.manifest_json` | `ptr 'Constant slice U8` | Compact `.tess-spv.json` reflection manifest matching `spirv`. |
+| `.manifest_json` | `str 'Constant` | Compact `.tess-spv.json` reflection manifest matching `spirv`. |
 | `.spv_hash` | `U64` | Deterministic 64-bit Wyhash over the shader interface and layout hashes. |
 
 ### `ShaderStage`
@@ -216,7 +216,7 @@ Reflected metadata for one shader entry point.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.name` | `ptr 'Constant slice U8` | Exported entry-point symbol name. |
+| `.name` | `str 'Constant` | Exported entry-point symbol name. |
 | `.stage` | `ShaderStage` | Pipeline stage of the entry point. |
 | `.workgroup_size` | `array 3 U32` | Compute workgroup dimensions `(X, Y, Z)` (defaults to `[1, 1, 1]` for non-compute stages). |
 

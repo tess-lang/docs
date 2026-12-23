@@ -76,7 +76,7 @@ Algebraic effect performed by `HookRegistry` when dispatching a guest-implemente
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `callGuest` | `fun U32, ptr Self slice U8, HookPhase, U32, ptr Self slice U8, ptr Self slice U8, ptr Self slice U8 -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self]` | Invoke guest hook `export_name` on `guest_id` for `phase`, writing result bytes into `out_buf`. |
+| `callGuest` | `fun U32, str Self, HookPhase, U32, str Self, str Self, str Self -> U32 with [/ctrl/Err, /mem/Read Self, /mem/Write Self]` | Invoke guest hook `export_name` on `guest_id` for `phase`, writing result bytes into `out_buf`. |
 
 ### `HookNext`
 
@@ -91,7 +91,7 @@ Lowers on `wasm32` to the Wasm import `("tess.hook", "next")` with signature `(i
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `next` | `fun U32, $R: Region, ptr R slice U8, ptr R slice U8 -> U32 with [/mem/Read R, /mem/Write R]` | Invoke the next `around` interceptor (or base handler) for `chain_token`, passing `in_bytes` and writing the result payload into `out_buf`, returning the number of output bytes written. |
+| `next` | `fun U32, $R: Region, str R, str R -> U32 with [/mem/Read R, /mem/Write R]` | Invoke the next `around` interceptor (or base handler) for `chain_token`, passing `in_bytes` and writing the result payload into `out_buf`, returning the number of output bytes written. |
 
 ## Types
 
@@ -125,18 +125,18 @@ Parsed `.tess-abi.json` (Schema v1 or v2) or embedded `tess.abi` custom section 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (AbiManifest R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all heap buffers owned by this manifest. |
-| `parse` | `fun $Rb: Region, json_bytes: ptr Rb slice U8 -> AbiManifest R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rb, Alloc R]` | Parse a `.tess-abi.json` (Schema v1 or v2) JSON byte slice into an `AbiManifest R`. |
-| `parseFromWasm` | `fun $Rw: Region, wasm_bytes: ptr Rw slice U8 -> opt (AbiManifest R) with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, Alloc R]` | Extract and parse the embedded `tess.abi` custom section from a `.wasm` binary, or return `null` if absent. |
-| `parseFromWasmOrJson` | `fun $Rw: Region, wasm_bytes: ptr Rw slice U8, $Rj: Region, sidecar_json: opt ptr Rj slice U8 -> AbiManifest R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, /mem/Read Rj, Alloc R]` | Parse from an explicit sidecar JSON slice when non-empty, falling back to the embedded `tess.abi` section. |
-| `hasExport` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: ptr Rn slice U8 -> Bool with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Return `true` when the guest exports a function named `name`. |
-| `findExport` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: ptr Rn slice U8 -> opt ptr R (ExportFuncInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up an exported function descriptor by `name`. |
-| `findImportFunc` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8 -> opt ptr R (ImportFuncInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Look up an imported function descriptor by `(mod_name, sym_name)`. |
-| `findType` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: ptr Rn slice U8 -> opt ptr R (TypeInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a reachable composite type descriptor by `name`. |
-| `findImportedMemory` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8 -> opt ptr R (ImportedMemoryInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Look up an imported linear memory descriptor by `(mod_name, sym_name)`. |
-| `findCapability` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Ra: Region, abi_name: ptr Ra slice U8 -> opt ptr R (CapabilityInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Look up a Schema v2 boundary capability descriptor by `abi_name`. |
-| `hasCapability` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Ra: Region, abi_name: ptr Ra slice U8 -> Bool with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Return `true` when the guest declares capability `abi_name`. |
-| `loadHookName` | `fun $Rs: Region, self: ptr Rs (AbiManifest R) -> opt ptr 'Constant slice U8 with [/mem/Read Rs]` | Return the standardized initial load hook export name (`"on_load"`, else compat `"on_init"`, else `null`). |
-| `reloadHookName` | `fun $Rs: Region, self: ptr Rs (AbiManifest R) -> opt ptr 'Constant slice U8 with [/mem/Read Rs]` | Return the standardized reload hook export name (`"on_reload"`, else `"on_load"`, else `"on_init"`, else `null`). |
+| `parse` | `fun $Rb: Region, json_bytes: str Rb -> AbiManifest R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rb, Alloc R]` | Parse a `.tess-abi.json` (Schema v1 or v2) JSON byte slice into an `AbiManifest R`. |
+| `parseFromWasm` | `fun $Rw: Region, wasm_bytes: str Rw -> opt (AbiManifest R) with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, Alloc R]` | Extract and parse the embedded `tess.abi` custom section from a `.wasm` binary, or return `null` if absent. |
+| `parseFromWasmOrJson` | `fun $Rw: Region, wasm_bytes: str Rw, $Rj: Region, sidecar_json: opt str Rj -> AbiManifest R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, /mem/Read Rj, Alloc R]` | Parse from an explicit sidecar JSON slice when non-empty, falling back to the embedded `tess.abi` section. |
+| `hasExport` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: str Rn -> Bool with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Return `true` when the guest exports a function named `name`. |
+| `findExport` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: str Rn -> opt ptr R (ExportFuncInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up an exported function descriptor by `name`. |
+| `findImportFunc` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry -> opt ptr R (ImportFuncInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Look up an imported function descriptor by `(mod_name, sym_name)`. |
+| `findType` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rn: Region, name: str Rn -> opt ptr R (TypeInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a reachable composite type descriptor by `name`. |
+| `findImportedMemory` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry -> opt ptr R (ImportedMemoryInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Look up an imported linear memory descriptor by `(mod_name, sym_name)`. |
+| `findCapability` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Ra: Region, abi_name: str Ra -> opt ptr R (CapabilityInfo R) with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Look up a Schema v2 boundary capability descriptor by `abi_name`. |
+| `hasCapability` | `fun $Rs: Region, self: ptr Rs (AbiManifest R), $Ra: Region, abi_name: str Ra -> Bool with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Return `true` when the guest declares capability `abi_name`. |
+| `loadHookName` | `fun $Rs: Region, self: ptr Rs (AbiManifest R) -> opt str 'Constant with [/mem/Read Rs]` | Return the standardized initial load hook export name (`"on_load"`, else compat `"on_init"`, else `null`). |
+| `reloadHookName` | `fun $Rs: Region, self: ptr Rs (AbiManifest R) -> opt str 'Constant with [/mem/Read Rs]` | Return the standardized reload hook export name (`"on_reload"`, else `"on_load"`, else `"on_init"`, else `null`). |
 
 ### `BaseRawFn`
 
@@ -271,11 +271,11 @@ Zero-copy view of one inline shader entry decoded from a `tess.shaders` (`TSSH` 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.name` | `ptr Rw slice U8` | Shader identifier name (UTF-8 slice referencing the Wasm binary). |
+| `.name` | `str Rw` | Shader identifier name (UTF-8 slice referencing the Wasm binary). |
 | `.target` | `U32` | Target architecture code (`0` = `spirv32`, `1` = `spirv64`). |
 | `.spv_hash` | `U64` | Deterministic 64-bit reflection hash matching `.tess-spv.json`'s `spv_hash`. |
-| `.manifest_json` | `ptr Rw slice U8` | Compact `.tess-spv.json` reflection manifest slice referencing the Wasm binary. |
-| `.spv_bytes` | `ptr Rw slice U8` | Raw little-endian SPIR-V 1.6 bytes (length is a multiple of 4). |
+| `.manifest_json` | `str Rw` | Compact `.tess-spv.json` reflection manifest slice referencing the Wasm binary. |
+| `.spv_bytes` | `str Rw` | Raw little-endian SPIR-V 1.6 bytes (length is a multiple of 4). |
 
 ### `ExportFuncInfo`
 
@@ -392,14 +392,14 @@ Typed handle for a named Hook Chain point with portable input type `In` and outp
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `define` | `fun $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Rn: Region, name: ptr Rn slice U8 -> HookPoint In Out with [/ctrl/Err, /mem/Read Rn, /mem/Write Rr, /mem/Read Rr, /mem/Read R, /mem/Write R, Alloc R]` | Define (or look up) this typed hook point in `reg` under `name`. |
+| `define` | `fun $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Rn: Region, name: str Rn -> HookPoint In Out with [/ctrl/Err, /mem/Read Rn, /mem/Write Rr, /mem/Read Rr, /mem/Read R, /mem/Write R, Alloc R]` | Define (or look up) this typed hook point in `reg` under `name`. |
 | `addBefore` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In -> In with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `before` interceptor `(In -> In)`. |
 | `addBeforeCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In -> In with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `before` interceptor `(ptr R Ctx, In -> In)`. |
 | `addAround` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun U32, In -> Out with [/ctrl/Err, HookNext]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `around` interceptor `(chain_token: U32, In -> Out with [HookNext])`. |
 | `addAroundCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, U32, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, HookNext, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `around` interceptor `(ptr R Ctx, chain_token: U32, In -> Out with [HookNext])`. |
 | `addAfter` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, f: ptr 'Constant (fun In, Out -> Out with [/ctrl/Err]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateless native `after` interceptor `(In, Out -> Out)`. |
 | `addAfterCtx` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, dep_rank: I32, priority: I32, $Ctx: Type, ctx: ptr R Ctx, f: ptr 'Constant (fun ptr R Ctx, In, Out -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Register a stateful native `after` interceptor `(ptr R Ctx, In, Out -> Out)`. |
-| `addGuest` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: ptr Rn slice U8 -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook export on this point for `phase`. |
+| `addGuest` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: str Rn -> HookHandle with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook export on this point for `phase`. |
 | `invokeWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with an ambient `GuestHookDispatch R` handler. |
 | `invokeCtxWithDispatch` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), $Ctx: Type, ctx: ptr R Ctx, base_fn: ptr 'Constant (fun ptr R Ctx, In -> Out with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R, GuestHookDispatch R]` | Execute this typed Hook Chain with a stateful base handler and an ambient `GuestHookDispatch R` handler. |
 | `invoke` | `fun self: HookPoint In Out, $Rr: Region, $R: Region, reg: ptr Rr (HookRegistry R), base_fn: ptr 'Constant (fun In -> Out with [/ctrl/Err]), input: In -> Out with [/ctrl/Err, /mem/Read Rr, /mem/Read R, /mem/Write Rr, /mem/Write R, Alloc R]` | Execute this typed Hook Chain for native-only hooks (fails if any `.guest` hook is attached). |
@@ -447,17 +447,17 @@ and `after` interceptors ordered by `(dep_rank, priority, reg_seq)` with owner-s
 | --- | --- | --- |
 | `init` | `fun -> HookRegistry R` | Initialize an empty hook registry. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (HookRegistry R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all hook points, registered entries (invoking owned context destructors), and active frames. |
-| `definePoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: ptr Rn slice U8, in_size: U32, out_size: U32 -> HookPointId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rn, Alloc R]` | Define (or look up an existing) named hook point with raw byte payload sizes `in_size` and `out_size`. |
-| `findPoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: ptr Rn slice U8 -> opt HookPointId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a defined hook point ID by name, or `null`. |
-| `registerNative` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, cb: ptr 'Constant (fun opt ptr R Opaque, U32, ptr R slice U8, ptr R slice U8, ptr R slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, HookNext]), user_ctx: opt ptr R Opaque, drop_fn: opt ptr 'Constant (fun ptr R Opaque -> () with [/mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Register a raw native hook callback on `point_id` with explicit `(dep_rank, priority)` ordering. |
-| `registerGuest` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: ptr Rn slice U8 -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook (dispatched via `GuestHookDispatch R`) on `point_id`. |
+| `definePoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: str Rn, in_size: U32, out_size: U32 -> HookPointId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rn, Alloc R]` | Define (or look up an existing) named hook point with raw byte payload sizes `in_size` and `out_size`. |
+| `findPoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), $Rn: Region, name: str Rn -> opt HookPointId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a defined hook point ID by name, or `null`. |
+| `registerNative` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, cb: ptr 'Constant (fun opt ptr R Opaque, U32, str R, str R, str R -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, HookNext]), user_ctx: opt ptr R Opaque, drop_fn: opt ptr 'Constant (fun ptr R Opaque -> () with [/mem/Read R, /mem/Write R, Alloc R]) -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Register a raw native hook callback on `point_id` with explicit `(dep_rank, priority)` ordering. |
+| `registerGuest` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, owner_id: U32, phase: HookPhase, dep_rank: I32, priority: I32, guest_id: U32, $Rn: Region, export_name: str Rn -> HookHandle with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Rn]` | Register a guest-implemented hook (dispatched via `GuestHookDispatch R`) on `point_id`. |
 | `unregister` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), handle: HookHandle -> Bool with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Unregister a single hook by `handle`, returning `true` if found and removed. |
 | `removeOwner` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), owner_id: U32 -> USize with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Remove every hook registered under `owner_id`, returning the number of hooks detached. |
 | `countByOwner` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), owner_id: U32 -> USize with [/mem/Read R, /mem/Read Rs]` | Return the number of hooks currently registered for `owner_id`. |
 | `countForPoint` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId -> USize with [/mem/Read R, /mem/Read Rs]` | Return the number of hooks currently registered on `point_id`. |
-| `stepAround` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), chain_token: U32, in_bytes: ptr R slice U8, out_buf: ptr R slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, GuestHookDispatch R]` | Advance the active `around` chain identified by `chain_token` (invoking the next `around` interceptor or the base handler at the end of the chain). Host bridges call this directly from their `"tess.hook"/"next"` Wasm callback. |
-| `invokeRawWithDispatch` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, base_fn: ptr 'Constant (fun opt ptr R Opaque, ptr R slice U8, ptr R slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), base_ctx: opt ptr R Opaque, $Ri: Region, in_bytes: ptr Ri slice U8, $Ro: Region, out_buf: ptr Ro slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Ri, /mem/Read Ro, GuestHookDispatch R, /mem/Write Ro]` | Execute the full raw Hook Chain (`before` -> nested `around` -> `base` -> `after`) for `point_id` using an ambient `GuestHookDispatch R` handler. |
-| `invokeRaw` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, base_fn: ptr 'Constant (fun opt ptr R Opaque, ptr R slice U8, ptr R slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), base_ctx: opt ptr R Opaque, $Ri: Region, in_bytes: ptr Ri slice U8, $Ro: Region, out_buf: ptr Ro slice U8 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Ri, /mem/Read Ro, /mem/Write Ro]` | Execute the raw Hook Chain for native-only hooks (fails if a `.guest` hook is encountered). |
+| `stepAround` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), chain_token: U32, in_bytes: str R, out_buf: str R -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, GuestHookDispatch R]` | Advance the active `around` chain identified by `chain_token` (invoking the next `around` interceptor or the base handler at the end of the chain). Host bridges call this directly from their `"tess.hook"/"next"` Wasm callback. |
+| `invokeRawWithDispatch` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, base_fn: ptr 'Constant (fun opt ptr R Opaque, str R, str R -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), base_ctx: opt ptr R Opaque, $Ri: Region, in_bytes: str Ri, $Ro: Region, out_buf: str Ro -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Ri, /mem/Read Ro, GuestHookDispatch R, /mem/Write Ro]` | Execute the full raw Hook Chain (`before` -> nested `around` -> `base` -> `after`) for `point_id` using an ambient `GuestHookDispatch R` handler. |
+| `invokeRaw` | `fun $Rs: Region, self: ptr Rs (HookRegistry R), point_id: HookPointId, base_fn: ptr 'Constant (fun opt ptr R Opaque, str R, str R -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]), base_ctx: opt ptr R Opaque, $Ri: Region, in_bytes: str Ri, $Ro: Region, out_buf: str Ro -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Ri, /mem/Read Ro, /mem/Write Ro]` | Execute the raw Hook Chain for native-only hooks (fails if a `.guest` hook is encountered). |
 
 ### `ImportFuncInfo`
 
@@ -621,19 +621,19 @@ Pure-Tess declarative capability, memory, signature, and type layout policy spec
 | --- | --- | --- |
 | `init` | `fun -> PolicySpec R` | Create an empty default-deny policy specification. |
 | `deinit` | `fun $Rs: Region, self: ptr Rs (PolicySpec R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all memory owned by this policy specification. |
-| `findCapRule` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8 -> opt ptr R (CapRule R) with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Find an existing capability rule for `abi_name`, or `null`. |
-| `setCapPolicy` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8, policy: CapPolicy, $Rr: Region, reason: ptr Rr slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R, /mem/Read Rr]` | Set or replace the `CapPolicy` rule for capability `abi_name`. |
-| `allowCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.allow`. |
-| `denyCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8, $Rr: Region, reason: ptr Rr slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R, /mem/Read Rr]` | Mark capability `abi_name` as `.deny` with diagnostic `reason`. |
-| `mockCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.mock`. |
-| `attenuateCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: ptr Ra slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.attenuate`. |
-| `findMemRule` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8 -> opt ptr R (MemRule R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Find a memory rule for `(mod_name, sym_name)`, or `null`. |
-| `allowMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8, max_access: MemAccess, max_pages: opt U32 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry]` | Allow imported memory `(mod_name, sym_name)` up to `max_access` and optional `max_pages`. |
-| `attenuateMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8, max_access: MemAccess -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry]` | Attenuate an imported memory `(mod_name, sym_name)` to a narrower `max_access` mode (such as `.read`). |
-| `denyMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8, $Rr: Region, reason: ptr Rr slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry, /mem/Read Rr]` | Deny an imported memory `(mod_name, sym_name)` with diagnostic `reason`. |
-| `registerFuncSig` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8, $Rp: Region, wasm_params: ptr Rp slice ValType, $Rr: Region, wasm_results: ptr Rr slice ValType -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry, /mem/Read Rp, /mem/Read Rr]` | Record a host-provided function import `(mod_name, sym_name)` and its Wasm signature. |
-| `findFuncSig` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: ptr Rm slice U8, $Ry: Region, sym_name: ptr Ry slice U8 -> opt ptr R (FuncSigSpec R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Find a registered host function signature by `(mod_name, sym_name)`, or `null`. |
-| `expectTypeHash` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rn: Region, name: ptr Rn slice U8, layout_hash: U64, size_bytes: U64, align_bytes: U64, check_size_align: Bool -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rn, Alloc R]` | Require that if the manifest mentions composite type `name`, its `layout_hash` (and optional size/align) matches. |
+| `findCapRule` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra -> opt ptr R (CapRule R) with [/mem/Read R, /mem/Read Rs, /mem/Read Ra]` | Find an existing capability rule for `abi_name`, or `null`. |
+| `setCapPolicy` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra, policy: CapPolicy, $Rr: Region, reason: str Rr -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R, /mem/Read Rr]` | Set or replace the `CapPolicy` rule for capability `abi_name`. |
+| `allowCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.allow`. |
+| `denyCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra, $Rr: Region, reason: str Rr -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R, /mem/Read Rr]` | Mark capability `abi_name` as `.deny` with diagnostic `reason`. |
+| `mockCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.mock`. |
+| `attenuateCap` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Ra: Region, abi_name: str Ra -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Ra, Alloc R]` | Mark capability `abi_name` as `.attenuate`. |
+| `findMemRule` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry -> opt ptr R (MemRule R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Find a memory rule for `(mod_name, sym_name)`, or `null`. |
+| `allowMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry, max_access: MemAccess, max_pages: opt U32 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry]` | Allow imported memory `(mod_name, sym_name)` up to `max_access` and optional `max_pages`. |
+| `attenuateMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry, max_access: MemAccess -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry]` | Attenuate an imported memory `(mod_name, sym_name)` to a narrower `max_access` mode (such as `.read`). |
+| `denyMemory` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry, $Rr: Region, reason: str Rr -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry, /mem/Read Rr]` | Deny an imported memory `(mod_name, sym_name)` with diagnostic `reason`. |
+| `registerFuncSig` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry, $Rp: Region, wasm_params: ptr Rp slice ValType, $Rr: Region, wasm_results: ptr Rr slice ValType -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rm, Alloc R, /mem/Read Ry, /mem/Read Rp, /mem/Read Rr]` | Record a host-provided function import `(mod_name, sym_name)` and its Wasm signature. |
+| `findFuncSig` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rm: Region, mod_name: str Rm, $Ry: Region, sym_name: str Ry -> opt ptr R (FuncSigSpec R) with [/mem/Read R, /mem/Read Rs, /mem/Read Rm, /mem/Read Ry]` | Find a registered host function signature by `(mod_name, sym_name)`, or `null`. |
+| `expectTypeHash` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), $Rn: Region, name: str Rn, layout_hash: U64, size_bytes: U64, align_bytes: U64, check_size_align: Bool -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, /mem/Read Rn, Alloc R]` | Require that if the manifest mentions composite type `name`, its `layout_hash` (and optional size/align) matches. |
 | `expectType` | `fun $Rs: Region, self: ptr Rs (PolicySpec R), T: Type -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Require layout compatibility with compile-time portable type `T` using `/refl/layoutHash`. |
 
 ### `TypeExpectation`
@@ -769,7 +769,7 @@ Collection of validation issues produced by `validateManifest` or `validateReloa
 | `isOk` | `fun $Rs: Region, self: ptr Rs (ValidationReport R) -> Bool with [/mem/Read Rs]` | Return `true` when zero validation issues were recorded. |
 | `errorCount` | `fun $Rs: Region, self: ptr Rs (ValidationReport R) -> USize with [/mem/Read Rs]` | Return the total number of validation issues recorded. |
 | `hasKind` | `fun $Rs: Region, self: ptr Rs (ValidationReport R), kind: ValidationIssueKind -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when at least one recorded issue matches `kind`. |
-| `addIssue` | `fun $Rs: Region, self: ptr Rs (ValidationReport R), kind: ValidationIssueKind, $Rsub: Region, subject: ptr Rsub slice U8, $Rdet: Region, detail: ptr Rdet slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rsub, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Rdet]` | Append a new validation issue to this report. |
+| `addIssue` | `fun $Rs: Region, self: ptr Rs (ValidationReport R), kind: ValidationIssueKind, $Rsub: Region, subject: str Rsub, $Rdet: Region, detail: str Rdet -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rsub, /mem/Write Rs, /mem/Read Rs, Alloc R, /mem/Read Rdet]` | Append a new validation issue to this report. |
 | `formatInto` | `fun $Rs: Region, self: ptr Rs (ValidationReport R), $Ro: Region, $Ra: Region, out: ptr Ro (ArrayList Ra U8) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Ra, /mem/Read Rs, /mem/Read Ro, /mem/Write Ro, /mem/Write Ra, Alloc Ra]` | Format all recorded issues as newline-separated human-readable lines into `out`. |
 | `requireOk` | `fun $Rs: Region, self: ptr Rs (ValidationReport R) -> () with [/ctrl/Err, /mem/Read Rs]` | Unwind with `/ctrl/Err` (`'ValidationFailed`) when this report contains any issues. |
 
@@ -787,7 +787,7 @@ Typed convenience wrapper around `HookNext.next` for portable fixed-size value t
 ### `capPolicyName`
 
 ```tess
-capPolicyName : fun p: CapPolicy -> ptr 'Constant slice U8
+capPolicyName : fun p: CapPolicy -> str 'Constant
 ```
 
 Return the canonical string name of a `CapPolicy`.
@@ -819,7 +819,7 @@ Return `true` when every permission in `a` is permitted by `limit`.
 ### `memAccessName`
 
 ```tess
-memAccessName : fun a: MemAccess -> ptr 'Constant slice U8
+memAccessName : fun a: MemAccess -> str 'Constant
 ```
 
 Return the canonical JSON string name for a `MemAccess` mode.
@@ -827,8 +827,7 @@ Return the canonical JSON string name for a `MemAccess` mode.
 ### `parseMemAccess`
 
 ```tess
-parseMemAccess : fun $Rs: Region, s: ptr Rs slice U8 -> MemAccess
-    with [/mem/Read Rs]
+parseMemAccess : fun $Rs: Region, s: str Rs -> MemAccess with [/mem/Read Rs]
 ```
 
 Parse an access mode string (`"none"`, `"read"`, `"write"`, or `"read_write"`).
@@ -839,8 +838,8 @@ Parse an access mode string (`"none"`, `"read"`, `"write"`, or `"read_write"`).
 parseShadersFromWasm : fun
     R: Region
     $Rw: Region
-    wasm_bytes: ptr Rw slice U8
--> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
+    wasm_bytes: str Rw
+-> ArrayList R struct { .name: str Rw, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: str Rw, .spv_bytes: str Rw }
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rw, Alloc R]
 ```
 
@@ -852,8 +851,8 @@ Extract and decode all inline shaders embedded in a `.wasm` binary's `tess.shade
 parseShadersSection : fun
     R: Region
     $Rw: Region
-    sec_bytes: ptr Rw slice U8
--> ArrayList R struct { .name: ptr Rw slice U8, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: ptr Rw slice U8, .spv_bytes: ptr Rw slice U8 }
+    sec_bytes: str Rw
+-> ArrayList R struct { .name: str Rw, .target: U32 = 0, .spv_hash: U64 = 0, .manifest_json: str Rw, .spv_bytes: str Rw }
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read Rw, Alloc R]
 ```
 
@@ -862,8 +861,7 @@ Decode all inline shader entries from a `tess.shaders` (`TSSH` v1) custom sectio
 ### `parseValType`
 
 ```tess
-parseValType : fun $Rs: Region, s: ptr Rs slice U8 -> ValType
-    with [/mem/Read Rs]
+parseValType : fun $Rs: Region, s: str Rs -> ValType with [/mem/Read Rs]
 ```
 
 Parse a WebAssembly value type name (`"i32"`, `"i64"`, `"f32"`, `"f64"`, `"v128"`, `"exnref"`).
@@ -871,10 +869,7 @@ Parse a WebAssembly value type name (`"i32"`, `"i64"`, `"f32"`, `"f64"`, `"v128"
 ### `readAbiSection`
 
 ```tess
-readAbiSection : fun
-    $Rw: Region
-    wasm_bytes: ptr Rw slice U8
--> opt ptr Rw slice U8
+readAbiSection : fun $Rw: Region, wasm_bytes: str Rw -> opt str Rw
     with [/mem/Read Rw]
 ```
 
@@ -885,10 +880,10 @@ Locate and return the embedded `tess.abi` custom section JSON bytes inside a `.w
 ```tess
 readCustomSection : fun
     $Rw: Region
-    wasm_bytes: ptr Rw slice U8
+    wasm_bytes: str Rw
     $Rn: Region
-    section_name: ptr Rn slice U8
--> opt ptr Rw slice U8
+    section_name: str Rn
+-> opt str Rw
     with [/mem/Read Rw, /mem/Read Rn]
 ```
 
@@ -898,10 +893,7 @@ returning a zero-copy slice of its raw payload bytes (excluding the section name
 ### `readModSection`
 
 ```tess
-readModSection : fun
-    $Rw: Region
-    wasm_bytes: ptr Rw slice U8
--> opt ptr Rw slice U8
+readModSection : fun $Rw: Region, wasm_bytes: str Rw -> opt str Rw
     with [/mem/Read Rw]
 ```
 
@@ -910,10 +902,7 @@ Locate and return the embedded `tess.mod` custom section JSON bytes inside a `.w
 ### `readShadersSection`
 
 ```tess
-readShadersSection : fun
-    $Rw: Region
-    wasm_bytes: ptr Rw slice U8
--> opt ptr Rw slice U8
+readShadersSection : fun $Rw: Region, wasm_bytes: str Rw -> opt str Rw
     with [/mem/Read Rw]
 ```
 
@@ -930,7 +919,7 @@ Convert a `TessValKind` byte (`0=i32, 1=i64, 2=f32, 3=f64`) back into `ValType`.
 ### `valTypeName`
 
 ```tess
-valTypeName : fun vt: ValType -> ptr 'Constant slice U8
+valTypeName : fun vt: ValType -> str 'Constant
 ```
 
 Return the canonical ABI string name for a `ValType`.
@@ -999,7 +988,7 @@ persistent imported memories or shared composite type layouts.
 ### `validationIssueKindName`
 
 ```tess
-validationIssueKindName : fun k: ValidationIssueKind -> ptr 'Constant slice U8
+validationIssueKindName : fun k: ValidationIssueKind -> str 'Constant
 ```
 
 Return a short canonical identifier string for a `ValidationIssueKind`.

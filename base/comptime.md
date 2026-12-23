@@ -23,7 +23,7 @@ Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`).
 ### `SourceLoc`
 
 ```tess
-SourceLoc = struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+SourceLoc = struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
 ```
 
 Compile-time source location descriptor (`file`, `module`, `fn_name`, `line`, `column`, `byte_offset`).
@@ -32,9 +32,9 @@ Compile-time source location descriptor (`file`, `module`, `fn_name`, `line`, `c
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.file` | `ptr 'Constant slice U8` | Source file path where the call site appears. |
-| `.module` | `ptr 'Constant slice U8` | Module path containing the call site. |
-| `.fn_name` | `ptr 'Constant slice U8` | Enclosing function name (empty at module top level). |
+| `.file` | `str 'Constant` | Source file path where the call site appears. |
+| `.module` | `str 'Constant` | Module path containing the call site. |
+| `.fn_name` | `str 'Constant` | Enclosing function name (empty at module top level). |
 | `.line` | `U32` | 1-based line number of the call site. |
 | `.column` | `U32` | 1-based byte column of the call site. |
 | `.byte_offset` | `U32` | 0-based byte offset of the call site within the source file. |
@@ -135,8 +135,8 @@ Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestandi
 
 ```tess
 srcLoc : fun
-    $a: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
--> struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    $a: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
+-> struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
 ```
 
 Returns the compile-time `SourceLoc` of the call site (also synthesized automatically for any `infer loc: /comptime/SourceLoc` parameter).

@@ -75,37 +75,37 @@ Runtime context passed to every step callback (`TaskFn R`) and accessible from `
 | --- | --- | --- |
 | `initFromEnv` | `fun -> BuildCtx R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `BuildCtx R` from the `TESS_BUILD_*` environment variables and CLI args. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Free all owned strings, options, and passthrough arguments held by this context. |
-| `rootDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the project root directory slice. |
-| `outDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the configured artifact output directory slice. |
-| `cacheDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the build cache directory slice. |
-| `compiler` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the path to the active `tess` compiler executable. |
-| `stdlibRoot` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the active `--stdlib-root` override (or empty slice when unset). |
-| `stepName` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R2]` | Return the requested CLI step name (defaults to `"default"`). |
-| `mode` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr R slice U8 with [/mem/Read R, /mem/Read R2]` | Return the active build mode (`-Dmode=...` overrides `--mode`). |
+| `rootDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the project root directory slice. |
+| `outDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the configured artifact output directory slice. |
+| `cacheDir` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the build cache directory slice. |
+| `compiler` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the path to the active `tess` compiler executable. |
+| `stdlibRoot` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the active `--stdlib-root` override (or empty slice when unset). |
+| `stepName` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R2]` | Return the requested CLI step name (defaults to `"default"`). |
+| `mode` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str R with [/mem/Read R, /mem/Read R2]` | Return the active build mode (`-Dmode=...` overrides `--mode`). |
 | `isVerbose` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> Bool with [/mem/Read R2]` | Return `true` when verbose output was requested. |
 | `hostOs` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> HostOs with [Build, /mem/Read R2]` | Return the host operating system. |
 | `hostArch` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> HostArch with [Build, /mem/Read R2]` | Return the host CPU architecture. |
-| `cppStdLib` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr 'Constant slice U8 with [Build, /mem/Read R2]` | Return the platform C++ standard library link name (`"c++"` on macOS, `"stdc++"` elsewhere). |
-| `resolveCc` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr 'Constant slice U8 with [Build, /mem/Read R2]` | Resolve the C compiler executable from `$CC` (defaults to `"cc"`). |
-| `resolveCxx` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr 'Constant slice U8 with [Build, /mem/Read R2]` | Resolve the C++ compiler executable from `$CXX` (defaults to `"c++"`). |
-| `resolveAr` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> ptr 'Constant slice U8 with [Build, /mem/Read R2]` | Resolve the static archiver executable from `$AR` (defaults to `"ar"`). |
-| `option` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: ptr Rk slice U8 -> opt ptr R slice U8 with [/mem/Read R, /mem/Read R2, /mem/Read Rk]` | Query a `-Dkey=value` build option, returning the last matching value if repeated. |
-| `optionOr` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: ptr Rk slice U8, $Rf: Region, fallback: ptr Rf slice U8 -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rk, Alloc R, /mem/Read Rf]` | Query a `-Dkey=value` build option as an owned string, falling back to `fallback`. |
-| `optionBool` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: ptr Rk slice U8, default_val: Bool -> Bool with [/mem/Read R, /mem/Read R2, /mem/Read Rk]` | Query a boolean `-Dkey[=true\|false\|1\|0]` build option. |
+| `cppStdLib` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str 'Constant with [Build, /mem/Read R2]` | Return the platform C++ standard library link name (`"c++"` on macOS, `"stdc++"` elsewhere). |
+| `resolveCc` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str 'Constant with [Build, /mem/Read R2]` | Resolve the C compiler executable from `$CC` (defaults to `"cc"`). |
+| `resolveCxx` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str 'Constant with [Build, /mem/Read R2]` | Resolve the C++ compiler executable from `$CXX` (defaults to `"c++"`). |
+| `resolveAr` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> str 'Constant with [Build, /mem/Read R2]` | Resolve the static archiver executable from `$AR` (defaults to `"ar"`). |
+| `option` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: str Rk -> opt str R with [/mem/Read R, /mem/Read R2, /mem/Read Rk]` | Query a `-Dkey=value` build option, returning the last matching value if repeated. |
+| `optionOr` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: str Rk, $Rf: Region, fallback: str Rf -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rk, Alloc R, /mem/Read Rf]` | Query a `-Dkey=value` build option as an owned string, falling back to `fallback`. |
+| `optionBool` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rk: Region, key: str Rk, default_val: Bool -> Bool with [/mem/Read R, /mem/Read R2, /mem/Read Rk]` | Query a boolean `-Dkey[=true\|false\|1\|0]` build option. |
 | `passthroughCount` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> USize with [/mem/Read R2]` | Return the number of passthrough CLI arguments forwarded after `--`. |
-| `passthroughArg` | `fun $R2: Region, self: ptr R2 (BuildCtx R), idx: USize -> ptr R slice U8 with [/mem/Read R, /mem/Read R2]` | Return the `idx`-th passthrough CLI argument forwarded after `--`. |
-| `path` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, rel: ptr Rp slice U8 -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Resolve a path relative to the project root directory. |
-| `outPath` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, rel: ptr Rp slice U8 -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Resolve a path relative to the configured `out_dir`. |
-| `log` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rm: Region, msg: ptr Rm slice U8 -> () with [Build, /mem/Read R2, /mem/Read Rm]` | Print a formatted build progress line (`==> <msg>`) to stdout. |
-| `isStaleOne` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Ro: Region, out_path: ptr Ro slice U8, $Ri: Region, $Rs: Region, inputs: ptr Ri slice ptr Rs slice U8 -> Bool with [/mem/Read R2, /mem/Read Ro, FsRead R, /mem/Read Ri, /mem/Read Rs]` | Return `true` if `out_path` does not exist or any path in `inputs` is newer than `out_path`. |
-| `writeFileIfChanged` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, path: ptr Rp slice U8, $Rd: Region, data: ptr Rd slice U8 -> Bool with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R, FsRead R, FsWrite R, /mem/Read Rd]` | Write `data` to `path` only if missing or changed, returning `true` when written. |
-| `hasTool` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, prog: ptr Rp slice U8 -> Bool with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Return `true` if `prog` is available on `PATH` (`where.exe` on Windows, `which` on Unix). |
+| `passthroughArg` | `fun $R2: Region, self: ptr R2 (BuildCtx R), idx: USize -> str R with [/mem/Read R, /mem/Read R2]` | Return the `idx`-th passthrough CLI argument forwarded after `--`. |
+| `path` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, rel: str Rp -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Resolve a path relative to the project root directory. |
+| `outPath` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, rel: str Rp -> ArrayList R U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Resolve a path relative to the configured `out_dir`. |
+| `log` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rm: Region, msg: str Rm -> () with [Build, /mem/Read R2, /mem/Read Rm]` | Print a formatted build progress line (`==> <msg>`) to stdout. |
+| `isStaleOne` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Ro: Region, out_path: str Ro, $Ri: Region, $Rs: Region, inputs: ptr Ri slice str Rs -> Bool with [/mem/Read R2, /mem/Read Ro, FsRead R, /mem/Read Ri, /mem/Read Rs]` | Return `true` if `out_path` does not exist or any path in `inputs` is newer than `out_path`. |
+| `writeFileIfChanged` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, path: str Rp, $Rd: Region, data: str Rd -> Bool with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R, FsRead R, FsWrite R, /mem/Read Rd]` | Write `data` to `path` only if missing or changed, returning `true` when written. |
+| `hasTool` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rp: Region, prog: str Rp -> Bool with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rp, Alloc R]` | Return `true` if `prog` is available on `PATH` (`where.exe` on Windows, `which` on Unix). |
 | `tessCmd` | `fun $R2: Region, self: ptr R2 (BuildCtx R) -> Command R with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` | Create a `/process/Command R` initialized to the active `tess` compiler binary. |
 | `addStdlibFlag` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rc: Region, cmd: ptr Rc (Command R) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rc, Alloc R, /mem/Write Rc]` | Append `--stdlib-root <path>` to a `tess` command when `stdlib_root` is set. |
-| `runChecked` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rc: Region, cmd: ptr Rc (Command R), label: ptr 'Constant slice U8 -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read Rc]` | Run a command inheriting stdio and unwind `'BuildStepFailed` on non-zero exit. |
-| `buildCargoRelease` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rm: Region, manifest_path: ptr Rm slice U8, $Rt: Region, target_dir: ptr Rt slice U8, $Ro: Region, out_artifact: ptr Ro slice U8, $Rtg: Region, rust_target: opt ptr Rtg slice U8, $Ri: Region, $Rs: Region, watch_inputs: ptr Ri slice ptr Rs slice U8 -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rm, Alloc R, FsRead R, FsWrite R, /mem/Read Rt, /mem/Read Ro, Process R, /mem/Read Rtg, /mem/Read Ri, /mem/Read Rs]` | Build a Rust staticlib or Wasm artifact via `cargo build --release` when stale. |
-| `collectFilesWithExt` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rd: Region, dir: ptr Rd slice U8, $Re: Region, ext: ptr Re slice U8, $Ro: Region, out: ptr Ro (ArrayList R (ArrayList R U8)) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rd, Alloc R, /mem/Write Ro, FsRead R, /mem/Read Re, /mem/Read Ro]` | Recursively collect files matching suffix `ext` inside `dir` in sorted lexicographical order. |
-| `packAssets` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Ro: Region, out_path: ptr Ro slice U8, $Rr: Region, asset_root: opt ptr Rr slice U8, $Ri: Region, $Rs: Region, inputs: ptr Ri slice ptr Rs slice U8, $Rw: Region, $Rws: Region, watch_dirs: ptr Rw slice ptr Rws slice U8 -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Ro, Alloc R, FsRead R, FsWrite R, /mem/Read Rr, /mem/Read Ri, /mem/Read Rw, Process R, /mem/Read Rws, /mem/Read Rs]` | Pack declarative data files (`*.data.tess`/`*.asset.tess`) and raw assets into a `.tesspack` bundle when stale, invoking `tess pack`. |
+| `runChecked` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rc: Region, cmd: ptr Rc (Command R), label: str 'Constant -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Read R2, /mem/Read Rc]` | Run a command inheriting stdio and unwind `'BuildStepFailed` on non-zero exit. |
+| `buildCargoRelease` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rm: Region, manifest_path: str Rm, $Rt: Region, target_dir: str Rt, $Ro: Region, out_artifact: str Ro, $Rtg: Region, rust_target: opt str Rtg, $Ri: Region, $Rs: Region, watch_inputs: ptr Ri slice str Rs -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rm, Alloc R, FsRead R, FsWrite R, /mem/Read Rt, /mem/Read Ro, Process R, /mem/Read Rtg, /mem/Read Ri, /mem/Read Rs]` | Build a Rust staticlib or Wasm artifact via `cargo build --release` when stale. |
+| `collectFilesWithExt` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Rd: Region, dir: str Rd, $Re: Region, ext: str Re, $Ro: Region, out: ptr Ro (ArrayList R (ArrayList R U8)) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rd, Alloc R, /mem/Write Ro, FsRead R, /mem/Read Re, /mem/Read Ro]` | Recursively collect files matching suffix `ext` inside `dir` in sorted lexicographical order. |
+| `packAssets` | `fun $R2: Region, self: ptr R2 (BuildCtx R), $Ro: Region, out_path: str Ro, $Rr: Region, asset_root: opt str Rr, $Ri: Region, $Rs: Region, inputs: ptr Ri slice str Rs, $Rw: Region, $Rws: Region, watch_dirs: ptr Rw slice str Rws -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Ro, Alloc R, FsRead R, FsWrite R, /mem/Read Rr, /mem/Read Ri, /mem/Read Rw, Process R, /mem/Read Rws, /mem/Read Rs]` | Pack declarative data files (`*.data.tess`/`*.asset.tess`) and raw assets into a `.tesspack` bundle when stale, invoking `tess pack`. |
 
 ### `BuildEffects`
 
@@ -137,14 +137,14 @@ DAG build orchestrator passed to `public build = fun b: ptr $R (/build/Builder R
 | `initFromEnv` | `fun -> Builder R with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Initialize a `Builder R` from the `TESS_BUILD_*` environment variables. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (Builder R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Release all build steps and owned context buffers. |
 | `ctx` | `fun $R2: Region, self: ptr R2 (Builder R) -> ptr R2 (BuildCtx R)` | Return a pointer to the underlying `BuildCtx R`. |
-| `step` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, $Rd: Region, desc: ptr Rd slice U8 -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Declare or look up a top-level CLI step shown by `tess build --list-steps`. |
-| `addTask` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, erase fn_cb: (fun ptr R (BuildCtx R) -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]) -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R]` | Register an internal task step hidden from `--list-steps`. |
-| `addNamedTask` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, $Rd: Region, desc: ptr Rd slice U8, erase fn_cb: (fun ptr R (BuildCtx R) -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]) -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Register a top-level named CLI step backed directly by a `TaskFn R`. |
-| `addAssetPack` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, $Rd: Region, desc: ptr Rd slice U8, $Ro: Region, out_rel: ptr Ro slice U8, $Rr: Region, root_rel: ptr Rr slice U8, $Ri: Region, $Rs: Region, inputs: ptr Ri slice ptr Rs slice U8 -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd, /mem/Read Ro, /mem/Read Rr, /mem/Read Ri, /mem/Read Rs]` | Register a named build step that compiles declarative data files and raw assets into a `.tesspack` bundle. `out_rel` is resolved relative to `out_dir` (unless absolute); `root_rel` (when non-empty) strips that prefix from virtual paths. |
-| `addAssetPackInput` | `fun $R2: Region, self: ptr R2 (Builder R), sid: StepId, $Ri: Region, input_spec: ptr Ri slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Ri, /mem/Write R2, /mem/Read R2, Alloc R]` | Append an additional input file, directory, or `"vpath=path"` mapping to an asset pack step. |
-| `addAssetPackWatch` | `fun $R2: Region, self: ptr R2 (Builder R), sid: StepId, $Rw: Region, watch_dir: ptr Rw slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, /mem/Write R2, /mem/Read R2, Alloc R]` | Append an extra schema directory (containing `.tess` files) to watch for staleness on an asset pack step. |
+| `step` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: str Rn, $Rd: Region, desc: str Rd -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Declare or look up a top-level CLI step shown by `tess build --list-steps`. |
+| `addTask` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: str Rn, erase fn_cb: (fun ptr R (BuildCtx R) -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]) -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R]` | Register an internal task step hidden from `--list-steps`. |
+| `addNamedTask` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: str Rn, $Rd: Region, desc: str Rd, erase fn_cb: (fun ptr R (BuildCtx R) -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]) -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Register a top-level named CLI step backed directly by a `TaskFn R`. |
+| `addAssetPack` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: str Rn, $Rd: Region, desc: str Rd, $Ro: Region, out_rel: str Ro, $Rr: Region, root_rel: str Rr, $Ri: Region, $Rs: Region, inputs: ptr Ri slice str Rs -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd, /mem/Read Ro, /mem/Read Rr, /mem/Read Ri, /mem/Read Rs]` | Register a named build step that compiles declarative data files and raw assets into a `.tesspack` bundle. `out_rel` is resolved relative to `out_dir` (unless absolute); `root_rel` (when non-empty) strips that prefix from virtual paths. |
+| `addAssetPackInput` | `fun $R2: Region, self: ptr R2 (Builder R), sid: StepId, $Ri: Region, input_spec: str Ri -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Ri, /mem/Write R2, /mem/Read R2, Alloc R]` | Append an additional input file, directory, or `"vpath=path"` mapping to an asset pack step. |
+| `addAssetPackWatch` | `fun $R2: Region, self: ptr R2 (Builder R), sid: StepId, $Rw: Region, watch_dir: str Rw -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rw, /mem/Write R2, /mem/Read R2, Alloc R]` | Append an extra schema directory (containing `.tess` files) to watch for staleness on an asset pack step. |
 | `dependOn` | `fun $R2: Region, self: ptr R2 (Builder R), parent: StepId, child: StepId -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` | Declare that `parent` depends on `child` so `child` runs before `parent`. |
-| `aliasStep` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: ptr Rn slice U8, $Rd: Region, desc: ptr Rd slice U8, target: StepId -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Declare a named CLI alias step that depends on `target`. |
+| `aliasStep` | `fun $R2: Region, self: ptr R2 (Builder R), $Rn: Region, name: str Rn, $Rd: Region, desc: str Rd, target: StepId -> StepId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R, /mem/Read Rd]` | Declare a named CLI alias step that depends on `target`. |
 | `runNode` | `fun self: ptr R (Builder R), sid: StepId -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Execute step `sid` and all of its transitive dependencies once, detecting cycles. |
 | `printSteps` | `fun $R2: Region, self: ptr R2 (Builder R) -> () with [Build, /mem/Read R, /mem/Read R2]` | Print all named top-level steps and descriptions (used by `tess build --list-steps`). |
 | `execute` | `fun self: ptr R (Builder R) -> () with [Build, /ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, FsRead R, FsWrite R, Process R]` | Execute the requested CLI step (or list steps when `--list-steps` was passed). |
@@ -180,9 +180,9 @@ Function type for native `build.tess` step callbacks (`fun ctx: ptr R (BuildCtx 
 ```tess
 compileWasm : fun
     $R1: Region
-    entry_rel: ptr R1 slice U8
+    entry_rel: str R1
     $R2: Region
-    out_rel: ptr R2 slice U8
+    out_rel: str R2
 -> ()
     with [Build, /ctrl/Err, /mem/Read R1, /mem/Read R2]
 ```
@@ -192,7 +192,7 @@ Compile a Tess source file relative to the project root into a `.wasm` artifact 
 ### `log`
 
 ```tess
-log : fun $R: Region, msg: ptr R slice U8 -> () with [Build, /mem/Read R]
+log : fun $R: Region, msg: str R -> () with [Build, /mem/Read R]
 ```
 
 Print a build log message to stderr in sandboxed mode.
@@ -200,7 +200,7 @@ Print a build log message to stderr in sandboxed mode.
 ### `outDir`
 
 ```tess
-outDir : fun -> ptr 'Constant slice U8 with [Build]
+outDir : fun -> str 'Constant with [Build]
 ```
 
 Return the project's configured artifact output directory (`out_dir`) in sandboxed mode.
@@ -208,7 +208,7 @@ Return the project's configured artifact output directory (`out_dir`) in sandbox
 ### `readInput`
 
 ```tess
-readInput : fun $R: Region, rel_path: ptr R slice U8 -> ptr 'Constant slice U8
+readInput : fun $R: Region, rel_path: str R -> str 'Constant
     with [Build, /ctrl/Err, /mem/Read R]
 ```
 
@@ -217,7 +217,7 @@ Read a project input file relative to the `package.tess` root directory in sandb
 ### `step`
 
 ```tess
-step : fun -> ptr 'Constant slice U8 with [Build]
+step : fun -> str 'Constant with [Build]
 ```
 
 Return the requested build step name (`"default"` unless `tess build <step>` was invoked) in sandboxed mode.
@@ -227,9 +227,9 @@ Return the requested build step name (`"default"` unless `tess build <step>` was
 ```tess
 writeArtifact : fun
     $R1: Region
-    rel_path: ptr R1 slice U8
+    rel_path: str R1
     $R2: Region
-    data: ptr R2 slice U8
+    data: str R2
 -> ()
     with [Build, /ctrl/Err, /mem/Read R1, /mem/Read R2]
 ```

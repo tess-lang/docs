@@ -82,11 +82,11 @@ Read-only ambient filesystem capability targeting buffer region `R`.
 | `statRaw` | `fun PathBuf -> StatResult` | Query metadata for `path`, following symbolic links. |
 | `lstatRaw` | `fun PathBuf -> StatResult` | Query metadata for `path` without following a trailing symbolic link. |
 | `openReadRaw` | `fun PathBuf -> OpenResult` | Open `path` for sequential reading and return a raw open result. |
-| `readRaw` | `fun Handle, ptr Self slice U8 -> TransferResult` | Read up to `dst.len` bytes from `handle` into `dst`. |
+| `readRaw` | `fun Handle, str Self -> TransferResult` | Read up to `dst.len` bytes from `handle` into `dst`. |
 | `closeReadRaw` | `fun Handle -> ()` | Close a read handle previously opened with `openReadRaw`. |
-| `cwdRaw` | `fun ptr Self slice U8 -> TransferResult` | Write the current working directory path into `dst`. |
-| `realpathRaw` | `fun PathBuf, ptr Self slice U8 -> TransferResult` | Resolve the canonical absolute path of `path` into `dst`. |
-| `listDirRaw` | `fun PathBuf, ptr Self slice U8 -> TransferResult` | Write NUL-terminated entry names of directory `path` into `dst`. |
+| `cwdRaw` | `fun str Self -> TransferResult` | Write the current working directory path into `dst`. |
+| `realpathRaw` | `fun PathBuf, str Self -> TransferResult` | Resolve the canonical absolute path of `path` into `dst`. |
+| `listDirRaw` | `fun PathBuf, str Self -> TransferResult` | Write NUL-terminated entry names of directory `path` into `dst`. |
 
 ### `FsWrite`
 
@@ -101,7 +101,7 @@ Write-only ambient filesystem capability targeting buffer region `R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `openWriteRaw` | `fun PathBuf -> OpenResult` | Create or truncate `path` for sequential writing and return a raw open result. |
-| `writeRaw` | `fun Handle, ptr Self slice U8 -> TransferResult` | Write bytes from `data` to `handle` and return the transfer result. |
+| `writeRaw` | `fun Handle, str Self -> TransferResult` | Write bytes from `data` to `handle` and return the transfer result. |
 | `closeWriteRaw` | `fun Handle -> ()` | Close a write handle previously opened with `openWriteRaw`. |
 | `renameRaw` | `fun PathBuf, PathBuf -> FsStatus` | Rename or move `old_path` to `new_path`. |
 | `removeRaw` | `fun PathBuf -> FsStatus` | Delete the file, symlink, or empty directory at `path`. |
@@ -121,15 +121,15 @@ Zero-allocation iterator over a NUL-delimited packed directory listing returned 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.packed` | `ptr R slice U8` | Backing slice of NUL-terminated UTF-8 entry names. |
+| `.packed` | `str R` | Backing slice of NUL-terminated UTF-8 entry names. |
 | `.pos` | `USize` | Current byte cursor within `.packed`. |
 
 **Methods & Associates**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun packed: ptr R slice U8 -> DirIter R` | Construct a `DirIter` positioned at the start of `packed`. |
-| `next` | `fun $R2: Region, self: ptr R2 (DirIter R) -> opt ptr R slice U8 with [/mem/Read R, /mem/Write R2, /mem/Read R2]` | Return the next directory entry name slice, or `null` when exhausted. |
+| `init` | `fun packed: str R -> DirIter R` | Construct a `DirIter` positioned at the start of `packed`. |
+| `next` | `fun $R2: Region, self: ptr R2 (DirIter R) -> opt str R with [/mem/Read R, /mem/Write R2, /mem/Read R2]` | Return the next directory entry name slice, or `null` when exhausted. |
 
 ### `FileKind`
 
@@ -161,17 +161,17 @@ Streaming read-only file handle backed by ambient `FsRead R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.handle` | `Handle` | Underlying open read file handle. |
-| `.buf` | `ptr R slice U8` | Caller-supplied scratch slice in region `R` used for cross-region reads. |
+| `.buf` | `str R` | Caller-supplied scratch slice in region `R` used for cross-region reads. |
 
 **Methods & Associates**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun handle: Handle, buf: ptr R slice U8 -> FileReader R` | Construct a `FileReader` from an open `handle` and scratch slice `buf`. |
+| `init` | `fun handle: Handle, buf: str R -> FileReader R` | Construct a `FileReader` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileReader R -> () with [FsRead R]` | Close the underlying read file handle. |
-| `readInto` | `fun self: FileReader R, dst: ptr R slice U8 -> USize with [/ctrl/Err, /mem/Write R, FsRead R]` | Zero-copy read directly into a slice in region `R`. |
-| `read` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
-| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: ptr Ro slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
+| `readInto` | `fun self: FileReader R, dst: str R -> USize with [/ctrl/Err, /mem/Write R, FsRead R]` | Zero-copy read directly into a slice in region `R`. |
+| `read` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
+| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
 | `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
 | `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
 
@@ -204,17 +204,17 @@ Streaming write-only file handle backed by ambient `FsWrite R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.handle` | `Handle` | Underlying open write file handle. |
-| `.buf` | `ptr R slice U8` | Caller-supplied scratch slice in region `R` used for cross-region writes. |
+| `.buf` | `str R` | Caller-supplied scratch slice in region `R` used for cross-region writes. |
 
 **Methods & Associates**
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun handle: Handle, buf: ptr R slice U8 -> FileWriter R` | Construct a `FileWriter` from an open `handle` and scratch slice `buf`. |
+| `init` | `fun handle: Handle, buf: str R -> FileWriter R` | Construct a `FileWriter` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileWriter R -> () with [FsWrite R]` | Close the underlying write file handle. |
-| `writeFrom` | `fun self: FileWriter R, data: ptr R slice U8 -> USize with [/ctrl/Err, /mem/Read R, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
-| `write` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
-| `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: ptr Rs slice U8 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
+| `writeFrom` | `fun self: FileWriter R, data: str R -> USize with [/ctrl/Err, /mem/Read R, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
+| `write` | `fun self: FileWriter R, $Rs: Region, bytes: str Rs -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
+| `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: str Rs -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
 | `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
 
 ### `FsStatus`
@@ -293,8 +293,8 @@ In-memory virtual filesystem (`MemoryFs R`) providing separate read-only and wri
 | --- | --- | --- |
 | `empty` | `MemoryFs R` | Empty in-memory filesystem with no files. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (MemoryFs R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Release all stored file buffers and entry metadata in region `R`. |
-| `findEntry` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8 -> opt USize with [/mem/Read R, /mem/Read R2, /mem/Read RP]` | Return the entry index for live file `path`, or `null` if not found. |
-| `putFile` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: ptr RP slice U8, $RD: Region, data: ptr RD slice U8, mtime_ns: I128 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RP, Alloc R, /mem/Read RD]` | Insert or overwrite virtual file `path` with `data` and modification timestamp `mtime_ns`. |
+| `findEntry` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: str RP -> opt USize with [/mem/Read R, /mem/Read R2, /mem/Read RP]` | Return the entry index for live file `path`, or `null` if not found. |
+| `putFile` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $RP: Region, path: str RP, $RD: Region, data: str RD, mtime_ns: I128 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read RP, Alloc R, /mem/Read RD]` | Insert or overwrite virtual file `path` with `data` and modification timestamp `mtime_ns`. |
 | `allocSlot` | `fun $R2: Region, self: ptr R2 (MemoryFs R), entry_idx: USize, is_write: Bool -> opt Handle with [/mem/Write R2, /mem/Read R2]` | Allocate a free open-handle slot for `entry_idx`, returning `null` if all 16 slots are in use. |
 | `runRead` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun -> O with [FsRead R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, ...Rest]` | Discharge read-only `FsRead R` against this in-memory filesystem. |
 | `runWrite` | `fun $R2: Region, self: ptr R2 (MemoryFs R), $O: Type, $Rest: Row, body: (fun -> O with [FsWrite R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Discharge write-only `FsWrite R` against this in-memory filesystem. |
@@ -334,8 +334,8 @@ Stack-allocated path value allowing region-agnostic `FsRead` and `FsWrite` path 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `PathBuf` | Empty zero-length path buffer. |
-| `fromSlice` | `fun $RP: Region, s: ptr RP slice U8 -> PathBuf with [/ctrl/Err, /mem/Read RP]` | Copy UTF-8 path bytes from `s` into a `PathBuf`, failing with `'PathTooLong` if `s.len > 4096`. |
-| `slice` | `fun $R: Region, self: ptr R PathBuf -> ptr R slice U8 with [/mem/Read R]` | Borrow the active path bytes as a slice in region `R`. |
+| `fromSlice` | `fun $RP: Region, s: str RP -> PathBuf with [/ctrl/Err, /mem/Read RP]` | Copy UTF-8 path bytes from `s` into a `PathBuf`, failing with `'PathTooLong` if `s.len > 4096`. |
+| `slice` | `fun $R: Region, self: ptr R PathBuf -> str R with [/mem/Read R]` | Borrow the active path bytes as a slice in region `R`. |
 
 ### `RawFileStat`
 
@@ -389,7 +389,7 @@ Raw byte-transfer result returned by `FsRead.readRaw` / `FsWrite.writeRaw` / pat
 ### `chmod`
 
 ```tess
-chmod : fun $RP: Region, path: ptr RP slice U8, mode: U32 -> ()
+chmod : fun $RP: Region, path: str RP, mode: U32 -> ()
     with [/host/Interop, /ctrl/Err, /mem/Read RP]
 ```
 
@@ -401,9 +401,9 @@ Set POSIX file permission bits (for example `0o755` = `493`) on `path`.
 copyDirRecursive : fun
     R: Region
     $RS: Region
-    src_dir: ptr RS slice U8
+    src_dir: str RS
     $RD: Region
-    dst_dir: ptr RD slice U8
+    dst_dir: str RD
 -> ()
     with [
         /ctrl/Err
@@ -425,9 +425,9 @@ Recursively copy directory contents from `src_dir` into `dst_dir`.
 copyFile : fun
     R: Region
     $RS: Region
-    src: ptr RS slice U8
+    src: str RS
     $RD: Region
-    dst: ptr RD slice U8
+    dst: str RD
 -> ()
     with [
         /ctrl/Err
@@ -446,7 +446,7 @@ Copy a single file from `src` to `dst`, creating missing parent directories as n
 ### `cwd`
 
 ```tess
-cwd : fun R: Region -> ptr R slice U8
+cwd : fun R: Region -> str R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, Alloc R, FsRead R]
 ```
 
@@ -455,7 +455,7 @@ Query the current working directory into an allocated slice in region `R` via am
 ### `dirIter`
 
 ```tess
-dirIter : fun $R: Region, packed: ptr R slice U8 -> DirIter R
+dirIter : fun $R: Region, packed: str R -> DirIter R
 ```
 
 Construct a `DirIter R` over a NUL-separated byte buffer returned by `readDirPacked`.
@@ -463,7 +463,7 @@ Construct a `DirIter R` over a NUL-separated byte buffer returned by `readDirPac
 ### `exists`
 
 ```tess
-exists : fun R: Region, $RP: Region, path: ptr RP slice U8 -> Bool
+exists : fun R: Region, $RP: Region, path: str RP -> Bool
     with [/mem/Read RP, FsRead R]
 ```
 
@@ -488,7 +488,7 @@ Construct a `HostFsWrite R` handler targeting region `R`.
 ### `lstat`
 
 ```tess
-lstat : fun R: Region, $RP: Region, path: ptr RP slice U8 -> FileStat
+lstat : fun R: Region, $RP: Region, path: str RP -> FileStat
     with [/ctrl/Err, /mem/Read RP, FsRead R]
 ```
 
@@ -497,7 +497,7 @@ Query file metadata without following a trailing symbolic link via ambient `FsRe
 ### `mkdir`
 
 ```tess
-mkdir : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ()
+mkdir : fun R: Region, $RP: Region, path: str RP -> ()
     with [/ctrl/Err, /mem/Read RP, FsWrite R]
 ```
 
@@ -506,7 +506,7 @@ Create directory `path` (including any missing parent directories) via ambient `
 ### `mtimeNs`
 
 ```tess
-mtimeNs : fun R: Region, $RP: Region, path: ptr RP slice U8 -> I128
+mtimeNs : fun R: Region, $RP: Region, path: str RP -> I128
     with [/ctrl/Err, /mem/Read RP, FsRead R]
 ```
 
@@ -515,12 +515,7 @@ Query file modification timestamp in signed 128-bit nanoseconds via ambient `FsR
 ### `openRead`
 
 ```tess
-openRead : fun
-    R: Region
-    $RP: Region
-    path: ptr RP slice U8
-    buf: ptr R slice U8
--> FileReader R
+openRead : fun R: Region, $RP: Region, path: str RP, buf: str R -> FileReader R
     with [/ctrl/Err, /mem/Read RP, FsRead R]
 ```
 
@@ -529,12 +524,7 @@ Open a streaming read-only `FileReader R` backed by caller scratch slice `buf`.
 ### `openWrite`
 
 ```tess
-openWrite : fun
-    R: Region
-    $RP: Region
-    path: ptr RP slice U8
-    buf: ptr R slice U8
--> FileWriter R
+openWrite : fun R: Region, $RP: Region, path: str RP, buf: str R -> FileWriter R
     with [/ctrl/Err, /mem/Read RP, FsWrite R]
 ```
 
@@ -543,8 +533,7 @@ Open a streaming write-only `FileWriter R` backed by caller scratch slice `buf`.
 ### `pathBasename`
 
 ```tess
-pathBasename : fun $R: Region, path: ptr R slice U8 -> ptr R slice U8
-    with [/mem/Read R]
+pathBasename : fun $R: Region, path: str R -> str R with [/mem/Read R]
 ```
 
 Return the final path component (filename) of `path`.
@@ -552,8 +541,7 @@ Return the final path component (filename) of `path`.
 ### `pathDirname`
 
 ```tess
-pathDirname : fun $R: Region, path: ptr R slice U8 -> ptr R slice U8
-    with [/mem/Read R]
+pathDirname : fun $R: Region, path: str R -> str R with [/mem/Read R]
 ```
 
 Return the parent directory portion of `path` (empty slice if `path` has no directory separator).
@@ -561,8 +549,7 @@ Return the parent directory portion of `path` (empty slice if `path` has no dire
 ### `pathExtension`
 
 ```tess
-pathExtension : fun $R: Region, path: ptr R slice U8 -> ptr R slice U8
-    with [/mem/Read R]
+pathExtension : fun $R: Region, path: str R -> str R with [/mem/Read R]
 ```
 
 Return the file extension including leading `.` (or empty slice if none).
@@ -570,7 +557,7 @@ Return the file extension including leading `.` (or empty slice if none).
 ### `pathIsAbsolute`
 
 ```tess
-pathIsAbsolute : fun $R: Region, path: ptr R slice U8 -> Bool with [/mem/Read R]
+pathIsAbsolute : fun $R: Region, path: str R -> Bool with [/mem/Read R]
 ```
 
 Returns `true` if `path` is an absolute POSIX or Windows path.
@@ -581,10 +568,10 @@ Returns `true` if `path` is an absolute POSIX or Windows path.
 pathJoin : fun
     R: Region
     $R1: Region
-    a: ptr R1 slice U8
+    a: str R1
     $R2: Region
-    b: ptr R2 slice U8
--> ptr R slice U8
+    b: str R2
+-> str R
     with [
         /ctrl/Err
         /mem/Read R2
@@ -600,11 +587,7 @@ Allocate and return the joined path `a/b` in region `R` (returns a copy of `b` i
 ### `readDirPacked`
 
 ```tess
-readDirPacked : fun
-    R: Region
-    $RP: Region
-    path: ptr RP slice U8
--> ptr R slice U8
+readDirPacked : fun R: Region, $RP: Region, path: str RP -> str R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
@@ -614,7 +597,7 @@ Iterate over the returned slice with `DirIter`.
 ### `readFile`
 
 ```tess
-readFile : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
+readFile : fun R: Region, $RP: Region, path: str RP -> str R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
@@ -624,7 +607,7 @@ The caller owns the returned slice and frees it via `/mem/free`.
 ### `realpath`
 
 ```tess
-realpath : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ptr R slice U8
+realpath : fun R: Region, $RP: Region, path: str RP -> str R
     with [/ctrl/Err, /mem/Write R, /mem/Read R, /mem/Read RP, Alloc R, FsRead R]
 ```
 
@@ -633,7 +616,7 @@ Resolve the canonical absolute path of `path` into an allocated slice in region 
 ### `remove`
 
 ```tess
-remove : fun R: Region, $RP: Region, path: ptr RP slice U8 -> ()
+remove : fun R: Region, $RP: Region, path: str RP -> ()
     with [/ctrl/Err, /mem/Read RP, FsWrite R]
 ```
 
@@ -642,7 +625,7 @@ Remove the file, symlink, or empty directory at `path` via ambient `FsWrite R`.
 ### `removeTree`
 
 ```tess
-removeTree : fun R: Region, $RP: Region, path: ptr RP slice U8 -> Bool
+removeTree : fun R: Region, $RP: Region, path: str RP -> Bool
     with [
         /ctrl/Err
         /mem/Write R
@@ -662,9 +645,9 @@ Recursively remove a file, symlink, or directory tree without following symlinks
 rename : fun
     R: Region
     $R1: Region
-    old_path: ptr R1 slice U8
+    old_path: str R1
     $R2: Region
-    new_path: ptr R2 slice U8
+    new_path: str R2
 -> ()
     with [/ctrl/Err, /mem/Read R2, /mem/Read R1, FsWrite R]
 ```
@@ -674,7 +657,7 @@ Atomically rename `old_path` to `new_path` via ambient `FsWrite R`.
 ### `setExecutable`
 
 ```tess
-setExecutable : fun $RP: Region, path: ptr RP slice U8 -> ()
+setExecutable : fun $RP: Region, path: str RP -> ()
     with [/host/Interop, /ctrl/Err, /mem/Read RP]
 ```
 
@@ -683,7 +666,7 @@ Mark `path` as executable (`0o755`).
 ### `stat`
 
 ```tess
-stat : fun R: Region, $RP: Region, path: ptr RP slice U8 -> FileStat
+stat : fun R: Region, $RP: Region, path: str RP -> FileStat
     with [/ctrl/Err, /mem/Read RP, FsRead R]
 ```
 
@@ -692,12 +675,7 @@ Query file metadata (`size`, `mtime_ns`, `kind`) via ambient `FsRead R`.
 ### `symlink`
 
 ```tess
-symlink : fun
-    $RT: Region
-    target: ptr RT slice U8
-    $RL: Region
-    link_path: ptr RL slice U8
--> ()
+symlink : fun $RT: Region, target: str RT, $RL: Region, link_path: str RL -> ()
     with [/host/Interop, /ctrl/Err, /mem/Read RT, /mem/Read RL]
 ```
 
@@ -709,8 +687,8 @@ Create (or replace) a symbolic link at `link_path` pointing to `target`.
 withReader : fun
     R: Region
     $RP: Region
-    path: ptr RP slice U8
-    buf: ptr R slice U8
+    path: str RP
+    buf: str R
     $O: Type
     $Rest: Row
     body: (fun FileReader R -> O with [...Rest])
@@ -726,8 +704,8 @@ Run `body` with an open `FileReader R`, closing the file on normal or error exit
 withWriter : fun
     R: Region
     $RP: Region
-    path: ptr RP slice U8
-    buf: ptr R slice U8
+    path: str RP
+    buf: str R
     $O: Type
     $Rest: Row
     body: (fun FileWriter R -> O with [...Rest])
@@ -743,9 +721,9 @@ Run `body` with an open `FileWriter R`, closing the file on normal or error exit
 writeBytes : fun
     R: Region
     $RP: Region
-    path: ptr RP slice U8
+    path: str RP
     $RD: Region
-    data: ptr RD slice U8
+    data: str RD
 -> ()
     with [
         /ctrl/Err
@@ -763,12 +741,7 @@ Write bytes from any region `RD` (such as a `'Constant` string literal) using am
 ### `writeFile`
 
 ```tess
-writeFile : fun
-    $RP: Region
-    path: ptr RP slice U8
-    $R: Region
-    data: ptr R slice U8
--> ()
+writeFile : fun $RP: Region, path: str RP, $R: Region, data: str R -> ()
     with [/ctrl/Err, /mem/Read RP, /mem/Read R, FsWrite R]
 ```
 

@@ -57,8 +57,8 @@ Pluggable shaping provider decoupling Slate's layout core from font and OpenType
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` | Query scaled typographic vertical metrics for `(font_id, font_size)`. |
-| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` that should be shaped with a single concrete `FontId` (walking primary, language, script, per-font, and global fallback chains). |
-| `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` slice, returning the total glyph count produced (caller grows `out` and retries if return > `out.len`). |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, str R -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` that should be shaped with a single concrete `FontId` (walking primary, language, script, per-font, and global fallback chains). |
+| `shapeRun` | `fun ShapeRunRequest, $R: Region, str R, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` slice, returning the total glyph count produced (caller grows `out` and retries if return > `out.len`). |
 
 ## Types
 
@@ -215,7 +215,7 @@ Registry mapping `FontId` handles to loaded font faces, fallback chains, and `ef
 | `addScriptFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), script: Script, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for Unicode `script` (for example `Script.arabic` or `Script.han`). |
 | `addLanguageFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), language: OtTag, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for OpenType language tag `language` (for example `JAN `, `ZHS `, `ZHT `, `ZHH `, `KOR `). |
 | `addGlobalFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append `fallback` to the global fallback chain tried across all primary fonts. |
-| `resolveFontRun` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), primary_font: FontId, script: Script, language: OtTag, $Rt: Region, text: ptr Rt slice U8 -> FontRunSpan with [/mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rt]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
+| `resolveFontRun` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), primary_font: FontId, script: Script, language: OtTag, $Rt: Region, text: str Rt -> FontRunSpan with [/mem/Read R, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rt]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
 | `metrics` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId, font_size: F32 -> FontMetrics with [/mem/Read R, /mem/Read Rs]` | Query scaled `FontMetrics` for `(font_id, font_size)`. |
 | `isBaked` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `font_id` refers to a baked bitmap or SDF font atlas. |
 | `isSdfFont` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `font_id` refers to a baked SDF font atlas. |
@@ -335,7 +335,7 @@ Big-endian 4-byte OpenType table, script, language, or feature tag.
 | --- | --- | --- |
 | `none` | `OtTag` | Zero sentinel tag. |
 | `fromBytes` | `fun b0: U8, b1: U8, b2: U8, b3: U8 -> OtTag` | Pack four ASCII bytes into a big-endian 32-bit OpenType tag. |
-| `fromSlice` | `fun $R: Region, s: ptr R slice U8 -> OtTag with [/mem/Read R]` | Parse a 4-byte ASCII slice into an OpenType tag (padding shorter slices with spaces). |
+| `fromSlice` | `fun $R: Region, s: str R -> OtTag with [/mem/Read R]` | Parse a 4-byte ASCII slice into an OpenType tag (padding shorter slices with spaces). |
 | `raw` | `fun self: OtTag -> U32` | Return the raw 32-bit big-endian tag integer. |
 
 ### `ResolvedAtlasGlyph`
@@ -583,8 +583,7 @@ ucd : Module
 ### `otLanguageFromBcp47`
 
 ```tess
-otLanguageFromBcp47 : fun $R: Region, bcp47: ptr R slice U8 -> OtTag
-    with [/mem/Read R]
+otLanguageFromBcp47 : fun $R: Region, bcp47: str R -> OtTag with [/mem/Read R]
 ```
 
 Map common BCP-47 language tags (such as `"ja"`, `"zh-Hans"`, `"zh-Hant"`, `"zh-HK"`, `"ko"`,
@@ -593,7 +592,7 @@ Map common BCP-47 language tags (such as `"ja"`, `"zh-Hans"`, `"zh-Hant"`, `"zh-
 ### `otTag`
 
 ```tess
-otTag : fun $R: Region, s: ptr R slice U8 -> OtTag with [/mem/Read R]
+otTag : fun $R: Region, s: str R -> OtTag with [/mem/Read R]
 ```
 
 Construct an OpenType tag from a 4-byte string literal or byte slice.
@@ -608,7 +607,7 @@ shapeFaceScaled : fun
     face: ptr Rf (FontFace Rsrc)
     req: ShapeRunRequest
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     cluster_base: U32
     $Ro: Region
     $Ra: Region
@@ -642,7 +641,7 @@ shapeFaceUnits : fun
     face: ptr Rf (FontFace Rsrc)
     req: ShapeRunRequest
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     cluster_base: U32
     $Ro: Region
     $Ra: Region
@@ -672,7 +671,7 @@ Shape `text` against `face` in integer font design units (HarfBuzz-compatible ou
 shapeRunInto : fun
     req: ShapeRunRequest
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     cluster_base: U32
     $Ro: Region
     $Ra: Region

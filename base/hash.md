@@ -70,10 +70,10 @@ Streaming FIPS 180-4 SHA-256 cryptographic hasher.
 | --- | --- | --- |
 | `init` | `fun -> Sha256` | Create a new SHA-256 hasher initialized to the FIPS 180-4 IV. |
 | `updateByte` | `fun $R: Region, self: ptr R Sha256, b: U8 -> () with [/mem/Write R, /mem/Read R]` | Absorb a single byte `b` into the SHA-256 state. |
-| `update` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb all bytes from `data` into the SHA-256 state. |
+| `update` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: str Rd -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb all bytes from `data` into the SHA-256 state. |
 | `updateU32Le` | `fun $R: Region, self: ptr R Sha256, v: U32 -> () with [/mem/Write R, /mem/Read R]` | Absorb a 32-bit unsigned integer in little-endian byte order. |
-| `updateField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb a length-prefixed byte slice field (`u32le(len) \|\| data`) to prevent boundary collisions. |
-| `updateOptField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, opt_data: opt ptr Rd slice U8 -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb an optional length-prefixed byte slice field (tagged with `1` for present or `0` for `null`). |
+| `updateField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, data: str Rd -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb a length-prefixed byte slice field (`u32le(len) \|\| data`) to prevent boundary collisions. |
+| `updateOptField` | `fun $R: Region, self: ptr R Sha256, $Rd: Region, opt_data: opt str Rd -> () with [/mem/Write R, /mem/Read R, /mem/Read Rd]` | Absorb an optional length-prefixed byte slice field (tagged with `1` for present or `0` for `null`). |
 | `final` | `fun $R: Region, self: ptr R Sha256 -> Sha256Digest with [/mem/Write R, /mem/Read R]` | Finalize padding and return the raw 32-byte SHA-256 digest. |
 | `finalHex` | `fun $R: Region, self: ptr R Sha256 -> Sha256Hex with [/mem/Write R, /mem/Read R]` | Finalize padding and return the 64-byte lowercase hexadecimal SHA-256 digest. |
 
@@ -124,7 +124,7 @@ Alias for `/hash/Hash.derive`.
 ### `fnv1aBytes`
 
 ```tess
-fnv1aBytes : fun $R: Region, bytes: ptr R slice U8 -> U64 with [/mem/Read R]
+fnv1aBytes : fun $R: Region, bytes: str R -> U64 with [/mem/Read R]
 ```
 
 Compute the 64-bit FNV-1a hash of a byte slice.
@@ -132,7 +132,7 @@ Compute the 64-bit FNV-1a hash of a byte slice.
 ### `fnv1aConst`
 
 ```tess
-fnv1aConst : fun bytes: ptr 'Constant slice U8 -> U64
+fnv1aConst : fun bytes: str 'Constant -> U64
 ```
 
 Pure compile-time and runtime 64-bit FNV-1a hash over a `'Constant` byte slice.
@@ -180,8 +180,7 @@ Splitmix64-style 64-bit avalanche mixer ensuring high bits affect low power-of-t
 ### `sha256Bytes`
 
 ```tess
-sha256Bytes : fun $Rd: Region, data: ptr Rd slice U8 -> Sha256Digest
-    with [/mem/Read Rd]
+sha256Bytes : fun $Rd: Region, data: str Rd -> Sha256Digest with [/mem/Read Rd]
 ```
 
 Compute the 32-byte raw SHA-256 digest of a byte slice.
@@ -189,8 +188,7 @@ Compute the 32-byte raw SHA-256 digest of a byte slice.
 ### `sha256Hex`
 
 ```tess
-sha256Hex : fun $Rd: Region, data: ptr Rd slice U8 -> Sha256Hex
-    with [/mem/Read Rd]
+sha256Hex : fun $Rd: Region, data: str Rd -> Sha256Hex with [/mem/Read Rd]
 ```
 
 Compute the 64-byte lowercase hexadecimal SHA-256 digest of a byte slice.
@@ -199,7 +197,7 @@ Compute the 64-byte lowercase hexadecimal SHA-256 digest of a byte slice.
 
 ```tess
 uid : fun
-    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    $loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
 -> U64
 ```
 
@@ -210,7 +208,7 @@ Each distinct call site produces a distinct constant UID at both compile time an
 
 ```tess
 uidFromLoc : fun
-    loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
 -> U64
 ```
 
@@ -221,9 +219,9 @@ Pure at both compile time (`erase id = /hash/uidFromLoc loc`) and runtime.
 
 ```tess
 uidLabel : fun
-    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    $loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
     $R: Region
-    label: ptr R slice U8
+    label: str R
 -> U64
     with [/mem/Read R]
 ```
@@ -234,7 +232,7 @@ Generate a deterministic non-zero 64-bit call-site UID mixed with a UTF-8 `label
 
 ```tess
 uidWith : fun
-    $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 }
+    $loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 }
     salt: U64
 -> U64
 ```

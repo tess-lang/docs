@@ -130,7 +130,7 @@ Standard error payload struct `struct { .tag: Symbol, .msg: String }` used with 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `.tag` | `Symbol` | Compile-time error category symbol tag. |
-| `.msg` | `ptr 'Constant slice U8` | Human-readable error message string. |
+| `.msg` | `str 'Constant` | Human-readable error message string. |
 
 ### `Failure`
 
@@ -177,8 +177,7 @@ Polymorphic pattern extractor matching non-null `opt T`.
 ### `assert`
 
 ```tess
-assert : fun erase tag: Symbol, cond: Bool, msg: ptr 'Constant slice U8 -> ()
-    with [Err]
+assert : fun erase tag: Symbol, cond: Bool, msg: str 'Constant -> () with [Err]
 ```
 
 Unwind with `/ctrl/Error{ .tag = tag, .msg = msg }` if `cond` is `false`.
@@ -194,7 +193,7 @@ Provides a branch likelihood hint (`.likely` or `.unlikely`) to the optimizer.
 ### `fail`
 
 ```tess
-fail : fun erase tag: Symbol, msg: ptr 'Constant slice U8 -> Never with [Err]
+fail : fun erase tag: Symbol, msg: str 'Constant -> Never with [Err]
 ```
 
 Unconditionally unwind with `/ctrl/Error{ .tag = tag, .msg = msg }`.

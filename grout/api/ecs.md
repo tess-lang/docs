@@ -190,20 +190,20 @@ Compiler-lowered boundary effect (`"grout.ecs"`) exposing portable multi-world E
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `activeWorld` | `fun -> WorldId` | Return the `WorldId` of the active simulation world bound to this execution context. |
-| `registerComponent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> ComponentId with [/mem/Read R]` | Register a portable component type by stable name and layout metadata. |
-| `registerResource` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> ResourceId with [/mem/Read R]` | Register a portable singleton resource type by stable name and layout metadata. |
-| `registerEvent` | `fun $R: Region, ptr R slice U8, U64, U32, U32 -> EventId with [/mem/Read R]` | Register a portable event payload type by stable name and layout metadata. |
-| `registerRelation` | `fun $R: Region, ptr R slice U8, RelationKind -> Relation with [/mem/Read R]` | Register a named entity-to-entity relationship. |
+| `registerComponent` | `fun $R: Region, str R, U64, U32, U32 -> ComponentId with [/mem/Read R]` | Register a portable component type by stable name and layout metadata. |
+| `registerResource` | `fun $R: Region, str R, U64, U32, U32 -> ResourceId with [/mem/Read R]` | Register a portable singleton resource type by stable name and layout metadata. |
+| `registerEvent` | `fun $R: Region, str R, U64, U32, U32 -> EventId with [/mem/Read R]` | Register a portable event payload type by stable name and layout metadata. |
+| `registerRelation` | `fun $R: Region, str R, RelationKind -> Relation with [/mem/Read R]` | Register a named entity-to-entity relationship. |
 | `spawn` | `fun -> EntityId` | Reserve a fresh `EntityId` and stage its spawn. |
 | `despawn` | `fun EntityId -> ()` | Stage despawning entity `e`. |
-| `addRaw` | `fun EntityId, ComponentId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Stage adding or upserting raw component bytes for `cid` on entity `e`. |
+| `addRaw` | `fun EntityId, ComponentId, $R: Region, str R -> () with [/mem/Read R]` | Stage adding or upserting raw component bytes for `cid` on entity `e`. |
 | `removeRaw` | `fun EntityId, ComponentId -> ()` | Stage removing component `cid` from entity `e`. |
-| `readRaw` | `fun EntityId, ComponentId, $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` | Copy component `cid` bytes from alive entity `e` into `out_buf`, returning byte count copied (`0` if absent/tag). |
-| `writeRaw` | `fun EntityId, ComponentId, $R: Region, ptr R slice U8 -> Bool with [/mem/Read R]` | Overwrite component `cid` on alive entity `e` in place, returning `true` on success. |
+| `readRaw` | `fun EntityId, ComponentId, $R: Region, str R -> U32 with [/mem/Write R]` | Copy component `cid` bytes from alive entity `e` into `out_buf`, returning byte count copied (`0` if absent/tag). |
+| `writeRaw` | `fun EntityId, ComponentId, $R: Region, str R -> Bool with [/mem/Read R]` | Overwrite component `cid` on alive entity `e` in place, returning `true` on success. |
 | `hasComp` | `fun EntityId, ComponentId -> Bool` | Return `true` when `e` is alive and has component `cid`. |
 | `getCompOffset` | `fun EntityId, ComponentId -> U32` | Return the 32-bit slab byte offset of `cid` on entity `e` (`0` if absent or tag). |
-| `insertResourceRaw` | `fun ResourceId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Insert or overwrite raw bytes for portable singleton resource `rid`. |
-| `readResourceRaw` | `fun ResourceId, $R: Region, ptr R slice U8 -> U32 with [/mem/Write R]` | Copy portable singleton resource `rid` bytes into `out_buf`, returning byte count copied (`0` if absent). |
+| `insertResourceRaw` | `fun ResourceId, $R: Region, str R -> () with [/mem/Read R]` | Insert or overwrite raw bytes for portable singleton resource `rid`. |
+| `readResourceRaw` | `fun ResourceId, $R: Region, str R -> U32 with [/mem/Write R]` | Copy portable singleton resource `rid` bytes into `out_buf`, returning byte count copied (`0` if absent). |
 | `removeResourceRaw` | `fun ResourceId -> Bool` | Remove portable singleton resource `rid`, returning `true` if it was present. |
 | `hasResource` | `fun ResourceId -> Bool` | Return `true` when resource `rid` is currently present. |
 | `getResourceOffset` | `fun ResourceId -> U32` | Return the 32-bit slab byte offset of portable resource `rid` (`0` if absent or ZST). |
@@ -250,11 +250,11 @@ global, and double-buffered queued ECS events.
 | --- | --- | --- |
 | `onEvent` | `fun ComponentId, EventId, I32, U32, U32, U32 -> ()` | Bind component handler table `slot` on `(comp_id, ev_id, prio)` with sizes `(comp_size, ev_size)`. |
 | `onGlobalEvent` | `fun EventId, I32, U32, U32 -> ()` | Bind world-level (global) handler table `slot` on `(ev_id, prio)` with payload size `ev_size`. |
-| `fireRaw` | `fun EventId, EntityId, $R: Region, ptr R slice U8, $R1: Region, ptr R1 slice U8 -> U32 with [/mem/Read R, /mem/Write R, /mem/Read R1]` | Synchronously fire event `ev_id` on `target`, mutating `payload` bytes in place. |
-| `fireGlobalRaw` | `fun EventId, $R: Region, ptr R slice U8 -> U32 with [/mem/Read R, /mem/Write R]` | Synchronously fire global (world-level) event `ev_id`, mutating `payload` bytes in place. |
-| `sendRaw` | `fun EventId, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
+| `fireRaw` | `fun EventId, EntityId, $R: Region, str R, $R1: Region, str R1 -> U32 with [/mem/Read R, /mem/Write R, /mem/Read R1]` | Synchronously fire event `ev_id` on `target`, mutating `payload` bytes in place. |
+| `fireGlobalRaw` | `fun EventId, $R: Region, str R -> U32 with [/mem/Read R, /mem/Write R]` | Synchronously fire global (world-level) event `ev_id`, mutating `payload` bytes in place. |
+| `sendRaw` | `fun EventId, $R: Region, str R -> () with [/mem/Read R]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
 | `readCount` | `fun EventId, U64 -> U32` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
-| `readAt` | `fun EventId, U64, U32, $R: Region, ptr R slice U8 -> U64 with [/mem/Write R]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `readAt` | `fun EventId, U64, U32, $R: Region, str R -> U64 with [/mem/Write R]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
 | `clearQueue` | `fun EventId -> ()` | Clear both buffers of the queued event channel for `ev_id`. |
 
 ## Types
@@ -296,8 +296,8 @@ One SoA archetype table storing all entities sharing an identical sorted compone
 | `entitySlice` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab) -> ptr RSlab slice EntityId with [/mem/Read R, /mem/Read RMem]` | Borrow the dense `EntityId` slice in `RSlab` for all live rows of this archetype. |
 | `columnSlice` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), T: Type, col_idx: U32 -> ptr RSlab slice T with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow a typed zero-copy `RSlab` slice for column `col_idx`. |
 | `columnPtrAt` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), T: Type, col_idx: U32, row: U32 -> ptr RSlab T with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow a typed pointer to row `row` of column `col_idx`. |
-| `readColumnRaw` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), col_idx: U32, row: U32 -> ptr RSlab slice U8 with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow the raw byte slice of column `col_idx` at `row` (empty for tag columns). |
-| `writeColumnRaw` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), col_idx: U32, row: U32, $RB: Region, src_bytes: ptr RB slice U8 -> () with [/mem/Read RM, /mem/Read R, /mem/Read RMem, /mem/Write RSlab, /mem/Read RB]` | Write raw bytes into column `col_idx` at `row` (no-op for tag columns). |
+| `readColumnRaw` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), col_idx: U32, row: U32 -> str RSlab with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow the raw byte slice of column `col_idx` at `row` (empty for tag columns). |
+| `writeColumnRaw` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), col_idx: U32, row: U32, $RB: Region, src_bytes: str RB -> () with [/mem/Read RM, /mem/Read R, /mem/Read RMem, /mem/Write RSlab, /mem/Read RB]` | Write raw bytes into column `col_idx` at `row` (no-op for tag columns). |
 | `pushEntityRow` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, entity: EntityId -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RSlab, /mem/Write RMem]` | Allocate a new row at the end of this archetype and record `entity`. |
 | `swapRemoveRow` | `fun $R: Region, self: ptr R (Archetype RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), row: U32 -> opt EntityId with [/mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write R, /mem/Read RMem, /mem/Write RSlab]` | O(1) swap-remove `row`, returning the moved `EntityId` if `row` was not the last row. |
 | `getOrCreateDispatchPlan` | `fun $R: Region, self: ptr R (Archetype RM RSlab), event_id: EventId -> ptr RM (DispatchPlan RM) with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Look up or allocate a mutable cached `DispatchPlan` slot for `event_id`. |
@@ -337,7 +337,7 @@ Collection of all archetypes belonging to one `World RM RSlab`.
 | `getOrCreate` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), $RS: Region, sorted_ids: ptr RS slice ComponentId, $RR: Region, reg: ptr RR (TypeRegistry RM) -> ArchetypeId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RS, Alloc RM, /mem/Read RR]` | Find or create the archetype with exact sorted signature `sorted_ids`. |
 | `getAddTarget` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), arch_id: ArchetypeId, comp_id: ComponentId, $RR: Region, reg: ptr RR (TypeRegistry RM) -> ArchetypeId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Read RR]` | Follow or populate the cached `add_edges[comp_id]` transition from `arch_id`. |
 | `getRemoveTarget` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), arch_id: ArchetypeId, comp_id: ComponentId, $RR: Region, reg: ptr RR (TypeRegistry RM) -> ArchetypeId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Read RR]` | Follow or populate the cached `remove_edges[comp_id]` transition from `arch_id`. |
-| `migrateRow` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), src_id: ArchetypeId, src_row: U32, dst_id: ArchetypeId, entity: EntityId, $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, extra_comp_id: opt ComponentId, $RB: Region, extra_bytes: ptr RB slice U8 -> MigrateResult with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Write RSlab, /mem/Read RMem, /mem/Write RMem, /mem/Read RB]` | Migrate an entity row from `src_id` to `dst_id` via sorted merge-join and swap-remove `src_row`. |
+| `migrateRow` | `fun $R: Region, self: ptr R (ArchetypeStore RM RSlab), src_id: ArchetypeId, src_row: U32, dst_id: ArchetypeId, entity: EntityId, $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, extra_comp_id: opt ComponentId, $RB: Region, extra_bytes: str RB -> MigrateResult with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Write RSlab, /mem/Read RMem, /mem/Write RMem, /mem/Read RB]` | Migrate an entity row from `src_id` to `dst_id` via sorted merge-join and swap-remove `src_row`. |
 
 ### `AssetRegistry`
 
@@ -443,12 +443,12 @@ Strictly FIFO deferred structural command queue in region `RM`.
 | `add` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, $T: Type, comp: Component T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue adding (or upserting) a typed component value on entity `e`. |
 | `addTag` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Attach a zero-sized tag component to entity `e`. |
 | `remove` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue removal of component `comp` from entity `e`. |
-| `addRaw` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: ptr RB slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Read RB]` | Enqueue adding raw component bytes for `comp_id` on entity `e`. |
+| `addRaw` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: str RB -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Read RB]` | Enqueue adding raw component bytes for `comp_id` on entity `e`. |
 | `removeRaw` | `fun $R: Region, self: ptr R (CommandQueue RM), e: EntityId, comp_id: ComponentId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue removal of `comp_id` from entity `e`. |
 | `link` | `fun $R: Region, self: ptr R (CommandQueue RM), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue adding directed relationship edge `src --rel--> dst`. |
 | `unlink` | `fun $R: Region, self: ptr R (CommandQueue RM), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue removing directed relationship edge `src --rel--> dst`. |
 | `unlinkAll` | `fun $R: Region, self: ptr R (CommandQueue RM), src: EntityId, rel: Relation -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Enqueue removing all outgoing edges `(src, rel, *)`. |
-| `payloadSlice` | `fun $R: Region, self: ptr R (CommandQueue RM), off: U32, size: U32 -> ptr RM slice U8 with [/mem/Read R]` | Borrow the staged payload byte slice for `(off, size)`. |
+| `payloadSlice` | `fun $R: Region, self: ptr R (CommandQueue RM), off: U32, size: U32 -> str RM with [/mem/Read R]` | Borrow the staged payload byte slice for `(off, size)`. |
 
 ### `CommandTag`
 
@@ -703,9 +703,9 @@ Archetype-cached synchronous hierarchical event bus, global handlers, and queued
 | `.built_arch_count` | `U32` |  |
 | `.plan_rebuilds` | `U64` |  |
 | `.plan_cache_hits` | `U64` |  |
-| `.scratch_buf` | `ptr RM slice U8` |  |
+| `.scratch_buf` | `str RM` |  |
 | `.scratch` | `FixedBufferAllocator RM` |  |
-| `.cmd_buf` | `ptr RM slice U8` |  |
+| `.cmd_buf` | `str RM` |  |
 | `.cmd_alloc` | `FixedBufferAllocator RM` |  |
 
 **Methods & Associates**
@@ -775,7 +775,7 @@ deferred commands, queued event emission, and re-entrant nested event firing wit
 | `hasCompId` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when `e` is alive and has raw `comp_id`. |
 | `hasResource` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when singleton resource `res_id` is present. |
 | `getResourceOffset` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId -> U32 with [/mem/Read RM, /mem/Read R]` | Return the 32-bit slab offset of portable resource `res_id` (`0` if absent or ZST). |
-| `readResourceRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId, $Ro: Region, out_buf: ptr Ro slice U8 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write Ro]` | Copy portable resource `res_id` bytes into `out_buf`, returning bytes copied (`0` if absent). |
+| `readResourceRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), res_id: ResourceId, $Ro: Region, out_buf: str Ro -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write Ro]` | Copy portable resource `res_id` bytes into `out_buf`, returning bytes copied (`0` if absent). |
 | `targetsOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> ptr RM slice EntityId with [/mem/Read RM, /mem/Read R]` | Return all outgoing targets of `(src, rel)`. |
 | `targetOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> opt EntityId with [/mem/Read RM, /mem/Read R]` | Return the exclusive or first target of `(src, rel)`. |
 | `sourcesOf` | `fun $R: Region, self: ptr R (EventContext RM RSlab), dst: EntityId, rel: Relation -> ptr RM slice EntityId with [/mem/Read RM, /mem/Read R]` | Return all incoming sources targeting `(dst, rel)`. |
@@ -785,19 +785,19 @@ deferred commands, queued event emission, and re-entrant nested event firing wit
 | `add` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, $T: Type, comp: Component T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage adding or upserting component `comp` on entity `e`. |
 | `addTag` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage attaching a zero-sized tag component `comp` on entity `e`. |
 | `remove` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing component `comp` from entity `e`. |
-| `addRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: ptr RB slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RB]` | Stage adding raw component bytes for `comp_id` on entity `e`. |
+| `addRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: str RB -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RB]` | Stage adding raw component bytes for `comp_id` on entity `e`. |
 | `removeRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), e: EntityId, comp_id: ComponentId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing raw `comp_id` from entity `e`. |
 | `link` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage adding relationship edge `src --rel--> dst`. |
 | `unlink` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing relationship edge `src --rel--> dst`. |
 | `unlinkAll` | `fun $R: Region, self: ptr R (EventContext RM RSlab), src: EntityId, rel: Relation -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage removing all outgoing edges `(src, rel, *)`. |
-| `sendRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp]` | Stage emitting a raw queued event into the world's double-buffered `EventQueueStore`. |
+| `sendRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $Rp: Region, payload: str Rp -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp]` | Stage emitting a raw queued event into the world's double-buffered `EventQueueStore`. |
 | `send` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage emitting a typed queued event into the world's double-buffered `EventQueueStore`. |
 | `readEventCount` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64 -> U32 with [/mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
-| `readEventAt` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Read the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `readEventAt` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: str Ro -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Read the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
 | `fire` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event against `target`, mutating `payload` in place. |
-| `fireRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: ptr RP slice U8, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event using an opaque byte slice, mutating it in place. |
+| `fireRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: str RP, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event using an opaque byte slice, mutating it in place. |
 | `fireGlobal` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event, mutating `payload` in place. |
-| `fireGlobalRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: ptr RP slice U8 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, /mem/Write RSlab, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event from raw payload bytes, mutating them in place. |
+| `fireGlobalRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: str RP -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, /mem/Write RSlab, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event from raw payload bytes, mutating them in place. |
 
 ### `EventCursor`
 
@@ -867,9 +867,9 @@ Calling `swapAll` once per frame keeps events readable across a full two-frame w
 | --- | --- | --- |
 | `empty` | `EventQueueStore RM` | Empty queued event store. |
 | `deinit` | `fun $R: Region, self: ptr R (EventQueueStore RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all queued event buffers and channel indices. |
-| `sendRaw` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read Rp, Alloc RM]` | Append raw event bytes for `event_id` to the current frame's buffer. |
+| `sendRaw` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, $Rp: Region, payload: str Rp -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read Rp, Alloc RM]` | Append raw event bytes for `event_id` to the current frame's buffer. |
 | `countSince` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, since_seq: U64 -> U32 with [/mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `event_id` with `seq >= since_seq`. |
-| `readAtSince` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `readAtSince` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: str Ro -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
 | `clear` | `fun $R: Region, self: ptr R (EventQueueStore RM), event_id: EventId -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Clear both buffers of `event_id` while keeping its monotonic sequence counter. |
 | `swapAll` | `fun $R: Region, self: ptr R (EventQueueStore RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R]` | Advance the double-buffer frame boundary for all event channels without freeing backing capacity. |
 
@@ -1492,13 +1492,13 @@ Singleton resource storage owned by a `World RM RSlab`.
 | `deinit` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RMem]` | Release all slab allocations, host boxes, and slot maps. |
 | `liveCount` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab) -> U32 with [/mem/Read R]` | Return the number of currently present singleton resources. |
 | `hasById` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), res_id: ResourceId -> Bool with [/mem/Read RM, /mem/Read R]` | Return `true` when resource `res_id` is currently inserted. |
-| `insertRaw` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, $RR: Region, reg: ptr RR (TypeRegistry RM), res_id: ResourceId, $RB: Region, bytes: ptr RB slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RSlab, /mem/Write RMem, /mem/Read RR, /mem/Read RB]` | Insert or overwrite a portable resource by raw bytes in `RSlab`. |
+| `insertRaw` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, $RR: Region, reg: ptr RR (TypeRegistry RM), res_id: ResourceId, $RB: Region, bytes: str RB -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RSlab, /mem/Write RMem, /mem/Read RR, /mem/Read RB]` | Insert or overwrite a portable resource by raw bytes in `RSlab`. |
 | `insert` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, $RR: Region, reg: ptr RR (TypeRegistry RM), $T: Type, res: Resource T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RSlab, /mem/Write RMem, /mem/Read RR]` | Insert or overwrite a typed portable resource in `RSlab`. |
 | `insertHost` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RR: Region, reg: ptr RR (TypeRegistry RM), $T: Type, res: Resource T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RR, Alloc RM]` | Insert or overwrite a typed host-only resource in `RM`. |
 | `get` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), $T: Type, res: Resource T -> opt ptr RSlab T with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow a typed pointer into `RSlab` for a live portable resource. |
 | `getHost` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $T: Type, res: Resource T -> opt ptr RM T with [/mem/Read RM, /mem/Read R]` | Borrow a typed pointer into `RM` for a live host-only resource. |
 | `getOffset` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), res_id: ResourceId -> U32 with [/mem/Read RM, /mem/Read R]` | Return the 32-bit slab offset of a live portable resource (`0` if absent or ZST). |
-| `readRaw` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), res_id: ResourceId -> opt ptr RSlab slice U8 with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow the raw byte slice in `RSlab` of a live portable resource. |
+| `readRaw` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), res_id: ResourceId -> opt str RSlab with [/mem/Read RM, /mem/Read R, /mem/Read RMem]` | Borrow the raw byte slice in `RSlab` of a live portable resource. |
 | `removeById` | `fun $R: Region, self: ptr R (ResourceStore RM RSlab), $RMem: Region, slab: ptr RMem (SlabAllocator RM RSlab), world_id: WorldId, res_id: ResourceId -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RMem, Alloc RM, /mem/Write RMem]` | Remove a live resource (portable or host-only), returning `true` if it was present. |
 
 ### `ScalarKind`
@@ -1618,9 +1618,9 @@ Fixed-capacity inline UTF-8 label (up to 64 bytes) with target-invariant portabl
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `ShortName` | Empty label. |
-| `fromSlice` | `fun $R: Region, s: ptr R slice U8 -> ShortName with [/mem/Read R]` | Construct a `ShortName` from a UTF-8 slice (truncating cleanly at 64 bytes if longer). |
-| `asSlice` | `fun $R: Region, self: ptr R ShortName -> ptr R slice U8 with [/mem/Read R]` | Borrow the stored UTF-8 bytes as a slice. |
-| `eqlSlice` | `fun $R: Region, self: ptr R ShortName, $Ro: Region, other: ptr Ro slice U8 -> Bool with [/mem/Read R, /mem/Read Ro]` | Return `true` when the stored label equals `other`. |
+| `fromSlice` | `fun $R: Region, s: str R -> ShortName with [/mem/Read R]` | Construct a `ShortName` from a UTF-8 slice (truncating cleanly at 64 bytes if longer). |
+| `asSlice` | `fun $R: Region, self: ptr R ShortName -> str R with [/mem/Read R]` | Borrow the stored UTF-8 bytes as a slice. |
+| `eqlSlice` | `fun $R: Region, self: ptr R ShortName, $Ro: Region, other: str Ro -> Bool with [/mem/Read R, /mem/Read Ro]` | Return `true` when the stored label equals `other`. |
 
 ### `SimWorldHandle`
 
@@ -1682,9 +1682,9 @@ Offset-addressed coalescing slab allocator parameterized by metadata region `RM`
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `initOwned` | `fun initial_bytes: U32 -> SlabAllocator RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create an owned growable `RSlab` linear heap allocated via ambient `/mem/Alloc RM`. |
-| `initExternal` | `fun buf: ptr RSlab slice U8 -> SlabAllocator RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Wrap an externally owned `RSlab` linear memory buffer (e.g., a Wasmtime linear memory). |
+| `initExternal` | `fun buf: str RSlab -> SlabAllocator RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Wrap an externally owned `RSlab` linear memory buffer (e.g., a Wasmtime linear memory). |
 | `deinit` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab) -> () with [/mem/Read R, /mem/Write R, Alloc RM]` | Release all allocator metadata and owned backing memory. |
-| `syncExternalBacking` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), buf: ptr RSlab slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Update external `RSlab` base pointer and capacity after the host grows linear memory. |
+| `syncExternalBacking` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), buf: str RSlab -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Update external `RSlab` base pointer and capacity after the host grows linear memory. |
 | `basePtr` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab) -> opt ptr RSlab buffer U8 with [/mem/Read R]` | Return the current base pointer into `RSlab`. |
 | `bytesUsed` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab) -> U32 with [/mem/Read R]` | Return total allocated bytes across all worlds. |
 | `bytesUsedBy` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), world_id: WorldId -> U32 with [/mem/Read RM, /mem/Read R]` | Return live bytes currently owned by `world_id`. |
@@ -1698,7 +1698,7 @@ Offset-addressed coalescing slab allocator parameterized by metadata region `RM`
 | `freeBytesFor` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), world_id: WorldId, off: U32, byte_len: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Return `[off, off + byte_len)` owned by `world_id` to the coalescing free list. |
 | `reallocBytesFor` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), world_id: WorldId, old_off: U32, old_len: U32, new_len: U32, align: U32 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write R, Alloc RM, /mem/Write RSlab]` | Resize a block owned by `world_id`, extending in-place into an adjacent free block when possible. |
 | `freeAllForWorld` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), world_id: WorldId -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Reclaim every live allocation owned by `world_id` without disturbing sibling worlds. |
-| `rawSlice` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), off: U32, byte_len: U32 -> ptr RSlab slice U8 with [/mem/Read R]` | Borrow a raw `RSlab` byte slice starting at `off`. |
+| `rawSlice` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), off: U32, byte_len: U32 -> str RSlab with [/mem/Read R]` | Borrow a raw `RSlab` byte slice starting at `off`. |
 | `sliceAt` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), T: Type, off: U32, count: U32 -> ptr RSlab slice T with [/mem/Read R]` | Borrow a typed zero-copy `RSlab` slice of `count` elements of `T` starting at `off`. |
 | `ptrAt` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), T: Type, off: U32, index: U32 -> ptr RSlab T with [/mem/Read R]` | Borrow a typed pointer to element `index` of a `T` column at `off`. |
 | `opaquePtrAt` | `fun $R: Region, self: ptr R (SlabAllocator RM RSlab), off: U32, elem_size: U32, index: U32 -> opt ptr RSlab Opaque with [/mem/Read R]` | Borrow an opaque pointer to element `index` of a column with stride `elem_size`. |
@@ -1759,7 +1759,7 @@ Runtime registry mapping stable names to component, resource, event, and relatio
 | --- | --- | --- |
 | `empty` | `TypeRegistry RM` | Empty `TypeRegistry`. |
 | `deinit` | `fun $R: Region, self: ptr R (TypeRegistry RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all heap buffers and schemas owned by this registry. |
-| `nameSlice` | `fun $R: Region, self: ptr R (TypeRegistry RM), off: U32, len: U32 -> ptr RM slice U8 with [/mem/Read R]` | Return the UTF-8 name slice at `(off, len)`. |
+| `nameSlice` | `fun $R: Region, self: ptr R (TypeRegistry RM), off: U32, len: U32 -> str RM with [/mem/Read R]` | Return the UTF-8 name slice at `(off, len)`. |
 | `componentCount` | `fun $R: Region, self: ptr R (TypeRegistry RM) -> U32 with [/mem/Read R]` | Return the number of registered component types. |
 | `resourceCount` | `fun $R: Region, self: ptr R (TypeRegistry RM) -> U32 with [/mem/Read R]` | Return the number of registered resource types. |
 | `eventCount` | `fun $R: Region, self: ptr R (TypeRegistry RM) -> U32 with [/mem/Read R]` | Return the number of registered event types. |
@@ -1771,26 +1771,26 @@ Runtime registry mapping stable names to component, resource, event, and relatio
 | `getEventInfo` | `fun $R: Region, self: ptr R (TypeRegistry RM), id: EventId -> EventInfo with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return metadata for event `id`. |
 | `getEventSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), id: EventId -> ptr RM (TypeSchema RM) with [/ctrl/Err, /mem/Read R]` | Borrow the `TypeSchema` for event `id`. |
 | `getRelationInfo` | `fun $R: Region, self: ptr R (TypeRegistry RM), id: RelationId -> RelationInfo with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return metadata for relation `id`. |
-| `findComponentByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8 -> opt ComponentId with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered component by exact stable name. |
-| `findResourceByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8 -> opt ResourceId with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered resource by exact stable name. |
-| `findRelationByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8 -> opt Relation with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered relation by exact stable name. |
+| `findComponentByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN -> opt ComponentId with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered component by exact stable name. |
+| `findResourceByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN -> opt ResourceId with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered resource by exact stable name. |
+| `findRelationByName` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN -> opt Relation with [/mem/Read RM, /mem/Read R, /mem/Read RN]` | Look up a registered relation by exact stable name. |
 | `registerComponentWithSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), schema_in: TypeSchema RM -> ComponentId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register a component using a prebuilt `TypeSchema` (takes ownership of `schema`). |
 | `replaceComponentSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), id: ComponentId, schema_in: TypeSchema RM -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Replace an existing component's metadata and `TypeSchema` in place after hot-reload migration. |
-| `registerComponentRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> ComponentId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a component from raw layout metadata (used across Wasm/SDK boundaries). |
-| `registerComponent` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8 -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (wasm32/native invariant) component type `T` with its `/refl` schema. |
-| `registerComponentWithDefault` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8, default_val: T -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable component type `T` while capturing per-field default bytes from `default_val`. |
-| `registerHostComponent` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8 -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Escape hatch for host-only components holding target-width pointers or slices. |
+| `registerComponentRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> ComponentId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a component from raw layout metadata (used across Wasm/SDK boundaries). |
+| `registerComponent` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (wasm32/native invariant) component type `T` with its `/refl` schema. |
+| `registerComponentWithDefault` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN, default_val: T -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable component type `T` while capturing per-field default bytes from `default_val`. |
+| `registerHostComponent` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Escape hatch for host-only components holding target-width pointers or slices. |
 | `registerResourceWithSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), schema_in: TypeSchema RM -> ResourceId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register a resource using a prebuilt `TypeSchema` (takes ownership of `schema`). |
 | `replaceResourceSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), id: ResourceId, schema_in: TypeSchema RM -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Replace an existing resource's metadata and `TypeSchema` in place after hot-reload migration. |
-| `registerResourceRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> ResourceId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable resource from raw layout metadata. |
-| `registerResource` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8 -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (slab-backed, serializable) singleton resource type `T`. |
-| `registerResourceWithDefault` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8, default_val: T -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable singleton resource type `T` while capturing default bytes from `default_val`. |
-| `registerHostResource` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: ptr RN slice U8 -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a host-only singleton resource type `T` (stored in `RM`, excluded from pure snapshots). |
+| `registerResourceRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> ResourceId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable resource from raw layout metadata. |
+| `registerResource` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (slab-backed, serializable) singleton resource type `T`. |
+| `registerResourceWithDefault` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN, default_val: T -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable singleton resource type `T` while capturing default bytes from `default_val`. |
+| `registerHostResource` | `fun $R: Region, self: ptr R (TypeRegistry RM), T: Type, $RN: Region, name: str RN -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a host-only singleton resource type `T` (stored in `RM`, excluded from pure snapshots). |
 | `registerEventWithSchema` | `fun $R: Region, self: ptr R (TypeRegistry RM), schema_in: TypeSchema RM -> EventId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Register an event using a prebuilt `TypeSchema` (takes ownership of `schema`). |
-| `registerEventRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> EventId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register an event payload from raw layout metadata. |
-| `registerEvent` | `fun $R: Region, self: ptr R (TypeRegistry RM), E: Type, $RN: Region, name: ptr RN slice U8 -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (wasm32/native invariant) event payload type `E`. |
-| `registerHostEvent` | `fun $R: Region, self: ptr R (TypeRegistry RM), E: Type, $RN: Region, name: ptr RN slice U8 -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Escape hatch for host-only events holding target-width pointers or slices. |
-| `registerRelation` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: ptr RN slice U8, kind: RelationKind -> Relation with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a named entity-to-entity relationship (`.exclusive` or `.multi`). |
+| `registerEventRaw` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> EventId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register an event payload from raw layout metadata. |
+| `registerEvent` | `fun $R: Region, self: ptr R (TypeRegistry RM), E: Type, $RN: Region, name: str RN -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a portable (wasm32/native invariant) event payload type `E`. |
+| `registerHostEvent` | `fun $R: Region, self: ptr R (TypeRegistry RM), E: Type, $RN: Region, name: str RN -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Escape hatch for host-only events holding target-width pointers or slices. |
+| `registerRelation` | `fun $R: Region, self: ptr R (TypeRegistry RM), $RN: Region, name: str RN, kind: RelationKind -> Relation with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, /mem/Read RN, Alloc RM]` | Register a named entity-to-entity relationship (`.exclusive` or `.multi`). |
 
 ### `TypeSchema`
 
@@ -1826,21 +1826,21 @@ Runtime schema descriptor derived at compile time via `/refl/*` for a registered
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `deinit` | `fun $R: Region, self: ptr R (TypeSchema RM) -> () with [/mem/Read R, /mem/Write R, Alloc RM]` | Release all heap buffers owned by this schema. |
-| `fromType` | `fun T: Type, $Rn: Region, stable_name: ptr Rn slice U8 -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a `TypeSchema` from compile-time `/refl/*` metadata for type `T`. |
-| `fromTypeWithDefault` | `fun T: Type, $Rn: Region, stable_name: ptr Rn slice U8, default_val: T -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a `TypeSchema` for `T` and capture exact per-field default bytes from `default_val` (e.g. `T{}` / `T{ .../refl/defaults }`). |
-| `fromRaw` | `fun $Rn: Region, stable_name: ptr Rn slice U8, layout_hash: U64, size: U32, align: U32 -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a minimal raw schema (0 fields) for dynamic or guest-registered types. |
+| `fromType` | `fun T: Type, $Rn: Region, stable_name: str Rn -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a `TypeSchema` from compile-time `/refl/*` metadata for type `T`. |
+| `fromTypeWithDefault` | `fun T: Type, $Rn: Region, stable_name: str Rn, default_val: T -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a `TypeSchema` for `T` and capture exact per-field default bytes from `default_val` (e.g. `T{}` / `T{ .../refl/defaults }`). |
+| `fromRaw` | `fun $Rn: Region, stable_name: str Rn, layout_hash: U64, size: U32, align: U32 -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read Rn, /mem/Write RM, Alloc RM]` | Construct a minimal raw schema (0 fields) for dynamic or guest-registered types. |
 | `clone` | `fun $R: Region, self: ptr R (TypeSchema RM) -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Deep-copy this schema into a fresh `TypeSchema RM`. |
-| `name` | `fun $R: Region, self: ptr R (TypeSchema RM) -> ptr RM slice U8 with [/mem/Read R]` | Return the stable registered name of this schema. |
-| `typeName` | `fun $R: Region, self: ptr R (TypeSchema RM) -> ptr RM slice U8 with [/mem/Read R]` | Return the reflected `/refl/typeName` string of this schema. |
+| `name` | `fun $R: Region, self: ptr R (TypeSchema RM) -> str RM with [/mem/Read R]` | Return the stable registered name of this schema. |
+| `typeName` | `fun $R: Region, self: ptr R (TypeSchema RM) -> str RM with [/mem/Read R]` | Return the reflected `/refl/typeName` string of this schema. |
 | `fieldCount` | `fun $R: Region, self: ptr R (TypeSchema RM) -> USize with [/mem/Read R]` | Return the number of reflected fields. |
 | `fieldAt` | `fun $R: Region, self: ptr R (TypeSchema RM), idx: USize -> FieldSchema with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return field descriptor `idx`. |
-| `fieldName` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> ptr RM slice U8 with [/mem/Read R]` | Return the UTF-8 name of field `f`. |
-| `fieldTypeName` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> ptr RM slice U8 with [/mem/Read R]` | Return the reflected type name of field `f`. |
-| `fieldDefaultBytes` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> ptr RM slice U8 with [/mem/Read R]` | Return the captured default byte slice for field `f` (empty if not captured). |
-| `defaultInstanceBytes` | `fun $R: Region, self: ptr R (TypeSchema RM) -> ptr RM slice U8 with [/mem/Read R]` | Return the captured default bytes for the whole struct (empty if not captured). |
-| `findFieldByName` | `fun $R: Region, self: ptr R (TypeSchema RM), $Rt: Region, target: ptr Rt slice U8 -> opt FieldSchema with [/mem/Read RM, /mem/Read R, /mem/Read Rt]` | Find a field descriptor by exact UTF-8 field name. |
+| `fieldName` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> str RM with [/mem/Read R]` | Return the UTF-8 name of field `f`. |
+| `fieldTypeName` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> str RM with [/mem/Read R]` | Return the reflected type name of field `f`. |
+| `fieldDefaultBytes` | `fun $R: Region, self: ptr R (TypeSchema RM), f: FieldSchema -> str RM with [/mem/Read R]` | Return the captured default byte slice for field `f` (empty if not captured). |
+| `defaultInstanceBytes` | `fun $R: Region, self: ptr R (TypeSchema RM) -> str RM with [/mem/Read R]` | Return the captured default bytes for the whole struct (empty if not captured). |
+| `findFieldByName` | `fun $R: Region, self: ptr R (TypeSchema RM), $Rt: Region, target: str Rt -> opt FieldSchema with [/mem/Read RM, /mem/Read R, /mem/Read Rt]` | Find a field descriptor by exact UTF-8 field name. |
 | `encodeBinary` | `fun $R: Region, self: ptr R (TypeSchema RM), $Ro: Region, out: ptr Ro (ArrayList RM U8) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Ro, Alloc RM, /mem/Write Ro]` | Encode this `TypeSchema` in canonical little-endian binary format onto `out`. |
-| `decodeBinary` | `fun $R: Region, src: ptr R slice U8, $Rp: Region, pos: ptr Rp USize -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM, /mem/Write Rp]` | Decode a `TypeSchema` from `src` starting at `pos.*`, advancing `pos.*`. |
+| `decodeBinary` | `fun $R: Region, src: str R, $Rp: Region, pos: ptr Rp USize -> TypeSchema RM with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM, /mem/Write Rp]` | Decode a `TypeSchema` from `src` starting at `pos.*`, advancing `pos.*`. |
 
 ### `TypedHandlerFn`
 
@@ -1911,7 +1911,7 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `init` | `fun -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with default `WorldId.sim_first` and an owned 64 KiB slab. |
 | `initWithId` | `fun world_id: WorldId -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with an explicit `world_id` and an owned 64 KiB slab. |
 | `initWithCapacity` | `fun world_id: WorldId, initial_bytes: U32 -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a standalone `World` with an owned growable `RSlab` slab of `initial_bytes`. |
-| `initWithBuffer` | `fun world_id: WorldId, buf: ptr RSlab slice U8 -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a `World` backed by an external `RSlab` linear memory slice. |
+| `initWithBuffer` | `fun world_id: WorldId, buf: str RSlab -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a `World` backed by an external `RSlab` linear memory slice. |
 | `initWithSharedSlab` | `fun world_id: WorldId, slab_ptr: ptr RM (SlabAllocator RM RSlab) -> World RM RSlab with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Create a `World` sharing an externally managed `SlabAllocator RM RSlab` isolated by `world_id`. |
 | `deinit` | `fun $R: Region, self: ptr R (World RM RSlab) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all world state and free every slab allocation owned by this world. |
 | `statePtr` | `fun $R: Region, self: ptr R (World RM RSlab) -> ptr RM struct { .world_id: WorldId, .slab: ptr RM (SlabAllocator RM RSlab), .owns_slab: Bool, .registry: TypeRegistry RM, .entities: EntityAllocator RM, .archetypes: ArchetypeStore RM RSlab, .relations: RelationStore RM, .resources: ResourceStore RM RSlab, .bus: EventBus RM RSlab, .commands: CommandQueue RM } with [/ctrl/Err, /mem/Read R]` | Borrow the internal `State` pointer, failing if uninitialized or deinited. |
@@ -1919,27 +1919,27 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `slabPtr` | `fun $R: Region, self: ptr R (World RM RSlab) -> ptr RM (SlabAllocator RM RSlab) with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow the underlying `SlabAllocator RM RSlab` pointer. |
 | `registryPtr` | `fun $R: Region, self: ptr R (World RM RSlab) -> ptr RM (TypeRegistry RM) with [/ctrl/Err, /mem/Read R]` | Borrow the underlying `TypeRegistry RM` pointer. |
 | `slabBase` | `fun $R: Region, self: ptr R (World RM RSlab) -> opt ptr RSlab buffer U8 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return the current `RSlab` linear memory base pointer. |
-| `syncExternalBuffer` | `fun $R: Region, self: ptr R (World RM RSlab), buf: ptr RSlab slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Synchronize an external `RSlab` buffer after host linear memory growth. |
-| `registerComponent` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8 -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable component type `T` with comptime `/refl` schema metadata. |
-| `registerComponentWithDefault` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8, default_val: T -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable component type `T` while capturing `/refl/defaults` bytes from `default_val`. |
-| `registerHostComponent` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8 -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only component type `T` (excluded from pure snapshots). |
-| `registerComponentRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> IdU32 'Component with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a component from raw layout metadata. |
-| `registerResource` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8 -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable (slab-backed, serializable) singleton resource type `T`. |
-| `registerResourceWithDefault` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8, default_val: T -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable singleton resource type `T` while capturing default bytes from `default_val`. |
-| `registerHostResource` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: ptr RN slice U8 -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only singleton resource type `T` (stored in `RM`, skipped in pure snapshots). |
-| `registerResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> IdU32 'Resource with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable resource from raw layout metadata. |
-| `registerEvent` | `fun $R: Region, self: ptr R (World RM RSlab), E: Type, $RN: Region, name: ptr RN slice U8 -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable event payload type `E`. |
-| `registerHostEvent` | `fun $R: Region, self: ptr R (World RM RSlab), E: Type, $RN: Region, name: ptr RN slice U8 -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only event payload type `E`. |
-| `registerEventRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: ptr RN slice U8, layout_hash: U64, size: U32, align: U32 -> IdU32 'Event with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register an event payload from raw layout metadata. |
-| `registerRelation` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: ptr RN slice U8, kind: RelationKind -> Relation with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a named entity-to-entity relationship. |
+| `syncExternalBuffer` | `fun $R: Region, self: ptr R (World RM RSlab), buf: str RSlab -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Synchronize an external `RSlab` buffer after host linear memory growth. |
+| `registerComponent` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable component type `T` with comptime `/refl` schema metadata. |
+| `registerComponentWithDefault` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN, default_val: T -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable component type `T` while capturing `/refl/defaults` bytes from `default_val`. |
+| `registerHostComponent` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN -> Component T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only component type `T` (excluded from pure snapshots). |
+| `registerComponentRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> IdU32 'Component with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a component from raw layout metadata. |
+| `registerResource` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable (slab-backed, serializable) singleton resource type `T`. |
+| `registerResourceWithDefault` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN, default_val: T -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable singleton resource type `T` while capturing default bytes from `default_val`. |
+| `registerHostResource` | `fun $R: Region, self: ptr R (World RM RSlab), T: Type, $RN: Region, name: str RN -> Resource T with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only singleton resource type `T` (stored in `RM`, skipped in pure snapshots). |
+| `registerResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> IdU32 'Resource with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable resource from raw layout metadata. |
+| `registerEvent` | `fun $R: Region, self: ptr R (World RM RSlab), E: Type, $RN: Region, name: str RN -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a portable event payload type `E`. |
+| `registerHostEvent` | `fun $R: Region, self: ptr R (World RM RSlab), E: Type, $RN: Region, name: str RN -> Event E with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a host-only event payload type `E`. |
+| `registerEventRaw` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: str RN, layout_hash: U64, size: U32, align: U32 -> IdU32 'Event with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register an event payload from raw layout metadata. |
+| `registerRelation` | `fun $R: Region, self: ptr R (World RM RSlab), $RN: Region, name: str RN, kind: RelationKind -> Relation with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read RN, Alloc RM]` | Register a named entity-to-entity relationship. |
 | `componentSchema` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, comp: Component T -> ptr RM (TypeSchema RM) with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow the reflected `TypeSchema` for component `comp`. |
 | `resourceSchema` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T -> ptr RM (TypeSchema RM) with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow the reflected `TypeSchema` for resource `res`. |
 | `insertResource` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab]` | Insert or overwrite a portable singleton resource `res` in `RSlab`. |
-| `insertResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId, $RB: Region, bytes: ptr RB slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RB, Alloc RM, /mem/Write RSlab]` | Insert or overwrite a portable singleton resource from raw bytes in `RSlab`. |
+| `insertResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId, $RB: Region, bytes: str RB -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RB, Alloc RM, /mem/Write RSlab]` | Insert or overwrite a portable singleton resource from raw bytes in `RSlab`. |
 | `insertHostResource` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Insert or overwrite a host-only singleton resource `res` in `RM`. |
 | `getResource` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T -> opt ptr RSlab T with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow a typed pointer in `RSlab` to a live portable singleton resource. |
 | `getHostResource` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T -> opt ptr RM T with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow a typed pointer in `RM` to a live host-only singleton resource. |
-| `readResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId -> opt ptr RSlab slice U8 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow raw bytes in `RSlab` of a live portable singleton resource. |
+| `readResourceRaw` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId -> opt str RSlab with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow raw bytes in `RSlab` of a live portable singleton resource. |
 | `getResourceOffset` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return the 32-bit slab offset of a live portable resource (`0` if absent or ZST). |
 | `hasResource` | `fun $R: Region, self: ptr R (World RM RSlab), $T: Type, res: Resource T -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return `true` when resource `res` is currently inserted. |
 | `hasResourceId` | `fun $R: Region, self: ptr R (World RM RSlab), res_id: ResourceId -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return `true` when raw resource `res_id` is currently inserted. |
@@ -1951,7 +1951,7 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `add` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, $T: Type, comp: Component T, value: T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage adding or upserting component `comp` on entity `e`. |
 | `addTag` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage attaching a zero-sized tag component `comp` on entity `e`. |
 | `remove` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, $T: Type, comp: Component T -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage removing component `comp` from entity `e`. |
-| `addRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: ptr RB slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM, /mem/Read RB]` | Stage adding raw component bytes for `comp_id` on entity `e`. |
+| `addRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $RB: Region, bytes: str RB -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM, /mem/Read RB]` | Stage adding raw component bytes for `comp_id` on entity `e`. |
 | `removeRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage removing raw `comp_id` from entity `e`. |
 | `link` | `fun $R: Region, self: ptr R (World RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage linking directed relationship edge `src --rel--> dst`. |
 | `unlink` | `fun $R: Region, self: ptr R (World RM RSlab), src: EntityId, rel: Relation, dst: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Stage unlinking directed relationship edge `src --rel--> dst`. |
@@ -1967,8 +1967,8 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `resourcesPtr` | `fun $R: Region, self: ptr R (World RM RSlab) -> ptr RM (ResourceStore RM RSlab) with [/ctrl/Err, /mem/Read R]` | Borrow the singleton resource store pointer. |
 | `getCompOffset` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return the 32-bit slab byte offset of `comp_id` on entity `e` (`0` if absent or tag). |
 | `hasCompId` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return `true` when `e` is alive and has raw `comp_id`. |
-| `readCompRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $Ro: Region, out_buf: ptr Ro slice U8 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write Ro]` | Read raw component bytes for `comp_id` on entity `e` into `out_buf`, returning bytes copied. |
-| `writeCompRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $Rd: Region, data: ptr Rd slice U8 -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RSlab, /mem/Read Rd]` | Overwrite an existing component `comp_id` on an alive entity in place, returning `true` on success. |
+| `readCompRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $Ro: Region, out_buf: str Ro -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write Ro]` | Read raw component bytes for `comp_id` on entity `e` into `out_buf`, returning bytes copied. |
+| `writeCompRaw` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, comp_id: ComponentId, $Rd: Region, data: str Rd -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RSlab, /mem/Read Rd]` | Overwrite an existing component `comp_id` on an alive entity in place, returning `true` on success. |
 | `get` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, $T: Type, comp: Component T -> opt ptr RSlab T with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Borrow a zero-copy typed component pointer in `RSlab` for an alive entity. |
 | `has` | `fun $R: Region, self: ptr R (World RM RSlab), e: EntityId, $T: Type, comp: Component T -> Bool with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return `true` when `e` is alive and has component `comp`. |
 | `targetsOf` | `fun $R: Region, self: ptr R (World RM RSlab), src: EntityId, rel: Relation -> ptr RM slice EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return all outgoing targets of `(src, rel)`. |
@@ -1983,14 +1983,14 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `onGlobalEventRaw` | `fun $R: Region, self: ptr R (World RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab]), user_data: U64 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased global event handler (`owner_id = 0`). |
 | `onGlobalEventRawOwned` | `fun $R: Region, self: ptr R (World RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased global event handler tagged with `owner_id`. |
 | `removeHandlersByOwner` | `fun $R: Region, self: ptr R (World RM RSlab), owner_id: U32 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Deactivate all event handlers belonging to `owner_id`. |
-| `fireRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: ptr RP slice U8, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a raw event synchronously on `target` with propagation `prop`, mutating `payload_bytes` in place. |
+| `fireRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: str RP, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a raw event synchronously on `target` with propagation `prop`, mutating `payload_bytes` in place. |
 | `fire` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed event synchronously on `target` with propagation `prop`, mutating `payload` in place. |
-| `fireGlobalRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: ptr RP slice U8 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, Alloc RM, /mem/Write RSlab, /mem/Write RP]` | Fire a raw world-level (global) event synchronously, mutating `payload_bytes` in place. |
+| `fireGlobalRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: str RP -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, Alloc RM, /mem/Write RSlab, /mem/Write RP]` | Fire a raw world-level (global) event synchronously, mutating `payload_bytes` in place. |
 | `fireGlobal` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed world-level (global) event synchronously, mutating `payload` in place. |
-| `sendRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $Rp: Region, payload: ptr Rp slice U8 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
+| `sendRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $Rp: Region, payload: str Rp -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
 | `send` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Enqueue a typed event value onto the double-buffered channel for `ev`. |
 | `readEventCount` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, since_seq: U64 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
-| `readEventAt` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: ptr Ro slice U8 -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
+| `readEventAt` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: str Ro -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Copy the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
 | `readEvents` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, $Rc: Region, cursor: ptr Rc EventCursor, $Rest: Row, body: (fun E -> () with [...Rest]) -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read Rc, /mem/Write Rc, ...Rest]` | Iterate all unread queued events for `ev` starting at `cursor`, advancing `cursor` automatically. |
 | `clearEventQueue` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Clear both buffers of the queued event channel for `ev_id`. |
 | `swapEventQueues` | `fun $R: Region, self: ptr R (World RM RSlab) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Advance the double-buffer frame boundary for all queued event channels. |
@@ -2004,7 +2004,7 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `query4` | `fun $R: Region, self: ptr R (World RM RSlab), $T0: Type, c0: Component T0, $T1: Type, c1: Component T1, $T2: Type, c2: Component T2, $T3: Type, c3: Component T3, $Rest: Row, body: (fun ptr RSlab slice EntityId, ptr RSlab slice T0, ptr RSlab slice T1, ptr RSlab slice T2, ptr RSlab slice T3 -> () with [...Rest]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, ...Rest]` | Iterate all non-empty archetypes containing `(c0, c1, c2, c3)`. |
 | `query4Filtered` | `fun $R: Region, self: ptr R (World RM RSlab), $T0: Type, c0: Component T0, $T1: Type, c1: Component T1, $T2: Type, c2: Component T2, $T3: Type, c3: Component T3, filter: QueryFilter, $Rest: Row, body: (fun ptr RSlab slice EntityId, ptr RSlab slice T0, ptr RSlab slice T1, ptr RSlab slice T2, ptr RSlab slice T3 -> () with [...Rest]) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, ...Rest]` | Iterate all non-empty archetypes containing `(c0, c1, c2, c3)` and matching `filter`. |
 | `serializeWorld` | `fun $R: Region, self: ptr R (World RM RSlab), $Ro: Region, out: ptr Ro (ArrayList RM U8) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read Ro, Alloc RM, /mem/Write Ro]` | Serialize this world's portable components, resources, entities, and relations into `out`. |
-| `deserializeWorld` | `fun $R: Region, self: ptr R (World RM RSlab), $RB: Region, bytes: ptr RB slice U8, $RMap: Region, remap_out: ptr RMap (HashMapCustom RM EntityId EntityId ((Hash EntityId).hash) ((Hash EntityId).eql)) -> SnapshotHeader with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RB, Alloc RM, /mem/Write RSlab, /mem/Read RMap, /mem/Write RMap]` | Deserialize a `"KITWORLD"` binary snapshot into this world, recording `old -> new` entity remappings. |
+| `deserializeWorld` | `fun $R: Region, self: ptr R (World RM RSlab), $RB: Region, bytes: str RB, $RMap: Region, remap_out: ptr RMap (HashMapCustom RM EntityId EntityId ((Hash EntityId).hash) ((Hash EntityId).eql)) -> SnapshotHeader with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RB, Alloc RM, /mem/Write RSlab, /mem/Read RMap, /mem/Write RMap]` | Deserialize a `"KITWORLD"` binary snapshot into this world, recording `old -> new` entity remappings. |
 
 ### `WorldId`
 
@@ -2095,7 +2095,7 @@ Default event handler priority (`0`).
 ### `snapshot_magic`
 
 ```tess
-snapshot_magic : ptr 'Constant slice U8
+snapshot_magic : str 'Constant
 ```
 
 Eight-byte snapshot file header magic (`"KITWORLD"`).
@@ -2119,7 +2119,7 @@ deserializeWorld : fun
     $RSlab: Region
     world: ptr Rw (World RM RSlab)
     $RB: Region
-    bytes: ptr RB slice U8
+    bytes: str RB
     $RMap: Region
     remap_out: ptr RMap (HashMapCustom RM EntityId EntityId ((Hash EntityId).hash) ((Hash EntityId).eql))
 -> SnapshotHeader
@@ -2323,7 +2323,7 @@ Compute a canonical FNV-1a signature hash over a sorted slice of `ComponentId`s.
 ### `inspectSnapshotHeader`
 
 ```tess
-inspectSnapshotHeader : fun $R: Region, bytes: ptr R slice U8 -> SnapshotHeader
+inspectSnapshotHeader : fun $R: Region, bytes: str R -> SnapshotHeader
     with [/ctrl/Err, /mem/Read R]
 ```
 
@@ -2973,11 +2973,7 @@ Read a typed copy of portable singleton resource `res` through `GroutEcs` (`null
 ### `sdkRegisterComponent`
 
 ```tess
-sdkRegisterComponent : fun
-    T: Type
-    $R: Region
-    name: ptr R slice U8
--> Component T
+sdkRegisterComponent : fun T: Type, $R: Region, name: str R -> Component T
     with [/ctrl/Err, /mem/Read R, GroutEcs]
 ```
 
@@ -2986,7 +2982,7 @@ Register a portable component `T` through `GroutEcs`.
 ### `sdkRegisterEvent`
 
 ```tess
-sdkRegisterEvent : fun E: Type, $R: Region, name: ptr R slice U8 -> Event E
+sdkRegisterEvent : fun E: Type, $R: Region, name: str R -> Event E
     with [/ctrl/Err, /mem/Read R, GroutEcs]
 ```
 
@@ -2997,7 +2993,7 @@ Register a portable event `E` through `GroutEcs`.
 ```tess
 sdkRegisterRelation : fun
     $R: Region
-    name: ptr R slice U8
+    name: str R
     kind: RelationKind
 -> Relation
     with [/mem/Read R, GroutEcs]
@@ -3008,11 +3004,7 @@ Register a relationship through `GroutEcs`.
 ### `sdkRegisterResource`
 
 ```tess
-sdkRegisterResource : fun
-    T: Type
-    $R: Region
-    name: ptr R slice U8
--> Resource T
+sdkRegisterResource : fun T: Type, $R: Region, name: str R -> Resource T
     with [/ctrl/Err, /mem/Read R, GroutEcs]
 ```
 

@@ -222,8 +222,8 @@ Re-exported pluggable text shaping effect.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` |  |
-| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` |  |
-| `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` |  |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, str R -> FontRunSpan with [/mem/Read R]` |  |
+| `shapeRun` | `fun ShapeRunRequest, $R: Region, str R, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` |  |
 
 ### `Ui`
 
@@ -239,7 +239,7 @@ Immediate-mode UI builder effect designed with flat, region-free operations for 
 | --- | --- | --- |
 | `openBox` | `fun BoxDesc -> ElementId` | Open a container or visual box element and push it onto the active parent stack. |
 | `closeBox` | `fun -> ()` | Close the topmost open box element on the active parent stack. |
-| `emitText` | `fun $R: Region, ptr R slice U8, SpanDesc -> ElementId with [/mem/Read R]` | Emit a standalone text leaf or inline span inside the current `.inline_flow` container. |
+| `emitText` | `fun $R: Region, str R, SpanDesc -> ElementId with [/mem/Read R]` | Emit a standalone text leaf or inline span inside the current `.inline_flow` container. |
 | `emitImage` | `fun ImageDesc -> ElementId` | Emit a textured image leaf element. |
 | `emitCustom` | `fun CustomDesc -> ElementId` | Emit a backend-defined custom draw leaf element. |
 | `emitLineBreak` | `fun -> ()` | Emit an explicit mandatory line break inside the current `.inline_flow` container. |
@@ -261,17 +261,17 @@ Immediate-mode UI builder effect designed with flat, region-free operations for 
 | `pointerMoved` | `fun -> Bool` | Return `true` if the pointer moved since the previous frame. |
 | `consumeEscape` | `fun ElementId -> Bool` | Consume an `Escape` press exclusively for the topmost dismissible overlay `owner_id`. |
 | `setCursor` | `fun CursorShape -> ()` | Request a platform cursor shape hint for this frame. |
-| `copyToClipboard` | `fun $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Request copying UTF-8 `text` to the host clipboard in `FrameOutput`. |
+| `copyToClipboard` | `fun $R: Region, str R -> () with [/mem/Read R]` | Request copying UTF-8 `text` to the host clipboard in `FrameOutput`. |
 | `requestPaste` | `fun -> ()` | Request host clipboard paste text on the next frame in `FrameOutput`. |
 | `focusedId` | `fun -> ElementId` | Return the currently focused `ElementId` (`ElementId.none` when unfocused). |
 | `requestFocus` | `fun ElementId, Bool -> ()` | Programmatically move focus to `id` (`via_keyboard` controls keyboard focus-ring visibility). |
 | `releaseFocus` | `fun -> ()` | Programmatically clear keyboard focus. |
 | `setScrollOffset` | `fun ElementId, F32, F32 -> ()` | Programmatically update persisted scroll offset `(sx, sy)` on scrollable container `id`. |
-| `readStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> Bool with [/mem/Write R]` | Read raw bytes from persistent typed widget state slot `(id, type_hash)` into `dst`. |
-| `writeStateRaw` | `fun ElementId, U64, $R: Region, ptr R slice U8 -> () with [/mem/Read R]` | Write raw bytes `src` into persistent typed widget state slot `(id, type_hash)`. |
+| `readStateRaw` | `fun ElementId, U64, $R: Region, str R -> Bool with [/mem/Write R]` | Read raw bytes from persistent typed widget state slot `(id, type_hash)` into `dst`. |
+| `writeStateRaw` | `fun ElementId, U64, $R: Region, str R -> () with [/mem/Read R]` | Write raw bytes `src` into persistent typed widget state slot `(id, type_hash)`. |
 | `fontMetrics` | `fun FontId, F32 -> FontMetrics` | Query scaled typographic vertical metrics for `(font_id, font_size)` via the active `TextShaper`. |
-| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, ptr R slice U8 -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
-| `shapeRun` | `fun ShapeRunRequest, $R: Region, ptr R slice U8, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` storage via the active `TextShaper`, returning the total glyph count produced. |
+| `resolveFontRun` | `fun FontId, Script, OtTag, $R: Region, str R -> FontRunSpan with [/mem/Read R]` | Resolve the maximal cluster-atomic prefix of `text` handled by one concrete `FontId`. |
+| `shapeRun` | `fun ShapeRunRequest, $R: Region, str R, U32, $R1: Region, ptr R1 slice ShapedGlyph -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read R1, /mem/Write R1]` | Shape `text` (whose byte offsets begin at `cluster_base`) into caller-owned `out` storage via the active `TextShaper`, returning the total glyph count produced. |
 
 ## Types
 
@@ -367,7 +367,7 @@ Configuration descriptor for opening a UI container or box element (`Ui.openBox`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label mixed into the parent ID scope. |
+| `.id` | `opt str 'Constant` | Optional static string label mixed into the parent ID scope. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed `ElementId` (takes precedence over `.id`). |
 | `.id_index` | `U64` | Optional numeric discriminator mixed with `.id` for indexed siblings. |
 | `.class` | `StyleClassId` | Single semantic style class from the active `StyleSheet` (`class_none` = structural wrapper). |
@@ -506,7 +506,7 @@ Descriptor for emitting a backend-defined custom draw command (`Ui.emitCustom`).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label. |
+| `.id` | `opt str 'Constant` | Optional static string label. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed `ElementId`. |
 | `.sizing` | `Sizing` | Sizing policy for the custom viewport box. |
 | `.tag` | `U32` | Application-defined command discriminator tag. |
@@ -579,12 +579,12 @@ Hierarchical 64-bit stable identifier for UI elements across frames.
 | `fromRaw` | `fun v: U64 -> ElementId` | Wrap a raw 64-bit integer as an `ElementId`. |
 | `raw` | `fun self: ElementId -> U64` | Return the underlying 64-bit identifier value. |
 | `isValid` | `fun self: ElementId -> Bool` | Return `true` when this identifier is non-zero. |
-| `global` | `fun $R: Region, label: ptr R slice U8 -> ElementId with [/mem/Read R]` | Hash a UTF-8 byte slice into a standalone global `ElementId`. |
+| `global` | `fun $R: Region, label: str R -> ElementId with [/mem/Read R]` | Hash a UTF-8 byte slice into a standalone global `ElementId`. |
 | `mixOrdinal` | `fun parent: ElementId, ordinal: U32 -> ElementId` | Mix a child ordinal into a parent `ElementId`. |
-| `mixLabel` | `fun parent: ElementId, $R: Region, label: ptr R slice U8, index: U64 -> ElementId with [/mem/Read R]` | Mix a UTF-8 label and optional index into a parent `ElementId`. |
+| `mixLabel` | `fun parent: ElementId, $R: Region, label: str R, index: U64 -> ElementId with [/mem/Read R]` | Mix a UTF-8 label and optional index into a parent `ElementId`. |
 | `mixKey` | `fun parent: ElementId, key: U64 -> ElementId` | Mix an arbitrary 64-bit key into a parent `ElementId` (used by `idScope`). |
-| `fromSourceLoc` | `fun loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 } -> ElementId` | Derive a deterministic `ElementId` from a compile-time `/comptime/SourceLoc`. |
-| `here` | `fun $loc: struct { .file: ptr 'Constant slice U8, .module: ptr 'Constant slice U8, .fn_name: ptr 'Constant slice U8, .line: U32, .column: U32, .byte_offset: U32 } -> ElementId` | Derive a deterministic `ElementId` from the caller's compile-time source location. |
+| `fromSourceLoc` | `fun loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 } -> ElementId` | Derive a deterministic `ElementId` from a compile-time `/comptime/SourceLoc`. |
+| `here` | `fun $loc: struct { .file: str 'Constant, .module: str 'Constant, .fn_name: str 'Constant, .line: U32, .column: U32, .byte_offset: U32 } -> ElementId` | Derive a deterministic `ElementId` from the caller's compile-time source location. |
 
 ### `FloatingClip`
 
@@ -723,8 +723,8 @@ Per-frame input snapshot supplied to `UiContext.beginFrame` (zero-allocation, fi
 | `isMouseReleased` | `fun $R: Region, self: ptr R FrameInput, btn: U8 -> Bool with [/mem/Read R]` | Return `true` when mouse button `btn` was released on this frame. |
 | `pushKey` | `fun $R: Region, self: ptr R FrameInput, key: U16, pressed: Bool, repeat: Bool, mods: Modifiers -> () with [/mem/Read R, /mem/Write R]` | Append a keyboard press or release event. |
 | `pushChar` | `fun $R: Region, self: ptr R FrameInput, cp: U32 -> () with [/mem/Read R, /mem/Write R]` | Append a typed UTF-32 Unicode scalar value. |
-| `pushUtf8Chars` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Decode a UTF-8 string and enqueue each codepoint as a typed character. |
-| `setPasteText` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Populate incoming clipboard paste bytes for this frame (preserving valid UTF-8 boundaries). |
+| `pushUtf8Chars` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: str Rs -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Decode a UTF-8 string and enqueue each codepoint as a typed character. |
+| `setPasteText` | `fun $R: Region, self: ptr R FrameInput, $Rs: Region, s: str Rs -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Populate incoming clipboard paste bytes for this frame (preserving valid UTF-8 boundaries). |
 | `keyPressed` | `fun $R: Region, self: ptr R FrameInput, key: U16 -> Bool with [/mem/Read R]` | Return `true` if `key` had a non-repeat press event without `Ctrl`/`Alt` modifiers. |
 | `keyPressedRepeat` | `fun $R: Region, self: ptr R FrameInput, key: U16 -> Bool with [/mem/Read R]` | Return `true` if `key` had a press or OS key-repeat event without `Ctrl`/`Alt` modifiers. |
 | `keyChord` | `fun $R: Region, self: ptr R FrameInput, key: U16, want_ctrl: Bool, want_shift: Bool -> Bool with [/mem/Read R]` | Return `true` if `key` had a press or repeat event with exact `want_ctrl` and `want_shift` modifiers. |
@@ -756,8 +756,8 @@ Per-frame host output hints produced by Slate (`cursor_shape`, capture flags, cl
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `FrameOutput` | Reset per-frame output hints at the start of a new frame. |
-| `setClipboardCopy` | `fun $R: Region, self: ptr R FrameOutput, $Rs: Region, s: ptr Rs slice U8 -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Record UTF-8 text to be copied to the host clipboard (preserving valid UTF-8 boundaries). |
-| `clipboardCopySlice` | `fun $R: Region, self: ptr R FrameOutput -> ptr R slice U8 with [/mem/Read R]` | Return the slice of outgoing clipboard copy bytes. |
+| `setClipboardCopy` | `fun $R: Region, self: ptr R FrameOutput, $Rs: Region, s: str Rs -> () with [/mem/Read R, /mem/Write R, /mem/Read Rs]` | Record UTF-8 text to be copied to the host clipboard (preserving valid UTF-8 boundaries). |
+| `clipboardCopySlice` | `fun $R: Region, self: ptr R FrameOutput -> str R with [/mem/Read R]` | Return the slice of outgoing clipboard copy bytes. |
 
 ### `GlyphFlags`
 
@@ -871,7 +871,7 @@ Descriptor for emitting a textured image element (`Ui.emitImage`).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label. |
+| `.id` | `opt str 'Constant` | Optional static string label. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed `ElementId`. |
 | `.sizing` | `Sizing` | Sizing policy for the image box. |
 | `.aspect_ratio` | `opt F32` | Optional aspect ratio constraint (`width / height`). |
@@ -1030,7 +1030,7 @@ Re-exported 4-byte OpenType tag.
 | --- | --- | --- |
 | `none` | `/op/convert @0.0 0` |  |
 | `fromBytes` | `fun b0: U8, b1: U8, b2: U8, b3: U8 -> @1.0` |  |
-| `fromSlice` | `fun $R: Region, s: ptr R slice U8 -> @1.0 with [/mem/Read R]` |  |
+| `fromSlice` | `fun $R: Region, s: str R -> @1.0 with [/mem/Read R]` |  |
 | `raw` | `fun self: @1.0 -> U32` |  |
 
 ### `OverflowWrap`
@@ -1421,7 +1421,7 @@ Descriptor for a standalone text leaf or styled span inside an `.inline_flow` co
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.id` | `opt ptr 'Constant slice U8` | Optional static string label mixed into the parent ID scope. |
+| `.id` | `opt str 'Constant` | Optional static string label mixed into the parent ID scope. |
 | `.id_raw` | `opt ElementId` | Optional explicit pre-hashed `ElementId`. |
 | `.class` | `StyleClassId` | Optional semantic style class applied to this text element or span. |
 | `.style` | `StylePatch` | Optional local style overrides (color, font size, underline, background highlight, etc.). |
@@ -1563,8 +1563,8 @@ Single-inheritance compiled stylesheet supporting O(1) runtime style resolution.
 | `beginClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), id: StyleClassId, parent: opt StyleClassId -> ptr R StyleClassSpec with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Reserve and reset class slot `id` with `parent`, returning a direct pointer to populate in place. |
 | `setClassPtr` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rp: Region, spec: ptr Rp StyleClassSpec -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rp, Alloc R]` | Define or replace a class from a pointer to `StyleClassSpec`. |
 | `setClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), spec: StyleClassSpec -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Define or replace a class at explicit `spec.id` (marks stylesheet dirty until `compile ()`). |
-| `defineClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rn: Region, name: ptr Rn slice U8, parent: opt StyleClassId, spec_in: StyleClassSpec -> StyleClassId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R]` | Register a named custom class inheriting from optional `parent` and return its `StyleClassId`. |
-| `findClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rn: Region, name: ptr Rn slice U8 -> opt StyleClassId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a previously registered custom class by UTF-8 name. |
+| `defineClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rn: Region, name: str Rn, parent: opt StyleClassId, spec_in: StyleClassSpec -> StyleClassId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R]` | Register a named custom class inheriting from optional `parent` and return its `StyleClassId`. |
+| `findClass` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), $Rn: Region, name: str Rn -> opt StyleClassId with [/mem/Read R, /mem/Read Rs, /mem/Read Rn]` | Look up a previously registered custom class by UTF-8 name. |
 | `compile` | `fun $Rs: Region, self: ptr Rs (StyleSheet R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Validate against inheritance cycles and pre-flatten every class chain for O(1) lookup. |
 | `isDescendantOf` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, ancestor: StyleClassId -> Bool with [/mem/Read R, /mem/Read Rs]` | Return `true` when `class_id` equals `ancestor` or inherits from `ancestor`. |
 | `resolveInto` | `fun $Rs: Region, self: ptr Rs (StyleSheet R), class_id: StyleClassId, flags: StateFlags, $Rt: Region, inherited_text: ptr Rt TextStyle, $Ro: Region, overrides: ptr Ro slice struct { .class_id: StyleClassId = /op/convert StyleClassId 0, .patch: StylePatch = StylePatch { .padding: null, .gap: null, .cross_gap: null, .bg: null, .border_color: null, .border_widths: null, .corner_radii: null, .shadow: null, .focus_ring_color: null, .focus_ring_width: null, .opacity: null, .font_id: null, .font_size: null, .line_height: null, .letter_spacing: null, .text_color: null, .underline: null, .strikethrough: null, .language: null }, .include_descendants: Bool = false }, $Rp: Region, local_patch: ptr Rp StylePatch, parent_opacity: F32, $Rx: Region, out: ptr Rx ResolvedStyle, $Rrt: Region, out_raw_text: ptr Rrt TextStyle -> () with [/mem/Read R, /mem/Read Rs, /mem/Read Rt, /mem/Read Ro, /mem/Read Rp, /mem/Write Rx, /mem/Write Rrt]` | Resolve an element's concrete style in strict O(1) precedence order, writing directly into `out` and writing the un-opacified inherited `TextStyle` into `out_raw_text`. |
@@ -2293,7 +2293,7 @@ caretXForByte : fun
     $R: Region
     line: ptr Rl (SingleLineLayout R)
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     byte_off: USize
 -> CaretPos
     with [/mem/Read Rl, /mem/Read R, /mem/Read Rt]
@@ -2423,7 +2423,7 @@ Open a detached z-ordered floating container with full `BoxDesc` styling and ret
 ### `floorUtf8Boundary`
 
 ```tess
-floorUtf8Boundary : fun $R: Region, s: ptr R slice U8, max_bytes: USize -> USize
+floorUtf8Boundary : fun $R: Region, s: str R, max_bytes: USize -> USize
     with [/mem/Read R]
 ```
 
@@ -2515,7 +2515,7 @@ hitTestSingleLineX : fun
     $R: Region
     line: ptr Rl (SingleLineLayout R)
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     local_x: F32
 -> USize
     with [/mem/Read Rl, /mem/Read R, /mem/Read Rt]
@@ -2542,7 +2542,7 @@ Run `body` inside a keyed hierarchical `ElementId` scope (ideal for dynamic loop
 ```tess
 idScopeStr : fun
     $R: Region
-    key: ptr R slice U8
+    key: str R
     $O: Type
     $Rest: Row
     body: (fun -> O with [Ui, ...Rest])
@@ -2579,7 +2579,7 @@ Open an inline-block widget container inside an `.inline_flow` paragraph.
 ```tess
 layoutSingleLineUi : fun
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     ts: TextStyle
     dir: Direction
     $Ro: Region
@@ -2618,7 +2618,7 @@ moveCaretVisual : fun
     $R: Region
     line: ptr Rl (SingleLineLayout R)
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     cur_byte: USize
     move_right: Bool
 -> USize
@@ -2638,8 +2638,7 @@ Move the caret one UAX #29 grapheme stop visually left or right across mixed LTR
 ### `otLanguageFromBcp47`
 
 ```tess
-otLanguageFromBcp47 : fun $R: Region, bcp47: ptr R slice U8 -> OtTag
-    with [/mem/Read R]
+otLanguageFromBcp47 : fun $R: Region, bcp47: str R -> OtTag with [/mem/Read R]
 ```
 
 Re-exported BCP-47 to OpenType language tag helper.
@@ -2647,7 +2646,7 @@ Re-exported BCP-47 to OpenType language tag helper.
 ### `otTag`
 
 ```tess
-otTag : fun $R: Region, s: ptr R slice U8 -> OtTag with [/mem/Read R]
+otTag : fun $R: Region, s: str R -> OtTag with [/mem/Read R]
 ```
 
 Re-exported 4-byte OpenType tag constructor.
@@ -2800,7 +2799,7 @@ selectionRectsForRange : fun
     $R: Region
     line: ptr Rl (SingleLineLayout R)
     $Rt: Region
-    text: ptr Rt slice U8
+    text: str Rt
     lo_byte: USize
     hi_byte: USize
     y_top: F32
@@ -2851,8 +2850,10 @@ Emit a fixed-size empty spacer box (`px x px`).
 ### `span`
 
 ```tess
-span : fun $R: Region, s: ptr R slice U8, desc: SpanDesc -> Interaction
-    with [/mem/Read R, Ui]
+span : fun
+    s: str $R
+    desc: t/SpanDesc = {}
+-> t/Interaction with [Ui, /mem/Read R]
 ```
 
 Emit a styled inline span inside an `.inline_flow` container and return its `Interaction`.
@@ -2860,8 +2861,10 @@ Emit a styled inline span inside an `.inline_flow` container and return its `Int
 ### `text`
 
 ```tess
-text : fun $R: Region, s: ptr R slice U8, desc: SpanDesc -> ElementId
-    with [/mem/Read R, Ui]
+text : fun
+    s: str $R
+    desc: t/SpanDesc = {}
+-> t/ElementId with [Ui, /mem/Read R]
 ```
 
 Emit a text leaf or inline span and return its `ElementId`.

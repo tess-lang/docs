@@ -4,10 +4,12 @@ Signed 128-bit nanosecond durations, monotonic instants, UTC wall-clock timestam
 and ambient `Clock` / `WallClock` effects (`/time/*`).
 
 ```tess
-/time/host_clock.run fun.
+do
     t0 = /time/now ()
     dt = /time/elapsed t0
     _ = dt.asMs ()
+where
+    /time/host_clock
 ```
 
 | Item | Kind | Summary |

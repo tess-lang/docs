@@ -53,12 +53,7 @@ parsed = /str/parseU64 trimmed catch 0
 ### `cmp`
 
 ```tess
-cmp : fun
-    $R1: Region
-    a: ptr R1 slice U8
-    $R2: Region
-    b: ptr R2 slice U8
--> I32
+cmp : fun $R1: Region, a: str R1, $R2: Region, b: str R2 -> I32
     with [/mem/Read R1, /mem/Read R2]
 ```
 
@@ -67,13 +62,7 @@ Lexicographic byte comparison: returns `< 0`, `0`, or `> 0`.
 ### `concat`
 
 ```tess
-concat : fun
-    R: Region
-    $R1: Region
-    a: ptr R1 slice U8
-    $R2: Region
-    b: ptr R2 slice U8
--> ptr R slice U8
+concat : fun R: Region, $R1: Region, a: str R1, $R2: Region, b: str R2 -> str R
     with [
         /ctrl/Err
         /mem/Read R2
@@ -91,9 +80,9 @@ Allocate a new byte slice in region `R` containing `a` followed by `b`.
 ```tess
 contains : fun
     $R1: Region
-    haystack: ptr R1 slice U8
+    haystack: str R1
     $R2: Region
-    needle: ptr R2 slice U8
+    needle: str R2
 -> Bool
     with [/mem/Read R1, /mem/Read R2]
 ```
@@ -103,12 +92,7 @@ Returns `true` if `needle` occurs anywhere inside `haystack`.
 ### `endsWith`
 
 ```tess
-endsWith : fun
-    $R1: Region
-    s: ptr R1 slice U8
-    $R2: Region
-    suffix: ptr R2 slice U8
--> Bool
+endsWith : fun $R1: Region, s: str R1, $R2: Region, suffix: str R2 -> Bool
     with [/mem/Read R1, /mem/Read R2]
 ```
 
@@ -117,12 +101,7 @@ Returns `true` if `s` ends with byte slice `suffix`.
 ### `eql`
 
 ```tess
-eql : fun
-    $R1: Region
-    a: ptr R1 slice U8
-    $R2: Region
-    b: ptr R2 slice U8
--> Bool
+eql : fun $R1: Region, a: str R1, $R2: Region, b: str R2 -> Bool
     with [/mem/Read R1, /mem/Read R2]
 ```
 
@@ -131,7 +110,7 @@ Returns `true` if `a` and `b` have identical byte contents.
 ### `formatF64`
 
 ```tess
-formatF64 : fun $R: Region, buf: ptr R slice U8, val_in: F64 -> ptr R slice U8
+formatF64 : fun $R: Region, buf: str R, val_in: F64 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -140,7 +119,7 @@ formats an IEEE-754 `F64` into `buf` (`%g`-style, 6 significant digits) and retu
 ### `formatHex`
 
 ```tess
-formatHex : fun $R: Region, buf: ptr R slice U8, val_in: U64 -> ptr R slice U8
+formatHex : fun $R: Region, buf: str R, val_in: U64 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -149,7 +128,7 @@ formats an unsigned 64-bit integer into `buf` in lowercase base 16 and returns t
 ### `formatI256`
 
 ```tess
-formatI256 : fun $R: Region, buf: ptr R slice U8, val_in: I256 -> ptr R slice U8
+formatI256 : fun $R: Region, buf: str R, val_in: I256 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -158,7 +137,7 @@ formats a signed 256-bit integer into `buf` in base 10 and returns the written s
 ### `formatInt`
 
 ```tess
-formatInt : fun $R: Region, buf: ptr R slice U8, val_in: I64 -> ptr R slice U8
+formatInt : fun $R: Region, buf: str R, val_in: I64 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -167,7 +146,7 @@ formats a signed 64-bit integer into `buf` in base 10 and returns the written su
 ### `formatU256`
 
 ```tess
-formatU256 : fun $R: Region, buf: ptr R slice U8, val_in: U256 -> ptr R slice U8
+formatU256 : fun $R: Region, buf: str R, val_in: U256 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -176,7 +155,7 @@ formats an unsigned 256-bit integer into `buf` in base 10 and returns the writte
 ### `formatUInt`
 
 ```tess
-formatUInt : fun $R: Region, buf: ptr R slice U8, val_in: U64 -> ptr R slice U8
+formatUInt : fun $R: Region, buf: str R, val_in: U64 -> str R
     with [/ctrl/Reject, /mem/Write R, /mem/Read R]
 ```
 
@@ -203,9 +182,9 @@ Convert the low 4 bits of `nibble` into an uppercase ASCII hex digit (`'0'..'9'`
 ```tess
 indexOf : fun
     $R1: Region
-    haystack: ptr R1 slice U8
+    haystack: str R1
     $R2: Region
-    needle: ptr R2 slice U8
+    needle: str R2
 -> opt USize
     with [/mem/Read R1, /mem/Read R2]
 ```
@@ -215,8 +194,7 @@ Index of the first occurrence of `needle` in `haystack`, or `null` if absent.
 ### `indexOfByte`
 
 ```tess
-indexOfByte : fun $R: Region, s: ptr R slice U8, b: U8 -> opt USize
-    with [/mem/Read R]
+indexOfByte : fun $R: Region, s: str R, b: U8 -> opt USize with [/mem/Read R]
 ```
 
 Index of the first occurrence of byte `b` in `s`, or `null` if absent.
@@ -248,7 +226,7 @@ Returns `true` for ASCII decimal digits `'0'..'9'`.
 ### `isEmpty`
 
 ```tess
-isEmpty : fun $R: Region, s: ptr R slice U8 -> Bool
+isEmpty : fun $R: Region, s: str R -> Bool
 ```
 
 Returns `true` if `s` has length 0.
@@ -288,7 +266,7 @@ Returns `true` for ASCII whitespace (`' '`, `'\t'`, `'\n'`, `'\r'`).
 ### `len`
 
 ```tess
-len : fun $R: Region, s: ptr R slice U8 -> USize
+len : fun $R: Region, s: str R -> USize
 ```
 
 Byte length of `s`.
@@ -296,8 +274,7 @@ Byte length of `s`.
 ### `parseF64`
 
 ```tess
-parseF64 : fun $R: Region, s: ptr R slice U8 -> F64
-    with [/ctrl/Reject, /mem/Read R]
+parseF64 : fun $R: Region, s: str R -> F64 with [/ctrl/Reject, /mem/Read R]
 ```
 
 parses a decimal floating-point number (`[+-]?digits(.digits)?([eE][+-]?digits)?`) into `F64`
@@ -313,8 +290,7 @@ Parse an ASCII hexadecimal digit `'0'..'9'`, `'a'..'f'`, `'A'..'F'` into `0..15`
 ### `parseHexU64`
 
 ```tess
-parseHexU64 : fun $R: Region, s: ptr R slice U8 -> U64
-    with [/ctrl/Reject, /mem/Read R]
+parseHexU64 : fun $R: Region, s: str R -> U64 with [/ctrl/Reject, /mem/Read R]
 ```
 
 parses an unsigned hexadecimal integer (without `0x` prefix) into `U64`
@@ -322,7 +298,7 @@ parses an unsigned hexadecimal integer (without `0x` prefix) into `U64`
 ### `parseHexU64Prefixed`
 
 ```tess
-parseHexU64Prefixed : fun $R: Region, s: ptr R slice U8 -> U64
+parseHexU64Prefixed : fun $R: Region, s: str R -> U64
     with [/ctrl/Reject, /mem/Read R]
 ```
 
@@ -331,8 +307,7 @@ Parse an unsigned hexadecimal integer with an optional `0x` or `0X` prefix into 
 ### `parseI32`
 
 ```tess
-parseI32 : fun $R: Region, s: ptr R slice U8 -> I32
-    with [/ctrl/Reject, /mem/Read R]
+parseI32 : fun $R: Region, s: str R -> I32 with [/ctrl/Reject, /mem/Read R]
 ```
 
 Parse a base-10 signed 32-bit integer (optional leading `+`/`-`), unwinding `/ctrl/Reject` on error or overflow.
@@ -340,8 +315,7 @@ Parse a base-10 signed 32-bit integer (optional leading `+`/`-`), unwinding `/ct
 ### `parseI64`
 
 ```tess
-parseI64 : fun $R: Region, s: ptr R slice U8 -> I64
-    with [/ctrl/Reject, /mem/Read R]
+parseI64 : fun $R: Region, s: str R -> I64 with [/ctrl/Reject, /mem/Read R]
 ```
 
 Parse a base-10 signed 64-bit integer (optional leading `+`/`-`), unwinding `/ctrl/Reject` on error or overflow.
@@ -349,8 +323,7 @@ Parse a base-10 signed 64-bit integer (optional leading `+`/`-`), unwinding `/ct
 ### `parseU32`
 
 ```tess
-parseU32 : fun $R: Region, s: ptr R slice U8 -> U32
-    with [/ctrl/Reject, /mem/Read R]
+parseU32 : fun $R: Region, s: str R -> U32 with [/ctrl/Reject, /mem/Read R]
 ```
 
 Parse a base-10 unsigned 32-bit integer, unwinding `/ctrl/Reject` on invalid syntax or overflow.
@@ -358,8 +331,7 @@ Parse a base-10 unsigned 32-bit integer, unwinding `/ctrl/Reject` on invalid syn
 ### `parseU64`
 
 ```tess
-parseU64 : fun $R: Region, s: ptr R slice U8 -> U64
-    with [/ctrl/Reject, /mem/Read R]
+parseU64 : fun $R: Region, s: str R -> U64 with [/ctrl/Reject, /mem/Read R]
 ```
 
 Parse a base-10 unsigned 64-bit integer, unwinding `/ctrl/Reject` on invalid syntax or overflow.
@@ -367,12 +339,7 @@ Parse a base-10 unsigned 64-bit integer, unwinding `/ctrl/Reject` on invalid syn
 ### `startsWith`
 
 ```tess
-startsWith : fun
-    $R1: Region
-    s: ptr R1 slice U8
-    $R2: Region
-    prefix: ptr R2 slice U8
--> Bool
+startsWith : fun $R1: Region, s: str R1, $R2: Region, prefix: str R2 -> Bool
     with [/mem/Read R1, /mem/Read R2]
 ```
 
@@ -397,7 +364,7 @@ Convert an ASCII lowercase byte to uppercase (leaves other bytes unchanged).
 ### `trim`
 
 ```tess
-trim : fun $R: Region, s: ptr R slice U8 -> ptr R slice U8 with [/mem/Read R]
+trim : fun $R: Region, s: str R -> str R with [/mem/Read R]
 ```
 
 Strip leading and trailing ASCII whitespace from `s` without allocating.
@@ -405,7 +372,7 @@ Strip leading and trailing ASCII whitespace from `s` without allocating.
 ### `trimEnd`
 
 ```tess
-trimEnd : fun $R: Region, s: ptr R slice U8 -> ptr R slice U8 with [/mem/Read R]
+trimEnd : fun $R: Region, s: str R -> str R with [/mem/Read R]
 ```
 
 Strip trailing ASCII whitespace from `s` without allocating.
@@ -413,8 +380,7 @@ Strip trailing ASCII whitespace from `s` without allocating.
 ### `trimStart`
 
 ```tess
-trimStart : fun $R: Region, s: ptr R slice U8 -> ptr R slice U8
-    with [/mem/Read R]
+trimStart : fun $R: Region, s: str R -> str R with [/mem/Read R]
 ```
 
 Strip leading ASCII whitespace from `s` without allocating.
