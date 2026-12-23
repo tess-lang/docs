@@ -7,6 +7,7 @@ Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`).
 | [`SourceLoc`](#sourceloc) | Type | Compile-time source location descriptor (`file`, `module`, `fn_name`, `line`, `column`, `byte_offset`). |
 | [`bitFloat`](#bitfloat) | Type | Constructs an IEEE 754 binary floating-point type with bit width `16`, `32`, `64`, or `128`. |
 | [`bitInt`](#bitint) | Type | Constructs a fixed-width integer type with the given signedness and bit width (`1..=256`). |
+| [`compileError`](#compileerror) | Function | Emits a compile-time error diagnostic with message `msg` when reached during compile-time evaluation or reachable code generation. |
 | [`embedAsset`](#embedasset) | Constant | Compiles a pure data file (`*.data.tess`/`*.asset.tess`) into a zero-copy `'Constant` value (`ptr 'Constant T`) or embeds a `.tesspack` bundle as `/asset/PackView 'Constant`. |
 | [`embedFile`](#embedfile) | Constant | Embeds the raw bytes of a file at compile time (path resolved relative to the current source file) as `ptr 'Constant (array N [/attr/sentinel 0] U8)`. |
 | [`enableDl`](#enabledl) | Constant | True when OS dynamic library loading (`dlopen`/`LoadLibraryA`) is enabled. |
@@ -130,6 +131,14 @@ targetOs : enum { .linux, .macos, .windows, .wasi, .freestanding }
 Compile-time target OS (`.linux`, `.macos`, `.windows`, `.wasi`, or `.freestanding`).
 
 ## Functions
+
+### `compileError`
+
+```tess
+compileError : fun erase msg: str 'Constant -> Never
+```
+
+Emits a compile-time error diagnostic with message `msg` when reached during compile-time evaluation or reachable code generation.
 
 ### `srcLoc`
 

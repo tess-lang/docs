@@ -33,17 +33,25 @@ demo = fun -> () with [/ctrl/Err].
 | [`Stderr`](#stderr) | Type | Direct host standard error stream handle. |
 | [`Stdin`](#stdin) | Type | Direct host standard input stream handle. |
 | [`Stdout`](#stdout) | Type | Direct host standard output stream handle. |
+| [`allocFmt`](#allocfmt) | Function | Format `fmt_str` with compile-time-checked arguments into a newly allocated byte slice in region `R`. |
+| [`appendFmt`](#appendfmt) | Function | Append `fmt_str` formatted with compile-time-checked arguments into `list`. |
 | [`arrayListWriter`](#arraylistwriter-1) | Function | Construct an `ArrayListWriter` appending written bytes to `list`. |
+| [`bufFmt`](#buffmt) | Function | Format `fmt_str` with compile-time-checked arguments into caller-provided `buf`, truncating on overflow and returning the written sub-slice without allocating. |
+| [`bufFmtChecked`](#buffmtchecked) | Function | Format `fmt_str` with compile-time-checked arguments into caller-provided `buf`, unwinding `/ctrl/Reject` if the formatted output exceeds `buf.len`. |
 | [`bufReader`](#bufreader-1) | Function | Construct a `BufReader` reading from `In Tag` with scratch buffer `buf`. |
 | [`bufWriter`](#bufwriter-1) | Function | Construct a `BufWriter` flushing to `Out Tag` with scratch buffer `buf`. |
 | [`deriveFormat`](#deriveformat) | Function | Alias for `/io/Format.derive`. |
 | [`fixedBufferStream`](#fixedbufferstream-1) | Function | Construct a `FixedBufferStream RBuf` over caller-provided slice `buf`. |
+| [`fmt`](#fmt) | Function | Format `fmt_str` with compile-time-checked arguments into ambient `Out Tag`. |
+| [`fmtLine`](#fmtline) | Function | Format `fmt_str` with compile-time-checked arguments followed by `\n` into ambient `Out Tag`. |
 | [`host_stderr`](#host_stderr) | Constant | Pre-instantiated `HostStderr` handler. |
 | [`host_stdin`](#host_stdin) | Constant | Pre-instantiated `HostStdin` handler. |
 | [`host_stdout`](#host_stdout) | Constant | Pre-instantiated `HostStdout` handler. |
 | [`print`](#print) | Function | Write a byte slice directly to host `stdout`. |
+| [`printFmt`](#printfmt) | Function | Format `fmt_str` with compile-time-checked arguments directly to host `stdout`. |
 | [`printVal`](#printval) | Function | Format value `v` to ambient `Out Tag`. |
 | [`println`](#println) | Function | Write a byte slice followed by `\n` directly to host `stdout`. |
+| [`printlnFmt`](#printlnfmt) | Function | Format `fmt_str` with compile-time-checked arguments followed by `\n` directly to host `stdout`. |
 | [`printlnVal`](#printlnval) | Function | Format value `v` followed by `\n` to ambient `Out Tag`. |
 | [`read`](#read) | Function | Read bytes from ambient `In Tag` into a slice in any region `R`. |
 | [`readAll`](#readall) | Function | Read until `dst` is full or ambient `In Tag` reaches EOF; returns total bytes read. |
@@ -321,6 +329,8 @@ Direct host standard error stream handle.
 | `println` | `fun self: Stderr, $R: Region, s: str R -> () with [/host/Interop, /mem/Read R]` | Write byte slice `s` followed by `\n` directly to host `stderr`. |
 | `printVal` | `fun self: Stderr, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance directly to host `stderr`. |
 | `printlnVal` | `fun self: Stderr, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` directly to host `stderr`. |
+| `printFmt` | `fun self: Stderr, erase fmt_str: str 'Constant, $I: Pack, args: ...I -> () with [/host/Interop, if /op/refl_pack_fold (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) true (fun erase acc: Bool, erase _: USize, erase st: FmtStep -> Bool. if st.is_lit. acc else if st.arg_idx >= /op/pack_len I. /op/compile_error ("format placeholder references argument " ++ /op/strify (st.arg_idx) ++ ", but only " ++ /op/strify (/op/pack_len I) ++ " argument(s) provided") else if acc. do _0 = if if st.spec.alt. if st.spec.kind != .hex_lo. if st.spec.kind != .hex_hi. if st.spec.kind != .bin. st.spec.kind != .oct else false else false else false else false. /op/compile_error "alternate form '#' in format specifier requires ':x', ':X', ':b', or ':o'" else (); _1 = if if if st.spec.plus. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("sign flag '+' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _2 = if if if st.spec.zero_pad. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("zero-padding '0' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _3 = /op/match (st.spec.kind) [[.default, if if if st.spec.has_precision. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. not fmtIsStrType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("precision specifier requires a floating-point or string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (), false], [.dec, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':d' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_lo, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':x' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_hi, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':X' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.bin, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':b' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.oct, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':o' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.fixed, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':f' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_lo, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':e' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_hi, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':E' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.char, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':c' requires an integer codepoint type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.ptr, if fmtIsPtrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':p' requires a pointer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.str, if fmtIsStrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':s' requires a string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false]] (); true else false) Bool. fmtCheckAllArgsUsed (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) 0 (/op/pack_len I) else false, .../refl/mapRow I (fun T: Type -> Any. Format T), .../refl/mapRow I (fun T: Type -> Any. (Format T).Effects)]` | Format `fmt_str` with compile-time-checked arguments directly to host `stderr`. |
+| `printlnFmt` | `fun self: Stderr, erase fmt_str: str 'Constant, $I: Pack, args: ...I -> () with [/host/Interop, if /op/refl_pack_fold (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) true (fun erase acc: Bool, erase _: USize, erase st: FmtStep -> Bool. if st.is_lit. acc else if st.arg_idx >= /op/pack_len I. /op/compile_error ("format placeholder references argument " ++ /op/strify (st.arg_idx) ++ ", but only " ++ /op/strify (/op/pack_len I) ++ " argument(s) provided") else if acc. do _0 = if if st.spec.alt. if st.spec.kind != .hex_lo. if st.spec.kind != .hex_hi. if st.spec.kind != .bin. st.spec.kind != .oct else false else false else false else false. /op/compile_error "alternate form '#' in format specifier requires ':x', ':X', ':b', or ':o'" else (); _1 = if if if st.spec.plus. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("sign flag '+' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _2 = if if if st.spec.zero_pad. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("zero-padding '0' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _3 = /op/match (st.spec.kind) [[.default, if if if st.spec.has_precision. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. not fmtIsStrType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("precision specifier requires a floating-point or string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (), false], [.dec, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':d' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_lo, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':x' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_hi, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':X' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.bin, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':b' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.oct, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':o' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.fixed, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':f' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_lo, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':e' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_hi, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':E' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.char, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':c' requires an integer codepoint type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.ptr, if fmtIsPtrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':p' requires a pointer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.str, if fmtIsStrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':s' requires a string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false]] (); true else false) Bool. fmtCheckAllArgsUsed (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) 0 (/op/pack_len I) else false, .../refl/mapRow I (fun T: Type -> Any. Format T), .../refl/mapRow I (fun T: Type -> Any. (Format T).Effects)]` | Format `fmt_str` with compile-time-checked arguments followed by `\n` directly to host `stderr`. |
 | `runOut` | `fun self: Stderr, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stderr`. |
 
 ### `Stdin`
@@ -363,6 +373,8 @@ Direct host standard output stream handle.
 | `println` | `fun self: Stdout, $R: Region, s: str R -> () with [/host/Interop, /mem/Read R]` | Write byte slice `s` followed by `\n` directly to host `stdout`. |
 | `printVal` | `fun self: Stdout, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` using its `Format` instance directly to host `stdout`. |
 | `printlnVal` | `fun self: Stdout, $T: Type, v: T -> () with [/host/Interop, Format T, ...(Format T).Effects]` | Format `v` followed by `\n` directly to host `stdout`. |
+| `printFmt` | `fun self: Stdout, erase fmt_str: str 'Constant, $I: Pack, args: ...I -> () with [/host/Interop, if /op/refl_pack_fold (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) true (fun erase acc: Bool, erase _: USize, erase st: FmtStep -> Bool. if st.is_lit. acc else if st.arg_idx >= /op/pack_len I. /op/compile_error ("format placeholder references argument " ++ /op/strify (st.arg_idx) ++ ", but only " ++ /op/strify (/op/pack_len I) ++ " argument(s) provided") else if acc. do _0 = if if st.spec.alt. if st.spec.kind != .hex_lo. if st.spec.kind != .hex_hi. if st.spec.kind != .bin. st.spec.kind != .oct else false else false else false else false. /op/compile_error "alternate form '#' in format specifier requires ':x', ':X', ':b', or ':o'" else (); _1 = if if if st.spec.plus. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("sign flag '+' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _2 = if if if st.spec.zero_pad. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("zero-padding '0' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _3 = /op/match (st.spec.kind) [[.default, if if if st.spec.has_precision. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. not fmtIsStrType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("precision specifier requires a floating-point or string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (), false], [.dec, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':d' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_lo, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':x' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_hi, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':X' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.bin, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':b' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.oct, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':o' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.fixed, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':f' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_lo, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':e' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_hi, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':E' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.char, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':c' requires an integer codepoint type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.ptr, if fmtIsPtrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':p' requires a pointer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.str, if fmtIsStrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':s' requires a string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false]] (); true else false) Bool. fmtCheckAllArgsUsed (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) 0 (/op/pack_len I) else false, .../refl/mapRow I (fun T: Type -> Any. Format T), .../refl/mapRow I (fun T: Type -> Any. (Format T).Effects)]` | Format `fmt_str` with compile-time-checked arguments directly to host `stdout`. |
+| `printlnFmt` | `fun self: Stdout, erase fmt_str: str 'Constant, $I: Pack, args: ...I -> () with [/host/Interop, if /op/refl_pack_fold (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) true (fun erase acc: Bool, erase _: USize, erase st: FmtStep -> Bool. if st.is_lit. acc else if st.arg_idx >= /op/pack_len I. /op/compile_error ("format placeholder references argument " ++ /op/strify (st.arg_idx) ++ ", but only " ++ /op/strify (/op/pack_len I) ++ " argument(s) provided") else if acc. do _0 = if if st.spec.alt. if st.spec.kind != .hex_lo. if st.spec.kind != .hex_hi. if st.spec.kind != .bin. st.spec.kind != .oct else false else false else false else false. /op/compile_error "alternate form '#' in format specifier requires ':x', ':X', ':b', or ':o'" else (); _1 = if if if st.spec.plus. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("sign flag '+' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _2 = if if if st.spec.zero_pad. not fmtIsIntType (/op/pack_get I (st.arg_idx)) else false. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("zero-padding '0' requires a numeric type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (); _3 = /op/match (st.spec.kind) [[.default, if if if st.spec.has_precision. not fmtIsFloatType (/op/pack_get I (st.arg_idx)) else false. not fmtIsStrType (/op/pack_get I (st.arg_idx)) else false. /op/compile_error ("precision specifier requires a floating-point or string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))) else (), false], [.dec, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':d' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_lo, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':x' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.hex_hi, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':X' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.bin, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':b' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.oct, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':o' requires an integer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.fixed, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':f' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_lo, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':e' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.exp_hi, if fmtIsFloatType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':E' requires a floating-point type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.char, if fmtIsIntType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':c' requires an integer codepoint type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.ptr, if fmtIsPtrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':p' requires a pointer type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false], [.str, if fmtIsStrType (/op/pack_get I (st.arg_idx)). () else /op/compile_error ("format specifier ':s' requires a string type, got " ++ /op/type_name (/op/pack_get I (st.arg_idx))), false]] (); true else false) Bool. fmtCheckAllArgsUsed (if 0 >= fmt_str.len. [] else parseFmtNonEmpty fmt_str 0 0 []) 0 (/op/pack_len I) else false, .../refl/mapRow I (fun T: Type -> Any. Format T), .../refl/mapRow I (fun T: Type -> Any. (Format T).Effects)]` | Format `fmt_str` with compile-time-checked arguments followed by `\n` directly to host `stdout`. |
 | `runOut` | `fun self: Stdout, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/host/Interop, ...Rest]` | Discharge ambient `Out Tag` by forwarding written chunks directly to host `stdout`. |
 
 ## Constants
@@ -417,6 +429,47 @@ Pre-instantiated direct host `stdout` handle.
 
 ## Functions
 
+### `allocFmt`
+
+```tess
+allocFmt : fun
+    R: Region
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> str R with [
+    /mem/ReadWrite R
+    /mem/Alloc R
+    /ctrl/Err
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments into a newly allocated byte slice in region `R`.
+
+### `appendFmt`
+
+```tess
+appendFmt : fun
+    list: ptr $RPtr (/mem/ArrayList $RList U8)
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> () with [
+    /mem/ReadWrite RPtr
+    /mem/ReadWrite RList
+    /mem/Alloc RList
+    /ctrl/Err
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Append `fmt_str` formatted with compile-time-checked arguments into `list`.
+
 ### `arrayListWriter`
 
 ```tess
@@ -428,6 +481,45 @@ arrayListWriter : fun
 ```
 
 Construct an `ArrayListWriter` appending written bytes to `list`.
+
+### `bufFmt`
+
+```tess
+bufFmt : fun
+    buf: str $RBuf
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> str RBuf with [
+    /mem/ReadWrite RBuf
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments into caller-provided `buf`, truncating on overflow
+and returning the written sub-slice without allocating.
+
+### `bufFmtChecked`
+
+```tess
+bufFmtChecked : fun
+    buf: str $RBuf
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> str RBuf with [
+    /mem/ReadWrite RBuf
+    /ctrl/Reject
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments into caller-provided `buf`, unwinding `/ctrl/Reject`
+if the formatted output exceeds `buf.len`.
 
 ### `bufReader`
 
@@ -469,6 +561,46 @@ fixedBufferStream : fun $RBuf: Region, buf: str RBuf -> FixedBufferStream RBuf
 
 Construct a `FixedBufferStream RBuf` over caller-provided slice `buf`.
 
+### `fmt`
+
+```tess
+fmt : fun
+    Tag: Symbol
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> () with [
+    Out Tag
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments into ambient `Out Tag`.
+
+Supports `{{`/`}}` literal braces, `{}` sequential and `{0}` positional placeholders,
+and `[[fill]align][sign][#][0][width][.precision][type]` specifiers (`d`, `x`, `X`, `b`,
+`o`, `f`, `e`, `E`, `c`, `p`, `s`), validated at compile time via `/comptime/compileError`.
+
+### `fmtLine`
+
+```tess
+fmtLine : fun
+    Tag: Symbol
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> () with [
+    Out Tag
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments followed by `\n` into ambient `Out Tag`.
+
 ### `print`
 
 ```tess
@@ -476,6 +608,23 @@ print : fun $R: Region, s: str R -> () with [/host/Interop, /mem/Read R]
 ```
 
 Write a byte slice directly to host `stdout`.
+
+### `printFmt`
+
+```tess
+printFmt : fun
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> () with [
+    /host/Interop
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments directly to host `stdout`.
 
 ### `printVal`
 
@@ -493,6 +642,23 @@ println : fun $R: Region, s: str R -> () with [/host/Interop, /mem/Read R]
 ```
 
 Write a byte slice followed by `\n` directly to host `stdout`.
+
+### `printlnFmt`
+
+```tess
+printlnFmt : fun
+    erase fmt_str: str 'Constant
+    $I: Pack
+    ...args: I
+-> () with [
+    /host/Interop
+    validateFmt fmt_str I
+    ...(/refl/mapRow I (fun T: Type. Format T))
+    ...(/refl/mapRow I (fun T: Type. (Format T).Effects))
+]
+```
+
+Format `fmt_str` with compile-time-checked arguments followed by `\n` directly to host `stdout`.
 
 ### `printlnVal`
 

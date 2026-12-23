@@ -734,6 +734,44 @@ test constraints_reflection_and_deriving = fun -> () with [/ctrl/Err].
     /testing/expectEqual (I32 10) (firstNonEmpty 2 xs)
 ```
 
+### Comptime Type Synthesis, Diagnostics & Staged Formatting
+
+Beyond inspecting existing types, `/refl/makeStruct`, `/refl/makeEnum`, `/refl/makeUnion`, and `/refl/symbol` synthesize new types directly inside NbE from compile-time `Table`/`Pack` descriptors, while `/comptime/compileError` emits user-authored diagnostics from live comptime branches or `with [...]` predicates (remaining inert in dead branches). On top of the same staged comptime primitives, `/io/fmt`, `/io/bufFmt`, `/io/bufFmtChecked`, `/io/allocFmt`, `/io/appendFmt`, and `/io/printFmt` parse and type-check format strings completely at compile time:
+
+```tess
+Particle = struct {
+    .x: F32
+    .y: F32
+    .mass: U32
+}
+
+;; Synthesize a Structure-of-Arrays slice layout from any struct type
+SoA = fun R: Region, T: Type -> Type.
+    match /refl/typeInfo T.
+        .struct si => do
+            erase col_fields = /refl/mapPack si.fields (fun f: /refl/FieldInfo.
+                { .name = f.name, .ty = ptr R slice f.ty }
+            )
+            /refl/makeStruct col_fields
+        _ => /comptime/compileError ("SoA requires a struct type, got " ++ /refl/typeName T)
+
+test comptime_type_synthesis_and_staged_fmt = fun -> () with [/ctrl/Err].
+    :'S do
+        xs = local (array _ F32) [1.0, 2.0]
+        ys = local (array _ F32) [3.0, 4.0]
+        ms = local (array _ U32) [10, 20]
+        soa : SoA 'S Particle = {
+            .x = xs[0 ..< 2]
+            .y = ys[0 ..< 2]
+            .mass = ms[0 ..< 2]
+        }
+        /testing/expectEqual (U32 20) soa.mass[1]
+
+        buf = local [U8 0] ** 64
+        msg = /io/bufFmt buf[0 ..< 64] "p0=({:.1f}, {:.1f}) mass={:#x}" soa.x[0] soa.y[0] soa.mass[1]
+        /testing/expectEqualStrings "p0=(1.0, 3.0) mass=0x14" msg
+```
+
 
 ## Testing, Targets & FFI
 

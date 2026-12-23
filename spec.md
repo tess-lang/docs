@@ -3262,6 +3262,10 @@ for full rules.
 | `/refl/offsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)` — byte offset of struct field/index. |
 | `/refl/bitOffsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)` — exact bit offset of struct field/index. |
 | `/refl/strify` | `fun (erase x: Any) -> ptr 'Constant slice U8` — compile-time string representation of any comptime value or type. |
+| `/refl/symbol` | `fun (s: str 'Constant) -> Symbol` — synthesize a compile-time `Symbol` from a non-empty compile-time string. |
+| `/refl/makeStruct` | `fun (fields: Table \| Pack, attrs: Row = [], defaults: Table = {}) -> Type` — synthesize a `struct` type from compile-time descriptors with full layout, attribute, and default validation. |
+| `/refl/makeEnum` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type` — synthesize an `enum` type from compile-time descriptors (`Table`, `Symbol` pack, or `{ .name, .discriminant? }` pack) with backing and uniqueness validation. |
+| `/refl/makeUnion` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type` — synthesize a tagged or untagged `union` type from compile-time descriptors with tag and layout validation. |
 | `/refl/convert` | Tier-2 fallible/lossy value conversion (`canValueConvert`; traps in `.safe` mode on out-of-range/NaN/invalid-discriminant). |
 | `/refl/convertChecked` | Tier-2 checked value conversion (`canValueConvert`; unwinds `/ctrl/Reject` on failure). |
 | `/refl/bitCast` | Raw bit reinterpretation between equal-bit-size types (emits `/unsafe/Transmute` when crossing invariants). |
@@ -3325,6 +3329,11 @@ for the complete applicability matrix and validation rules.
   directly in-process by `mica/` (`x86_64` Intel syntax and `aarch64`) and
   lowered through `granite/` register allocation with fixed-register constraints,
   symbol relocations, clobber masks, and `[/attr/naked]` support.
+- `/comptime/compileError : fun (msg: str 'Constant) -> Never` — emits a
+  user-defined compile-time diagnostic with `msg` when evaluated in a live
+  compile-time branch, type constructor, or `with [...]` predicate (inert in
+  dead `if`/`when`/`match` branches; surfaces in CLI and `tess lsp`
+  diagnostics).
 - `/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`,
   `/comptime/enableDl`, `/comptime/enableFibers` — compile-time target and build
   configuration queries (evaluated in NbE to enumerants / `Bool` for dead-branch
@@ -3522,7 +3531,7 @@ Defined in `base/str.tess`:
 | **ASCII (`U8`)** | `isDigit`, `isHexDigit`, `hexDigitLower`, `hexDigitUpper`, `parseHexDigit`, `isUpper`, `isLower`, `isAlpha`, `isAlphanumeric`, `isWhitespace`, `toLower`, `toUpper` | `[]` |
 | **Trimming** | `trimStart`, `trimEnd`, `trim` (`ptr R slice U8 -> ptr R slice U8`) | `[/mem/Read R]` |
 | **Checked numeric parsing** | `parseU32`, `parseU64`, `parseI32`, `parseI64`, `parseHexU64`, `parseF64` (`ptr R slice U8 -> U32/U64/I32/I64/F64`) — unwinds `/ctrl/Reject` on empty input, invalid syntax, or overflow | `[/mem/Read R, /ctrl/Reject]` |
-| **Buffer formatting** | `formatInt`, `formatUInt`, `formatHex`, `formatI256`, `formatU256`, `formatF64` (`fun buf: ptr $R slice U8, v: ... -> ptr R slice U8`) — stack-buffer formatting into caller buffer; unwinds `/ctrl/Reject` if `buf` is too small | `[/mem/ReadWrite R, /ctrl/Reject]` |
+| **Buffer formatting** | `formatInt`, `formatUInt`, `formatHex`, `formatHexUpper`, `formatRadixU64`, `formatRadixU256`, `formatI256`, `formatU256`, `formatF64`, `formatF64Fixed`, `formatF64Exp` (`fun buf: ptr $R slice U8, v: ... -> ptr R slice U8`) — stack-buffer formatting into caller buffer; unwinds `/ctrl/Reject` if `buf` is too small | `[/mem/ReadWrite R, /ctrl/Reject]` |
 
 ### `/io/*` — Algebraic Byte-Stream Effects (`In` / `Out`) & Value Formatting
 
@@ -3542,9 +3551,13 @@ Defined in `base/io.tess`:
   - Scoped handler helpers: `withStdout`, `withStderr`, `withStdin`,
     `withArrayListOut`, `withSliceIn`, plus `host_stdin`, `host_stdout`, and
     `host_stderr`.
-- **Value formatting (`Format`):**
+- **Value formatting (`Format`) & staged compile-time formatting (`*Fmt`):**
   - `Format` interface (`Effects : Row = []`, `format : fun self: Self -> () with [Out 'Fmt, ...Effects]`),
+    default instances for all scalar, range, deterministic float, pointer (`str R`, C-string, byte array, and address formatting), and `opt T` types,
     compile-time deriver `Format.derive` / `deriveFormat`, and `toStringAlloc`.
+  - Pure-Tess compile-time-checked formatting built on `erase` format strings, variadic `Pack` indexing, and `/comptime/compileError`:
+    `fmt Tag fmt_str args...`, `fmtLine Tag fmt_str args...`, zero-alloc truncating `bufFmt buf fmt_str args...`, overflow-checked `bufFmtChecked buf fmt_str args...` (`with [/ctrl/Reject]`), `allocFmt R fmt_str args...`, `appendFmt list fmt_str args...`, `printFmt` / `printlnFmt`, and `Stdout`/`Stderr` `.printFmt`/`.printlnFmt`.
+    Supports `{{`/`}}` literal braces, `{}` sequential and `{0}` positional indexing (reordering/reuse allowed; unused arguments rejected), and `[[fill]align][sign][#][0][width][.precision][type]` specifiers (`d`, `x`, `X`, `b`, `o`, `f`, `e`, `E`, `c`, `p`, `s`) validated against argument types at compile time with zero runtime format-string parsing.
 - **Buffered, growable & host streams:**
   - `BufWriter RBuf Tag` (`bufWriter`, `flush`, `.writeAll`, `.runOut`),
     `BufReader RBuf Tag` (`bufReader`, `readLine`, `.read`, `.runIn`),

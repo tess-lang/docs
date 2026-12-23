@@ -15,9 +15,14 @@ parsed = /str/parseU64 trimmed catch 0
 | [`endsWith`](#endswith) | Function | Returns `true` if `s` ends with byte slice `suffix`. |
 | [`eql`](#eql) | Function | Returns `true` if `a` and `b` have identical byte contents. |
 | [`formatF64`](#formatf64) | Function | formats an IEEE-754 `F64` into `buf` (`%g`-style, 6 significant digits) and returns the written sub-slice |
+| [`formatF64Exp`](#formatf64exp) | Function | Format an IEEE-754 `F64` into `buf` in scientific notation (`e` or `E`) with `prec` fractional digits (clamped to `0..=17`). |
+| [`formatF64Fixed`](#formatf64fixed) | Function | Format an IEEE-754 `F64` into `buf` in fixed-point decimal notation with `prec` fractional digits (clamped to `0..=18`). |
 | [`formatHex`](#formathex) | Function | formats an unsigned 64-bit integer into `buf` in lowercase base 16 and returns the written sub-slice |
+| [`formatHexUpper`](#formathexupper) | Function | Format an unsigned 64-bit integer into `buf` in uppercase base 16 and return the written sub-slice. |
 | [`formatI256`](#formati256) | Function | formats a signed 256-bit integer into `buf` in base 10 and returns the written sub-slice |
 | [`formatInt`](#formatint) | Function | formats a signed 64-bit integer into `buf` in base 10 and returns the written sub-slice |
+| [`formatRadixU256`](#formatradixu256) | Function | Format an unsigned 256-bit integer into `buf` in base `radix` (`2`, `8`, `10`, or `16`) and return the written sub-slice. |
+| [`formatRadixU64`](#formatradixu64) | Function | Format an unsigned 64-bit integer into `buf` in base `radix` (`2`, `8`, `10`, or `16`) and return the written sub-slice. |
 | [`formatU256`](#formatu256) | Function | formats an unsigned 256-bit integer into `buf` in base 10 and returns the written sub-slice |
 | [`formatUInt`](#formatuint) | Function | formats an unsigned 64-bit integer into `buf` in base 10 and returns the written sub-slice |
 | [`hexDigitLower`](#hexdigitlower) | Function | Convert the low 4 bits of `nibble` into a lowercase ASCII hex digit (`'0'..'9'`, `'a'..'f'`). |
@@ -116,6 +121,30 @@ formatF64 : fun $R: Region, buf: str R, val_in: F64 -> str R
 
 formats an IEEE-754 `F64` into `buf` (`%g`-style, 6 significant digits) and returns the written sub-slice
 
+### `formatF64Exp`
+
+```tess
+formatF64Exp : fun
+    $R: Region
+    buf: str R
+    val_in: F64
+    prec: USize
+    upper: Bool
+-> str R
+    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+```
+
+Format an IEEE-754 `F64` into `buf` in scientific notation (`e` or `E`) with `prec` fractional digits (clamped to `0..=17`).
+
+### `formatF64Fixed`
+
+```tess
+formatF64Fixed : fun $R: Region, buf: str R, val_in: F64, prec: USize -> str R
+    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+```
+
+Format an IEEE-754 `F64` into `buf` in fixed-point decimal notation with `prec` fractional digits (clamped to `0..=18`).
+
 ### `formatHex`
 
 ```tess
@@ -124,6 +153,15 @@ formatHex : fun $R: Region, buf: str R, val_in: U64 -> str R
 ```
 
 formats an unsigned 64-bit integer into `buf` in lowercase base 16 and returns the written sub-slice
+
+### `formatHexUpper`
+
+```tess
+formatHexUpper : fun $R: Region, buf: str R, val_in: U64 -> str R
+    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+```
+
+Format an unsigned 64-bit integer into `buf` in uppercase base 16 and return the written sub-slice.
 
 ### `formatI256`
 
@@ -142,6 +180,36 @@ formatInt : fun $R: Region, buf: str R, val_in: I64 -> str R
 ```
 
 formats a signed 64-bit integer into `buf` in base 10 and returns the written sub-slice
+
+### `formatRadixU256`
+
+```tess
+formatRadixU256 : fun
+    $R: Region
+    buf: str R
+    val_in: U256
+    radix: U8
+    upper: Bool
+-> str R
+    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+```
+
+Format an unsigned 256-bit integer into `buf` in base `radix` (`2`, `8`, `10`, or `16`) and return the written sub-slice.
+
+### `formatRadixU64`
+
+```tess
+formatRadixU64 : fun
+    $R: Region
+    buf: str R
+    val_in: U64
+    radix: U8
+    upper: Bool
+-> str R
+    with [/ctrl/Reject, /mem/Write R, /mem/Read R]
+```
+
+Format an unsigned 64-bit integer into `buf` in base `radix` (`2`, `8`, `10`, or `16`) and return the written sub-slice.
 
 ### `formatU256`
 

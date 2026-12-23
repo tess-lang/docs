@@ -29,6 +29,9 @@ Compile-time reflection utilities (`/refl/*`) built atop compiler reflection pri
 | [`implements`](#implements) | Function | Returns `true` if type `T` implements interface `Iface` in the current lexical scope. |
 | [`isPortableLayout`](#isportablelayout) | Function | Returns `true` if `T` has a target-invariant, portable memory layout (no target-width pointers, slices, or closures). |
 | [`layoutHash`](#layouthash) | Function | Returns the canonical 64-bit structural layout hash of type `T` for the current target. |
+| [`makeEnum`](#makeenum) | Type | Synthesizes an `enum` type from a compile-time `Table` or `Pack` of variant symbols/descriptors, with optional `attrs` (e.g. `/attr/backing`). |
+| [`makeStruct`](#makestruct) | Type | Synthesizes a `struct` type from a compile-time `Table` or `Pack` of field descriptors, with optional layout `attrs` and `defaults` table. |
+| [`makeUnion`](#makeunion) | Type | Synthesizes a `union` type from a compile-time `Table` or `Pack` of variant descriptors, with optional `attrs` (e.g. `/attr/tagged` or `/attr/tag`). |
 | [`makeVariant`](#makevariant) | Constant | Constructs a tagged union value of type `T` for a compile-time `VariantInfo` descriptor and payload. |
 | [`mapPack`](#mappack) | Function | Maps a compile-time function over every element of a `Pack`, returning a new `Pack`. |
 | [`mapRow`](#maprow) | Type | Maps a compile-time function over a `Pack` and flattens the resulting elements/rows into a single `Row`. |
@@ -39,6 +42,7 @@ Compile-time reflection utilities (`/refl/*`) built atop compiler reflection pri
 | [`packLen`](#packlen) | Function | Returns the number of elements in a compile-time `Pack`. |
 | [`sizeOf`](#sizeof) | Function | Returns the byte size of type `T` for the current target. |
 | [`strify`](#strify) | Function | Formats a compile-time value as a `String`. |
+| [`symbol`](#symbol) | Function | Interns a non-empty compile-time string as a `Symbol` (inverse of `/refl/strify`). |
 | [`tableGet`](#tableget) | Function | Looks up `key` (`Symbol`, `Enumerant`, or integer) in a compile-time `Table`. |
 | [`tableHas`](#tablehas) | Function | Returns `true` if compile-time `Table` `tbl` contains `key`. |
 | [`tableKeys`](#tablekeys) | Function | Returns a compile-time `Pack` of keys (`Symbol` or integer) in a `Table`. |
@@ -75,7 +79,7 @@ Compile-time descriptor for a struct field (`name`, `ty`, `offset`, `bit_offset`
 ### `TypeInfo`
 
 ```tess
-TypeInfo = union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+TypeInfo = union [Attr tag enum { .unit, .bool, .never, .int, .float, .struct, .union, .enum, .newtype, .array, .vec, .slice, .buffer, .ptr, .opt, .fun, .opaque, .comptime }] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type, .attrs: Row }, .buffer: struct { .elem: Type, .attrs: Row }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Compile-time tagged union describing the structural kind and metadata of a type.
@@ -95,8 +99,8 @@ Compile-time tagged union describing the structural kind and metadata of a type.
 | `.newtype` | `struct { .name: str 'Constant, .underlying: Type }` | Nominal name and underlying type of a newtype. |
 | `.array` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Element count and element type of a fixed-size array. |
 | `.vec` | `struct { .len: U64, .elem: Type, .attrs: Row }` | Lane count and scalar element type of a SIMD vector. |
-| `.slice` | `struct { .elem: Type }` | Element type of a dynamically sized slice. |
-| `.buffer` | `struct { .elem: Type }` | Element type of an unsized buffer. |
+| `.slice` | `struct { .elem: Type, .attrs: Row }` | Element type of a dynamically sized slice. |
+| `.buffer` | `struct { .elem: Type, .attrs: Row }` | Element type of an unsized buffer. |
 | `.ptr` | `struct { .region: Region, .pointee: Type, .attrs: Row }` | Memory region and pointee type of a pointer. |
 | `.opt` | `struct { .elem: Type }` | Wrapped inner type of an optional `opt T`. |
 | `.fun` | `()` | A function or closure type. |
@@ -126,6 +130,34 @@ fieldConstraints : fun T: Type, erase C: (fun Type -> Type) -> Row
 ```
 
 Maps a type-level constraint constructor `C` across every field type of `T`.
+
+### `makeEnum`
+
+```tess
+makeEnum : fun erase variants: Table | Pack, attrs: Row = [] -> Type
+```
+
+Synthesizes an `enum` type from a compile-time `Table` or `Pack` of variant symbols/descriptors, with optional `attrs` (e.g. `/attr/backing`).
+
+### `makeStruct`
+
+```tess
+makeStruct : fun
+    erase fields: Table | Pack
+    attrs: Row = []
+    defaults: Table = {}
+-> Type
+```
+
+Synthesizes a `struct` type from a compile-time `Table` or `Pack` of field descriptors, with optional layout `attrs` and `defaults` table.
+
+### `makeUnion`
+
+```tess
+makeUnion : fun erase variants: Table | Pack, attrs: Row = [] -> Type
+```
+
+Synthesizes a `union` type from a compile-time `Table` or `Pack` of variant descriptors, with optional `attrs` (e.g. `/attr/tagged` or `/attr/tag`).
 
 ### `mapRow`
 
@@ -403,6 +435,14 @@ strify : fun erase Any -> str 'Constant
 
 Formats a compile-time value as a `String`.
 
+### `symbol`
+
+```tess
+symbol : fun erase s: str 'Constant -> Symbol
+```
+
+Interns a non-empty compile-time string as a `Symbol` (inverse of `/refl/strify`).
+
 ### `tableGet`
 
 ```tess
@@ -448,7 +488,7 @@ Normalizes a compile-time `Pack`, `Row`, or array literal into a closed `Pack`.
 ```tess
 typeInfo : fun
     Type
--> union [Attr tag .auto] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type }, .buffer: struct { .elem: Type }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
+-> union [Attr tag enum { .unit, .bool, .never, .int, .float, .struct, .union, .enum, .newtype, .array, .vec, .slice, .buffer, .ptr, .opt, .fun, .opaque, .comptime }] { .unit: (), .bool: (), .never: (), .int: struct { .signed: Bool, .bits: U16 }, .float: struct { .bits: U16 }, .struct: struct { .fields: Pack, .is_tuple: Bool, .is_bitpacked: Bool }, .union: struct { .variants: Pack, .is_tagged: Bool }, .enum: struct { .variants: Pack, .backing: Type }, .newtype: struct { .name: str 'Constant, .underlying: Type }, .array: struct { .len: U64, .elem: Type, .attrs: Row }, .vec: struct { .len: U64, .elem: Type, .attrs: Row }, .slice: struct { .elem: Type, .attrs: Row }, .buffer: struct { .elem: Type, .attrs: Row }, .ptr: struct { .region: Region, .pointee: Type, .attrs: Row }, .opt: struct { .elem: Type }, .fun: (), .opaque: (), .comptime: () }
 ```
 
 Returns the compile-time `TypeInfo` descriptor for type `T`.
