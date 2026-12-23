@@ -97,6 +97,24 @@ Notice the difference between `f a b` and `f. a b`:
 - `f. a b` passes one argument (`a b`) to `f` — like Haskell's `$`.
 - `f.` followed by an indented block evaluates the statements in order (discarding intermediate values, accumulating effects) and passes the final value to `f`.
 
+### Defaulted Trailing Parameters
+
+Function definitions (and `newtype` methods) can declare pure compile-time default expressions on strictly trailing explicit parameters—eliminating noisy `{}` config arguments while keeping function types (`Pi`) and thin function pointers unchanged:
+
+```tess
+FormatOpts = struct {
+    .scale: I32 = 1
+    .bias: I32 = 0
+}
+
+adjust = fun x: I32, opts: FormatOpts = {} -> I32.
+    x * opts.scale + opts.bias
+
+test default_trailing_params = fun -> () with [/ctrl/Err].
+    /testing/expectEqual (I32 7) (adjust 7)
+    /testing/expectEqual (I32 15) (adjust 7 { .scale = 2, .bias = 1 })
+```
+
 ### Spacing-Sensitive Operators & Clean Precedence
 
 Tess uses whitespace adjacency (`touches_left` / `touches_right`) to keep syntax unambiguous without noisy delimiters:

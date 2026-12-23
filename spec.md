@@ -1328,6 +1328,30 @@ When applying a `Pi` function `f` to explicit arguments:
    - Known-length packs (`variadic([T₀, ..., Tₖ₋₁])`), unit `()` (0 args),
      tuples `(T,)` / `(A, B)` (`n` args), and fixed-length `array`/`vec` values
      may be splatted directly (`f args...`) into both fixed-arity and variadic
+     calls.
+4. **Defaulted trailing parameters (declaration-level):**
+   - Function definitions (`fun ... . body`, including module functions, local
+     functions, recursive/mutually recursive SCC functions, and `newtype`
+     methods) may attach pure default expressions to strictly trailing explicit
+     parameters (`param: T = expr`). Function types (`fun a: I32 = 0 -> I32`),
+     `interface`/`effect` method declarations, `patt` extractors, `infer`/`$`
+     implicit parameters, and functions with variadic `...args` reject default
+     values.
+   - Default expressions require an explicit parameter type annotation (unless
+     checked against an expected `Pi` type), are elaborated once in the callee's
+     defining scope with bidirectional checking against the parameter type (so
+     `desc: Config = {}`, `opt_x: opt I32 = null`, and `.ltr` work directly),
+     must be pure (zero runtime effects), and may reference outer compile-time
+     definitions and earlier compile-time/implicit parameters, but never earlier
+     runtime parameters or runtime locals (preventing side-effect duplication).
+   - Defaults are stored on `FuncData.defaults` (not on `PiData`), keeping
+     function subtyping, NbE equality, and invariant thin C-ABI function
+     pointers unchanged. At direct, UFCS method, recursive, and splatted call
+     sites, omitted trailing explicit parameters are filled with their
+     instantiated default terms during elaboration (`f ()` and `x.m ()` unwrap
+     `()` when zero additional explicit arguments are required and the next
+     parameter is not `()`), producing ordinary saturated Core IR applications
+     with zero MIR or backend overhead.
      functions (including functions with implicit/comptime parameters or mixed
      non-splat arguments). Splatting an unknown-length pack into a fixed-arity
      function is a compile error.
