@@ -18,11 +18,12 @@ Manage installed toolchains with `tessup`:
 
 ```sh
 tessup install latest         # install the latest release
+tessup install edge           # install the rolling main-branch pre-release
 tessup install 0.5.0          # install a specific version
 tessup default 0.5.0          # switch the default toolchain
 tessup list                   # list installed toolchains (--remote for releases)
 tessup show                   # inspect active toolchain and home directory
-tessup update                 # update to the newest release
+tessup update                 # update to the newest release (or `tessup update edge`)
 tess +0.5.0 version           # run a single command with a specific toolchain
 ```
 
