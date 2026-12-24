@@ -65,6 +65,7 @@ optimizeFuncWithCfg : fun
     $Rc: Region
     info: ptr Rc (CfgInfo R)
     level: OptLevel
+    preserve_debug_slots: Bool = false
 -> ()
     with [
         /ctrl/Err
