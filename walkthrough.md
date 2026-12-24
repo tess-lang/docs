@@ -182,7 +182,7 @@ test places_and_pointers = fun -> () with [/mem/ReadWrite 'Shared, /ctrl/Err].
 Because `@` binds tightly (`110`, above juxtaposition `100` and below member `.` / `[]` `120`) and `.*` is postfix at member level (`120`), pointer code stays clean:
 
 - `bump @x 1` passes `@x` and `1` as two separate arguments (no `(@x)` needed).
-- `@arr[i]` takes the address of element `i`; `arr[0 ..< n]` (or `@arr[0 ..< n]`) slices an array place directly into `ptr R slice T` without copying.
+- `@arr[i]` takes the address of element `i`; `arr[0 ..< n]` and full-slice `arr[..]` (or `@arr[..]`) slice an array place directly into `ptr R slice T` without copying. Taking `@val` of a pure compile-time constant expression yields `ptr 'Constant T` directly.
 - `p.* <- p.* + 1` reads, adds, and writes through `p` with zero parens.
 - Struct fields (`p.x`), slice/array indexing (`p[i]`), and methods (`p.bump ()`) auto-dereference pointers automatically, so you only write `.*` when reading/writing a bare pointer variable directly.
 
@@ -332,7 +332,7 @@ test control_flow = fun -> () with [/ctrl/Err].
     /testing/expectEqual (I32 15) (sumTo 5)
 
     nums = local [I32 2, 7, 11, 3]
-    found = firstOver nums[0 ..< 4] 8
+    found = firstOver nums[..] 8
     /testing/expectEqual (I32 11) (found orelse -1)
 
     ;; Branchless scalar select
@@ -761,14 +761,14 @@ test comptime_type_synthesis_and_staged_fmt = fun -> () with [/ctrl/Err].
         ys = local (array _ F32) [3.0, 4.0]
         ms = local (array _ U32) [10, 20]
         soa : SoA 'S Particle = {
-            .x = xs[0 ..< 2]
-            .y = ys[0 ..< 2]
-            .mass = ms[0 ..< 2]
+            .x = xs[..]
+            .y = ys[..]
+            .mass = ms[..]
         }
         /testing/expectEqual (U32 20) soa.mass[1]
 
         buf = local [U8 0] ** 64
-        msg = /io/bufFmt buf[0 ..< 64] "p0=({:.1f}, {:.1f}) mass={:#x}" soa.x[0] soa.y[0] soa.mass[1]
+        msg = /io/bufFmt buf[..] "p0=({:.1f}, {:.1f}) mass={:#x}" soa.x[0] soa.y[0] soa.mass[1]
         /testing/expectEqualStrings "p0=(1.0, 3.0) mass=0x14" msg
 ```
 
@@ -799,12 +799,17 @@ Within `src/`, modules resolve package-local paths via `~/...` and sibling/paren
 
 ### Inline Shaders & Declarative Assets
 
-Use the `shader.` keyword (default `.spirv32`; opt in to `shader [/attr/target .spirv64].` for `'Device` pointers) to compile SPIR-V 1.6 shaders inline inside CPU or Wasm32 modules, sharing `std140`/`std430` structs and pure helper functions directly with host or guest code. An inline shader evaluates at compile time to a typed `/gpu/Shader` descriptor that coerces implicitly to runtime `/gpu/ShaderBlob` (and embeds into the `tess.shaders` Wasm custom section):
+Use the `shader.` keyword (default `.spirv32`; opt in to `shader [/attr/target .spirv64].` for `'Device` pointers) to compile SPIR-V 1.6 shaders inline inside CPU or Wasm32 modules, sharing `std140`/`std430` structs, stage interface structs (`'Input`/`'Output` structs with per-field `/attr/flat`, `/attr/noPerspective`, `/attr/location`, and `/attr/builtin` attributes that the compiler scalarizes automatically), and pure helper functions directly with host or guest code. An inline shader evaluates at compile time to a typed `/gpu/Shader` descriptor that coerces implicitly to runtime `/gpu/ShaderBlob` (and embeds into the `tess.shaders` Wasm custom section):
 
 ```tess
 WaveParams = struct [/attr/std140] {
     .scale: F32
     .bias: F32
+}
+
+QuadVaryings = struct {
+    .uv [/attr/noPerspective]: vec 2 F32
+    .kind [/attr/flat]: U32
 }
 
 scaleWave = fun x: F32, s: F32, b: F32 -> F32.
@@ -827,11 +832,25 @@ wave_compute = shader.
         idx = USize (gid[0])
         out_buf[idx] <- scaleWave (/refl/convert F32 (gid[0])) p.scale p.bias
 
+quad_shader = shader.
+    v_out = shared 'Output [/attr/location 0] QuadVaryings
+    v_in = shared 'Input [/attr/location 0] QuadVaryings
+    out_color = shared 'Output [/attr/location 0] (vec 4 F32)
+
+    public vertMain = fun -> () with [/attr/stage .vertex, /mem/Write 'Output].
+        v_out <- QuadVaryings{ .uv = [0.5, 0.5], .kind = 1 }
+
+    public fragMain = fun -> () with [/attr/stage .fragment, /mem/Read 'Input, /mem/Write 'Output].
+        v = v_in
+        a = if v.kind == 1. 1.0 else 0.0
+        out_color <- [v.uv[0], v.uv[1], 0.0, a]
+
 test inline_shader_reflection = fun -> () with [/ctrl/Err].
     ;; Comptime reflection queries on `/gpu/Shader`
     /testing/expect. wave_compute.hasStage .compute
     /testing/expect. wave_compute.hasBinding 0 0
     /testing/expectEqual (/refl/sizeOf WaveParams) (/refl/sizeOf (wave_compute.bindingType 0 0))
+    /testing/expect. quad_shader.hasStage .vertex and quad_shader.hasStage .fragment
 
     ;; Implicit coercion to runtime `/gpu/ShaderBlob` with embedded SPIR-V words
     blob : /gpu/ShaderBlob = wave_compute

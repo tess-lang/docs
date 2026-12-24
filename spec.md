@@ -2311,6 +2311,7 @@ A `where` expression evaluates `body` under a handler table, producing
     - Because handler and runner arms desugar via closure application, `return`
       inside the wrapped body exits the handler closure (returning through the
       wrapper) and `break`/`continue` to outer loops cannot cross it.
+- **Discarded statement position & `-> ()` block-tail discard:** In statement-discard position (non-last statements of a block, and bodies of `when`/`unless`/`while`/`loop`/`defer`), `if`/`else if`/`else` and `match` elaborate each branch independently without requiring a common peer type, producing `()` (or `Never` if all branches diverge). In `-> ()` function/closure tails, calls (including `using`-desugared calls, which pre-unify an identity-returning callback's `$O` meta with `()`), `if`/`else`, `match`, `block`, `label`, `where`, `catch`, and `orelse` discard non-unit runtime results (excluding affine `/ctrl/Cont` and comptime-only types), while bare literals, variables, `return expr`, `: ()` annotations, and `()` parameters remain strictly checked against `()`.
 - **`using` statement flattening (CPS desugaring):** Inside any statement block
   (`do`, `fun`, `if`/`else`, `when`/`unless`, `while`, `loop`, `defer`, or
   trailing-dot `lhs.`), `using call` desugars the remainder of the enclosing
@@ -4293,11 +4294,23 @@ without mandatory sidecar JSON files:
     `/attr/stage (.vertex | .fragment | .compute)` and
     `/attr/workgroupSize X Y Z` (positive compile-time integers; valid only with
     `/attr/stage .compute`).
-  - Interface global attributes: `/attr/binding set binding`,
-    `/attr/location N`, and `/attr/builtin` (`.position`, `.fragCoord`,
-    `.vertexIndex`, `.instanceIndex`, `.globalInvocationId`,
-    `.localInvocationId`, `.workgroupId`, `.numWorkgroups`,
-    `.localInvocationIndex`).
+  - Interface global & struct-field attributes: `/attr/binding set binding`,
+    `/attr/location N`, `/attr/flat`, `/attr/noPerspective`, and `/attr/builtin`
+    (`.position`, `.fragCoord`, `.vertexIndex`, `.instanceIndex`,
+    `.globalInvocationId`, `.localInvocationId`, `.workgroupId`,
+    `.numWorkgroups`, `.localInvocationIndex`). Struct fields may carry
+    per-field shader I/O attributes (`.rect [/attr/flat]: vec 4 F32`,
+    `.pos [/attr/builtin .position]: vec 4 F32`, `.tint [/attr/noPerspective]: vec 4 F32`,
+    `.extra [/attr/location 5, /attr/flat]: F32`). Binding a struct type to
+    `shared 'Output [attrs] Varyings` / `shared 'Input [attrs] Varyings`
+    declares a **shader stage interface struct**: non-builtin fields receive
+    auto-assigned sequential locations from the optional base `[/attr/location N]`
+    (default `0`), nested structs flatten recursively, and `optimizeForGpu`
+    scalarizes the struct global into per-field SPIR-V `OpVariable`s for
+    universal Vulkan 1.3, WebGPU (`naga` → WGSL), and WebGL2 (`naga` → GLSL ES 300)
+    compatibility. `verifyGpuModule` additionally rejects overlapping stage
+    locations, un-decorated integer fragment inputs (requiring `/attr/flat`),
+    and dynamic pointer escapes of stage interface structs.
   - Buffer struct layout attributes: `/attr/std140`, `/attr/std430`, and
     `/attr/scalar` (mutually exclusive with each other and with
     `/attr/bitpacked`; validated during layout checking so
@@ -4327,6 +4340,11 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
    - `.full`: runs the full single-pass `optimizeModule(.full)` pipeline
      (including small-function inlining and post-devirtualization cleanup;
      `loop_vec` is skipped for non-`wasm32` targets).
+   - **Stage interface scalarization (`gpu_io_scalarize`):** Runs unconditionally
+     across all optimization levels (`.none`, `.basic`, `.full`) to rewrite
+     struct-typed `'Input`/`'Output` globals into per-field scalar/vector/array
+     globals with resolved sequential locations and interpolation/builtin
+     decorations, followed by local cleanup and `dce`.
 2. **`verifyGpuModule`:** Statically rejects
    constructs illegal in Vulkan / WebGPU SPIR-V with targeted diagnostics:
    - **WasmFX continuations:** `cont_new`, `cont_bind`, `cont_resume`,

@@ -207,7 +207,7 @@ Every collection/memory constructor has the uniform shape `<required leading arg
     - **`_` inference holes:** `_` in type and compile-time term positions creates a fresh unification hole inferred from context (e.g. `labels : array _ str 'Constant = ["a", "b"]`, `local (array _ U8) [1, 2, 3]`, `x : opt _ = I32 42`). Unsolved `_` holes are compile errors (use `$Name` for implicit generic parameters).
     - Full **Unicode 18.0.0 UCD** support is built into `/unicode/*` with zero external dependencies: UTF-8/UTF-16 codecs (`decodeUtf8`, `encodeUtf8`, `utf8Iter`, `decodeUtf16`, `encodeUtf16`), `GeneralCategory`, XID identifier predicates (`isXidStart`, `isXidContinue`), full case mapping & folding (`toUpper`, `toLower`, `toTitle`, `caseFold`, `eqlIgnoreCase`), UAX #11 East Asian display widths (`charWidth`, `strWidth`), UAX #29 extended grapheme clusters (`graphemeIter`, `graphemeCount`), canonical combining classes, and NFD/NFC normalization (`normalizeNfd`, `normalizeNfc`). Byte-oriented and ASCII helpers live in `/str/*`.
 * **Sequence projections:** `s.len` extracts length purely (for `array`, `vec`, `ptr R slice`); `s.ptr` extracts `ptr R buffer T` (preserving `/attr/sentinel`).
-* **Bounds checks & unchecked buffers:** Built-in `xs[i]` and `xs[lo ..< hi]` / `xs[lo ..= hi]` on `array`/`vec`/`slice` require unsigned/non-negative indices and trap out-of-bounds in `.safe` mode (no `/ctrl/Reject`); use `/mem/getChecked` / `/mem/sliceChecked` for recoverable checks. Indexing or slicing an unknown-length `ptr R buffer T` emits `/unsafe/Transmute`.
+* **Bounds checks, full slices & unchecked buffers:** Built-in `xs[i]`, `xs[lo ..< hi]` / `xs[lo ..= hi]`, and full-range `xs[..]` on `array`/`vec`/`slice` require unsigned/non-negative indices and trap out-of-bounds in `.safe` mode (no `/ctrl/Reject`); use `/mem/getChecked` / `/mem/sliceChecked` for recoverable checks. Full-range `xs[..]` slices an entire `array`, array `Place`, `ptr R array`, or `ptr R slice` without repeating its length (emitting a zero-copy `'Constant` slice for compile-time constant arrays, and rejecting unknown-length `buffer`s), and `@const_val` yields `ptr 'Constant T` for pure compile-time constants (coercing `ptr 'Constant array N T <: ptr 'Constant slice T`). Indexing or slicing an unknown-length `ptr R buffer T` emits `/unsafe/Transmute`.
 
 ### Attribute Rows (`/attr/*`)
 
@@ -223,6 +223,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 | `/attr/tagged` / `/attr/tag E` | `union` | Synthesized or explicit `enum` discriminant tag |
 | `/attr/backing B` | `enum` | Underlying `bit_int` representation (required for explicit discriminants) |
 | `/attr/abi name` | `effect` | Compiler-lowered Wasm/host boundary capability namespace (`effect [/attr/abi "ns.cap"].`) |
+| `/attr/location n` / `/attr/flat` / `/attr/noPerspective` / `/attr/builtin b` | GPU `'Input`/`'Output` `shared` or `struct` fields | SPIR-V stage interface location, interpolation qualifier, or `BuiltIn` (struct-typed `'Input`/`'Output` globals auto-assign sequential locations and scalarize to per-field SPIR-V variables) |
 | `/attr/target t` | `shader` | Inline shader SPIR-V target (`.spirv32` default, `.spirv64` opt-in for `'Device` BDA) |
 | `/attr/naked` | `fun` (`with [...]`) | Emit a naked function without compiler prologue/epilogue (body must be `/unsafe/asm`) |
 | `/attr/threadLocal` | `shared` | Emit a thread-local storage (`.tbss`/`.tdata` / Mach-O TLV) static global |
@@ -282,7 +283,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 ## Control Flow & Pattern Matching
 
 * **Conditionals & branchless select:**
-    - `if cond. then_expr else else_expr` — returns `peer(T_then, T_else)`
+    - `if cond. then_expr else else_expr` — returns `peer(T_then, T_else)` in value position; in discarded statement position (non-last block statements, `when`/`unless`/`while`/`loop`/`defer` bodies) and `-> ()` block tails, heterogeneous branches (and tail calls / `using` blocks) discard cleanly to `()` (or `Never` when all branches diverge) without weakening strict `T <: ()` checking for literals, variables, `return`, annotations, or parameters
     - `when cond. body` / `unless cond. body` — single-branch guards returning `()`
     - Comma-separated header conditions (`when a or b, c or d.`, `if x is val v, v > 0.`) act as conjunctions that compose with `or` and `is` bindings without parentheses
     - `select cond a b` — eager branchless select on `Bool` (scalar) or `vec N Bool` (SIMD lane-wise); does not path-refine since both operands execute
