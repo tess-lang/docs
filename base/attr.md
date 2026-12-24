@@ -11,12 +11,13 @@ Compile-time type, layout, alignment, and representation attributes.
 | [`bitSize`](#bitsize) | Function | Specifies an exact bit width for a bitpacked field. |
 | [`bitpacked`](#bitpacked) | Constant | Packs struct fields tightly at bit granularity without padding. |
 | [`builtin`](#builtin) | Function | Binds an `'Input` or `'Output` global to a SPIR-V `BuiltIn` variable (e.g. `.position`, `.fragCoord`). |
-| [`flat`](#flat) | Constant | Marks an `'Input` or `'Output` stage interface global with `Flat` (no interpolation) decoration. |
+| [`flat`](#flat) | Constant | Marks an `'Input` or `'Output` stage interface global or field with `Flat` (no interpolation) decoration. |
 | [`host`](#host) | Function | Places a bitpacked field at a specific bit offset within a host storage unit. |
 | [`location`](#location) | Function | Assigns a SPIR-V stage interface `Location` index to an `'Input` or `'Output` global. |
 | [`maxPages`](#maxpages) | Function | Sets the maximum Wasm memory size (in 64 KiB pages) for an `external` imported `Region`. |
 | [`minPages`](#minpages) | Function | Sets the minimum initial Wasm memory size (in 64 KiB pages) for an `external` imported `Region`. |
 | [`naked`](#naked) | Constant | Marks a function as naked (zero prologue/epilogue; body must be a single `/unsafe/asm` block). |
+| [`noPerspective`](#noperspective) | Constant | Marks an `'Input` or `'Output` stage interface global or field with `NoPerspective` (linear screen-space) interpolation. |
 | [`scalar`](#scalar) | Constant | Enforces Vulkan `VK_EXT_scalar_block_layout` scalar alignment rules on a `struct`. |
 | [`sentinel`](#sentinel) | Function | Marks a slice or buffer as terminated by a sentinel element value. |
 | [`stage`](#stage) | Function | Marks a function as a GPU shader entry point (`.vertex`, `.fragment`, or `.compute`). |
@@ -45,7 +46,7 @@ Packs struct fields tightly at bit granularity without padding.
 flat : Attr
 ```
 
-Marks an `'Input` or `'Output` stage interface global with `Flat` (no interpolation) decoration.
+Marks an `'Input` or `'Output` stage interface global or field with `Flat` (no interpolation) decoration.
 
 ### `naked`
 
@@ -54,6 +55,14 @@ naked : Attr
 ```
 
 Marks a function as naked (zero prologue/epilogue; body must be a single `/unsafe/asm` block).
+
+### `noPerspective`
+
+```tess
+noPerspective : Attr
+```
+
+Marks an `'Input` or `'Output` stage interface global or field with `NoPerspective` (linear screen-space) interpolation.
 
 ### `scalar`
 
