@@ -5111,6 +5111,10 @@ metadata from effectful build logic across two tiers:
         .grout = "../grout",
     },
     .vendor_dir = "vendor",     ;; optional vendor directory checked before `~/.tess/pkg/` (default: `<root>/vendor`)
+    .lint = {                   ;; optional lint severity overrides for `tess lint` and `tess lsp`
+        .style = "warn",        ;; group (`all`, `style`, `correctness`, `hygiene`, `perf`) or rule name
+        .empty_catch = "allow", ;; levels: "allow" | "info" | "warn" | "deny"
+    },
     .mod = "mod.data.tess",     ;; optional mod manifest path or inline `{ .id, .version, .deps, .provides, .requested_caps, .assets }` embedded into `tess.mod` Wasm custom section
 }
 ```
@@ -5444,6 +5448,61 @@ Formats Tess source files using the lossless CST formatter (see
   - `--stdin` (or `-`) — read source from stdin and write formatted output to
     stdout
 
+#### `tess lint`
+
+```text
+tess lint [paths...] [options]
+```
+
+Runs Tess's built-in syntactic and semantic linter across explicit `.tess` files,
+directories, or the current `package.tess` project without compiling codegen
+artifacts (`tess check` and `tess build` remain compiler-only).
+
+- **Rule groups (`--list-rules` prints the full catalog):**
+  - `style` — idiomatic Tess style (`redundant_parens`, `redundant_fun_unit`,
+    `redundant_trailing_dot_fun`, `prefer_unless`, `prefer_guard_clause`,
+    `negated_equality`, `bool_comparison`, `collapsible_when`,
+    `prefer_str_shorthand`, `unused_import`, `unused_binding`, `unused_param`)
+  - `correctness` — likely bugs and dead code (`self_comparison`,
+    `self_assignment`, `duplicate_branch`, `constant_condition`,
+    `unreachable_code`, `unnecessary_local`, `empty_catch`,
+    `unknown_lint_directive`)
+  - `hygiene` — effect and region hygiene (`redundant_read_write`,
+    `redundant_unwind_error`, `broad_read_write`, `unused_effect`,
+    `unused_region_label`, `redundant_unsafe_erase`)
+  - `perf` — performance anti-patterns (`loop_local_alloc`,
+    `redundant_slice_range`, `large_value_param`, `redundant_numeric_cast`)
+- **Severity & configuration precedence (lowest to highest):**
+  1. Built-in rule defaults (`allow`, `info`, `warn`, `deny`).
+  2. `package.tess` `.lint = { .<rule_or_group> = "allow"|"info"|"warn"|"deny", ... }`.
+  3. CLI flags (`-A`/`--allow`, `--info`, `-W`/`--warn`, `-D`/`--deny` applied
+     left-to-right; `-Werror` promotes warnings to errors).
+  4. In-file comment directives:
+     - `;;! tess-lint: allow|info|warn|deny(rule_or_group, ...)` — file-level
+       directive placed in the leading header block before the first
+       non-comment token.
+     - `;; tess-lint: allow|info|warn|deny(rule_or_group, ...)` — applies to the
+       same line (trailing comment) or the immediately following top-level item,
+       statement, or indented block.
+- **Additional options:**
+  - `-A`, `--allow <rule|group>` — silence a rule or group (`all`, `style`,
+    `correctness`, `hygiene`, `perf`)
+  - `--info <rule|group>` — set level to `info`
+  - `-W`, `--warn <rule|group>` — set level to `warn`
+  - `-D`, `--deny <rule|group>` — set level to `deny` (causes non-zero exit)
+  - `-Werror` — promote all active warnings to errors
+  - `--fix` — apply safe, non-overlapping auto-fixes in place (validates
+    re-parse before writing)
+  - `--fix-dry-run` — preview auto-fixes without modifying files on disk
+  - `--list-rules` — print every rule's name, group, default level, fix
+    availability, and summary, then exit `0`
+  - `--error-format=human|short|json` — diagnostic output format (renders named
+    rule codes such as `warning[unused_binding]`)
+  - `-w`, `--watch` — re-run `tess lint` on file changes (equivalent to
+    `tess watch lint`)
+  - `--manifest <path>`, `--no-manifest`, `--stdlib-root <dir>`, `--base-root <dir>`,
+    `--target <name>`
+
 #### `tess pack`
 
 ```text
@@ -5486,13 +5545,13 @@ pure-Tess terminal line editor (see
 #### `tess watch`
 
 ```text
-tess watch <check|build|run|test> [command-options...]
+tess watch <check|build|run|test|lint> [command-options...]
 ```
 
 Monitors the project/file dependency graph for filesystem changes and re-runs
 the delegated subcommand (see
 [Watch Mode (`tess watch` / `-w`)](#watch-mode-tess-watch---w)). Equivalent to
-passing `-w` / `--watch` to `check`, `build`, `run`, or `test`.
+passing `-w` / `--watch` to `check`, `build`, `run`, `test`, or `lint`.
 
 #### `tess doc`
 
@@ -5978,6 +6037,7 @@ tess lsp [options]
 | `--stdlib-root <dir>` | Override `/` standard library fallback directory (defaults to `TESS_STDLIB_ROOT` if set). |
 | `--package-name <name>` | Override package name for `protected` visibility checks. |
 | `--frontend-only` | Stop after elaboration/typechecking (skip MIR lowering warnings). |
+| `--no-lint` | Disable live `tess-lint` diagnostics and quick-fixes. |
 | `--target <name>` | Target architecture (default: `wasm32`). |
 | `--mode <mode>` | Build mode: `debug` (default), `release-safe`, `release-fast` (plus `--debug`, `--release`, `--release-fast`). |
 | `--safety <mode>` | Explicit `SafetyMode` override: `safe` (default) or `unchecked`. |
@@ -6158,6 +6218,7 @@ or `tess build` for those.
 | Capability | Method |
 |---|---|
 | Diagnostics | `textDocument/publishDiagnostics` |
+| Code Actions (Quick Fixes) | `textDocument/codeAction` (`quickfix`) |
 | Hover | `textDocument/hover` |
 | Go to Definition | `textDocument/definition` |
 | Find References | `textDocument/references` |
@@ -6174,13 +6235,22 @@ or `tess build` for those.
 
 #### Live Diagnostics (`textDocument/publishDiagnostics`)
 
-- All diagnostics carry `source: "tess"`, forward compiler error codes (e.g.,
-  `E0200`), and map Tess severities to LSP `DiagnosticSeverity` (`error = 1`,
-  `warning = 2`, `information = 3`, `hint = 4`).
+- Compiler diagnostics carry `source: "tess"` and forward compiler error codes
+  (e.g., `E0200`); live lint diagnostics (enabled by default unless `--no-lint`
+  or `tess.lsp.lint.enable = false` is configured) carry `source: "tess-lint"`,
+  named rule codes (e.g., `unused_binding`), and `DiagnosticTag.Unnecessary`
+  (`tags: [1]`) on unused/unreachable findings.
+- Tess severities map to LSP `DiagnosticSeverity` (`error = 1`, `warning = 2`,
+  `information = 3`, `hint = 4`).
 - Duplicate `(severity, source, span, message)` diagnostics are deduplicated
   before publishing, and diagnostics are capped per file.
 - Secondary diagnostic notes with source origins are attached as
   `DiagnosticRelatedInformation` entries with resolved `file://` URIs.
+- **Code Actions (`textDocument/codeAction`):** Returns `quickfix` actions
+  matching the requested range, pairing structured auto-fix `WorkspaceEdit`s
+  (marked `isPreferred: true`) with secondary `Allow '<rule>' with comment
+  directive` actions that insert `;; tess-lint: allow(<rule>)` at the target
+  line's indentation.
 
 #### Navigation & Refactoring
 
@@ -6286,6 +6356,7 @@ and LSP client settings:
 | `tess.lsp.args` | `string[]` | `[]` | Extra CLI arguments forwarded to the server. |
 | `tess.lsp.stdlibRoot` | `string` | `""` | Optional `--stdlib-root` override. |
 | `tess.lsp.frontendOnly` | `boolean` | `false` | Pass `--frontend-only` to skip MIR lowering warnings. |
+| `tess.lsp.lint.enable` | `boolean` | `true` | Enable live `tess-lint` diagnostics and quick-fixes (passes `--no-lint` when `false`). |
 | `tess.lsp.trace.server` | `"off" \| "messages" \| "verbose"` | `"off"` | JSON-RPC trace level in VS Code's Output panel. |
 
 #### Neovim & Helix
