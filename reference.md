@@ -50,7 +50,8 @@ Once built, run or compile files across targets directly from the CLI:
     - `tess lint [paths...]` — built-in syntactic & semantic linter (`-A`/`--allow`, `-W`/`--warn`, `-D`/`--deny`, `--info`, `--fix`, `--fix-dry-run`, `--list-rules`, `--error-format=human|short|json`, `-Werror`, `-w`/`--watch`; configurable via `package.tess` `.lint` and `;; tess-lint:` / `;;! tess-lint:` comment directives)
     - `tess pack -o <out.tesspack> [--root <dir>] <inputs...>` — compile `*.data.tess` / `*.asset.tess` files and raw assets into a zero-copy `.tesspack` binary bundle
     - `tess pkg <fetch|update|vendor|hash|tree|verify>` — manage hash-pinned git/tarball dependencies, `package.lock.tess`, `~/.tess/pkg/` cache, and `./vendor/` SDK exports (project flags: `--offline`, `--locked`, `--override-dep <name>=<path>`, `--vendor-dir <dir>`)
-    - `tess doc [paths...]` — generate Markdown API docs from `;;;` comments and elaborated signatures (`-o <dir|file>`, `--stdlib`, `--include-protected`, `--include-private`, `--title <name>`)
+    - `tess doc [paths...]` — generate Markdown API docs and `doc-index.json` search index from `;;;` comments and elaborated signatures (`-o <dir|file>`, `--base`/`--stdlib`, `--include-protected`, `--include-private`, `--title <name>`, `--no-index`, `--index-base-url <url>`)
+    - `tess search <query>` — Hoogle-style fuzzy name, type, capability-region, and effect-row search (`duckducktess`) across `doc-index.json` databases (`--index <path>`, `--pkg <name>`, `--kind <k>`, `--limit <n>`, `--json`, `--merge-index <out> <in...>`)
     - `tess dump <stage> [file]` — inspect `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `ssa`, `c`, `abi`
     - `tess repl` / `tess watch <cmd>` / `tess bindgen` / `tess lsp` / `tess clean`
 * **Build modes & debug info:**

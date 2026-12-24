@@ -114,7 +114,7 @@ jobs:
         run: |
           tmp_std="$(mktemp -d)"
           trap 'rm -rf "$tmp_std"' EXIT
-          tess doc --base --stdlib-root base -o "$tmp_std"
+          tess doc --base --stdlib-root base --index-base-url /docs/base/ -o "$tmp_std"
           diff -ruN docs/base "$tmp_std"
 
       - name: Verify docs/slate/api/ matches tess doc
@@ -122,7 +122,7 @@ jobs:
         run: |
           tmp_slate="$(mktemp -d)"
           trap 'rm -rf "$tmp_slate"' EXIT
-          tess doc --manifest slate/package.tess --stdlib-root base --title "Slate API Reference" -o "$tmp_slate" \
+          tess doc --manifest slate/package.tess --stdlib-root base --title "Slate API Reference" --index-base-url /docs/slate/api/ -o "$tmp_slate" \
             slate/src/core.tess slate/src/widgets.tess slate/src/text.tess \
             slate/src/font.tess slate/src/testing.tess
           diff -ruN docs/slate/api "$tmp_slate"
@@ -132,18 +132,40 @@ jobs:
         run: |
           tmp_kit="$(mktemp -d)"
           trap 'rm -rf "$tmp_kit"' EXIT
-          tess doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" -o "$tmp_kit" \
+          tess doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" --index-base-url /docs/grout/api/ -o "$tmp_kit" \
             grout/src/app.tess grout/src/asset.tess grout/src/ecs.tess grout/src/gfx.tess \
             grout/src/host.tess grout/src/mod.tess grout/src/reload.tess grout/src/ui.tess \
             grout/src/window.tess
           diff -ruN docs/grout/api "$tmp_kit"
+
+      - name: Verify docs/mica/api/ matches tess doc
+        shell: bash
+        run: |
+          tmp_mica="$(mktemp -d)"
+          trap 'rm -rf "$tmp_mica"' EXIT
+          tess doc --manifest mica/package.tess --stdlib-root base --title "Mica API Reference" --index-base-url /docs/mica/api/ -o "$tmp_mica" \
+            mica/src/x86_64/mod.tess mica/src/aarch64/mod.tess
+          diff -ruN docs/mica/api "$tmp_mica"
+
+      - name: Verify docs/granite/api/ matches tess doc
+        shell: bash
+        run: |
+          tmp_granite="$(mktemp -d)"
+          trap 'rm -rf "$tmp_granite"' EXIT
+          tess doc --manifest granite/package.tess --stdlib-root base --title "Granite API Reference" --index-base-url /docs/granite/api/ -o "$tmp_granite" \
+            granite/src/target.tess granite/src/compile.tess granite/src/ir/ids.tess granite/src/ir/op.tess \
+            granite/src/ir/module.tess granite/src/ir/builder.tess granite/src/ir/verify.tess \
+            granite/src/ir/format.tess granite/src/ir/parse.tess granite/src/opt/pipeline.tess \
+            granite/src/obj/section.tess granite/src/obj/compiled_func.tess granite/src/obj/archive.tess \
+            granite/src/obj/elf.tess granite/src/obj/macho.tess granite/src/obj/coff.tess
+          diff -ruN docs/granite/api "$tmp_granite"
 
       - name: Verify docs/mosaic/api/ matches tess doc
         shell: bash
         run: |
           tmp_mosaic="$(mktemp -d)"
           trap 'rm -rf "$tmp_mosaic"' EXIT
-          tess doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" -o "$tmp_mosaic" \
+          tess doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" --index-base-url https://mosaic-engine.dev/api/ -o "$tmp_mosaic" \
             mosaic/src/api.tess mosaic/src/client.tess mosaic/src/events.tess mosaic/src/frame.tess \
             mosaic/src/gpu.tess mosaic/src/plugin/host.tess mosaic/src/render2d.tess \
             mosaic/src/sdk/render.tess mosaic/src/ui.tess mosaic/src/window.tess

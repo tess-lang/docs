@@ -211,6 +211,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [`tess fmt`](#tess-fmt)
     - [`tess pack`](#tess-pack)
     - [`tess doc`](#tess-doc)
+    - [`tess search`](#tess-search)
     - [`tess repl`](#tess-repl)
     - [`tess watch`](#tess-watch)
     - [`tess init`](#tess-init)
@@ -5556,28 +5557,52 @@ passing `-w` / `--watch` to `check`, `build`, `run`, `test`, or `lint`.
 #### `tess doc`
 
 ```text
-tess doc [paths...] [-o <dir|file>] [--stdlib] [--include-protected] [--include-private] [--title <name>]
+tess doc [paths...] [-o <dir|file>] [--base|--stdlib] [--include-protected] [--include-private] [--title <name>] [--no-index] [--index-base-url <url>]
 ```
 
-Generates deterministic, GitHub-Flavored Markdown API reference pages directly from
-Tess `;;;` documentation comments and the compiler's elaborated `SemanticIndex`
-signatures (preserving readable type signatures, struct/union fields, `newtype`
-methods, `interface` members, and `effect` operations).
+Generates deterministic, GitHub-Flavored Markdown API reference pages and a
+canonical `doc-index.json` (Schema v1) search index directly from Tess `;;;`
+documentation comments and the compiler's elaborated `SemanticIndex` / Core IR
+signatures (preserving readable type signatures, canonical type/region/effect
+ASTs, struct/union fields, `newtype` methods, `interface` members, and `effect`
+operations).
 
 - **Input modes:**
-  - `--stdlib` — documents the Lexical Prelude, built-in compiler namespaces
-    (`/instr`, `/refl`, `/attr`, `/comptime`, `/unsafe`), and every standard library
-    module under `--stdlib-root`, writing `index.md`, `prelude.md`, and one
-    `<module>.md` page per namespace.
+  - `--base` (alias `--stdlib`) — documents the Lexical Prelude, built-in compiler
+    namespaces (`/instr`, `/refl`, `/attr`, `/comptime`, `/unsafe`), and every base
+    library module under `--stdlib-root`, writing `index.md`, `prelude.md`,
+    `<module>.md`, and `doc-index.json`.
   - Explicit `<file.tess>` — writes Markdown to stdout by default, or to `-o <file|dir>`.
   - Project / directory paths (or omitted path with `package.tess`) — walks the
-    package's `.tess` modules and writes `index.md` plus per-module `.md` pages
-    into `-o <dir>` (default: `docs/`).
-- **Visibility & formatting options:**
+    package's `.tess` modules and writes `index.md`, per-module `.md` pages, and
+    `doc-index.json` into `-o <dir>` (default: `docs/`).
+- **Visibility, indexing & formatting options:**
   - By default documents `public` items only (`test` items are never documented).
   - `--include-protected` — also include `protected` items.
   - `--include-private` — also include `private` (and `protected`) items.
   - `--title <name>` — override the generated index title.
+  - `--no-index` — suppress emitting `doc-index.json` in directory mode.
+  - `--index-base-url <url>` — record a base URL prefix in `doc-index.json` for
+    linking search results to hosted documentation pages.
+
+#### `tess search`
+
+```text
+tess search [options] <query>
+tess search --merge-index <out.json> <in1.json> [in2.json...]
+```
+
+Runs the `duckducktess` type-, capability-region-, effect-row-, and fuzzy-name
+search engine over one or more `doc-index.json` databases (auto-discovering
+`./doc-index.json` and `docs/**/doc-index.json` when `--index` is omitted).
+
+- Supports fuzzy symbol/doc queries (`ArrayList.append`, `skyline glyph`),
+  filter directives (`pkg:base`, `mod:/mem`, `kind:effect`), effect-row queries
+  (`with [/mem/Alloc R]`, `with [/unsafe/Transmute]`), structural type + region
+  + effect unification (`ptr $R slice U8 -> ... with [/mem/Read R]`,
+  `ArrayList $R $T, $T -> ()`), and hybrid `name : sig` queries.
+- `--index <path>` (repeatable), `--pkg <name>`, `--kind <fn|method|type|effect|iface|op|const>`,
+  `--limit <n>`, `--json`, and `--merge-index <out.json>`.
 
 #### `tess init`
 

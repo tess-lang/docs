@@ -31,6 +31,11 @@ Canonical language documentation for the **Tess** programming language (`https:/
 - **[Slate API Reference](slate/api/index.md)** — Generated Markdown API documentation for all 5 `/slate/*` modules (`tess doc --manifest slate/package.tess`).
 - **[Slate Design Document](slate/design.md)** — Full architectural specification and Phase 4 UI DSL baseline.
 
+## Standalone Compiler Infrastructure (`mica/` & `granite/`)
+
+- **[Mica API Reference](mica/api/index.md)** — Generated Markdown API documentation and `doc-index.json` for `/mica/x86_64` and `/mica/aarch64` (`tess doc --manifest mica/package.tess`).
+- **[Granite API Reference](granite/api/index.md)** — Generated Markdown API documentation and `doc-index.json` for the freestanding SSA compiler backend (`tess doc --manifest granite/package.tess`).
+
 ## License
 
 Licensed under the **zlib License** — see [LICENSE](LICENSE).
