@@ -1,6 +1,10 @@
+# Quick Reference
+
+Concise reference for **Tess** installation, CLI commands, syntax, operator precedence, types, attributes, conversions, effects, interfaces, and base library (`/` modules). For a guided tour see the [Walkthrough](walkthrough.md); for migration guides see [C](guides/from-c.md), [Zig](guides/from-zig.md), and [Rust](guides/from-rust.md).
+
 ## Quick Install (`tessup`)
 
-Install the prebuilt Tess toolchain (`tess` + `std/` + `tess lsp`) via [`tessup`](https://github.com/tess-lang/tessup):
+Install the prebuilt Tess toolchain (`tess` + `base/` + `tess lsp`) via [`tessup`](https://github.com/tess-lang/tessup):
 
 ```bash title=install
 # Linux & macOS
@@ -40,19 +44,19 @@ Once built, run or compile files across targets directly from the CLI:
 
 * **Project manifest (`package.tess`), lockfile (`package.lock.tess`) & declarative data files (`*.data.tess` / `*.asset.tess`):** Pure compile-time files consisting of optional pure `=` aliases/imports/constants followed by a single root expression. `package.tess` evaluates to a manifest table `{ .name = "app", .src = "src", .entry = "src/main.tess", .target = "wasm32", .kind = "exe", .deps = { .foo = "../foo", .bar = { .git = "...", .tag = "v0.2.0", .hash = "sha256-..." }, .baz = { .url = "https://.../baz.tar.gz", .hash = "sha256-..." } }, .overrides = { .bar = "../bar" }, .lint = { .style = "warn", .empty_catch = "allow" }, .mod = { ... } | "mod.data.tess" }` (`.kind` accepts `"exe"`, `"staticlib"`, or `"sharedlib"` on native targets; remote `.git`/`.url` dependencies pin canonical SHA-256 tree hashes in `package.lock.tess` and cache under `~/.tess/pkg/`; optional `.lint` configures rule/group severities for `tess lint` and `tess lsp`; optional `.mod` embeds a canonical `tess.mod` Wasm custom section; optionally links `.build = "build.tess"`). Typed `*.data.tess` / `*.asset.tess` files enforce strict data purity, accept `"..."` / `[...]` / `"res://..."` directly for `/asset/RelStr` / `/asset/RelSlice T` / `/asset/Handle T`, and compile to target-neutral zero-copy `.tesspack` bundles or `/comptime/embedAsset` constants.
 * **Common commands:**
-    - `tess init [dir]` — scaffold `package.tess` + `src/main.tess` (`--lib` for library)
-    - `tess check [file]` — lex, parse, elaborate, lower & verify MIR (`--frontend-only` skips MIR)
-    - `tess build [file]` — compile to `.wasm` (default), native executable/library (`--target=native|x86_64|x86_64-windows|aarch64`, `--backend=native|c`, `--libc=auto|none|system` / `--no-libc`, `--debug-info=none|line|full` / `-g` / `--strip`, `--emit=exe|staticlib|sharedlib`, `--emit-header[=<path>]`, `--emit-ssa[=<path>]`), or SPIR-V (`--target=spirv32|spirv64`)
-    - `tess run [file] [-- args...]` — compile and run (Wasmtime on `wasm32`, direct exec on `native`, Wine on `--target=x86_64-windows` from Linux/macOS; capability flags `--allow-read`, `--allow-write`, `--allow-env`, `--allow-run`, `--allow-all` enforced on both Wasm32 and native)
-    - `tess debug [bin|file.tess] [-- args...]` (alias `tess dbg`) — Tess-aware native debugger (interactive Linux `ptrace` CLI/REPL with continuation/effect/region inspection and `/isa/*` disassembly, `--inspect` offline `.tess_trace`/`.tess_dbg` inspector, `--dap` Debug Adapter Protocol server for VS Code)
-    - `tess test [paths...]` — run all `test`-visibility declarations in isolated processes (native default) or Wasmtime instances (`--target=wasm32`; `--filter`, `--list`, `--fail-fast`, `-j N`, `--error-format=human|short|json`)
-    - `tess fmt [paths...]` — canonical lossless formatter (`--check`, `--stdout`, `--stdin`)
-    - `tess lint [paths...]` — built-in syntactic & semantic linter (`-A`/`--allow`, `-W`/`--warn`, `-D`/`--deny`, `--info`, `--fix`, `--fix-dry-run`, `--list-rules`, `--error-format=human|short|json`, `-Werror`, `-w`/`--watch`; configurable via `package.tess` `.lint` and `;; tess-lint:` / `;;! tess-lint:` comment directives)
-    - `tess pack -o <out.tesspack> [--root <dir>] <inputs...>` — compile `*.data.tess` / `*.asset.tess` files and raw assets into a zero-copy `.tesspack` binary bundle
-    - `tess pkg <fetch|update|vendor|hash|tree|verify>` — manage hash-pinned git/tarball dependencies, `package.lock.tess`, `~/.tess/pkg/` cache, and `./vendor/` SDK exports (project flags: `--offline`, `--locked`, `--override-dep <name>=<path>`, `--vendor-dir <dir>`)
-    - `tess doc [paths...]` — generate Markdown API docs and `doc-index.json` search index from `;;;` comments and elaborated signatures (`-o <dir|file>`, `--base`/`--stdlib`, `--include-protected`, `--include-private`, `--title <name>`, `--no-index`, `--index-base-url <url>`)
-    - `tess search <query>` — Hoogle-style fuzzy name, type, capability-region, and effect-row search (`duckducktess`) across `doc-index.json` databases (`--index <path>`, `--pkg <name>`, `--kind <k>`, `--limit <n>`, `--json`, `--merge-index <out> <in...>`)
-    - `tess dump <stage> [file]` — inspect `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `ssa`, `c`, `abi`
+    - `tess init [dir]`: scaffold `package.tess` + `src/main.tess` (`--lib` for library)
+    - `tess check [file]`: lex, parse, elaborate, lower & verify MIR (`--frontend-only` skips MIR)
+    - `tess build [file]`: compile to `.wasm` (default), native executable/library (`--target=native|x86_64|x86_64-windows|aarch64`, `--backend=native|c`, `--libc=auto|none|system` / `--no-libc`, `--debug-info=none|line|full` / `-g` / `--strip`, `--emit=exe|staticlib|sharedlib`, `--emit-header[=<path>]`, `--emit-ssa[=<path>]`), or SPIR-V (`--target=spirv32|spirv64`)
+    - `tess run [file] [-- args...]`: compile and run (Wasmtime on `wasm32`, direct exec on `native`, Wine on `--target=x86_64-windows` from Linux/macOS; capability flags `--allow-read`, `--allow-write`, `--allow-env`, `--allow-run`, `--allow-all` enforced on both Wasm32 and native)
+    - `tess debug [bin|file.tess] [-- args...]` (alias `tess dbg`): Tess-aware native debugger (interactive Linux `ptrace` CLI/REPL with continuation/effect/region inspection and `/mica/*` disassembly, `--inspect` offline `.tess_trace`/`.tess_dbg` inspector, `--dap` Debug Adapter Protocol server for VS Code)
+    - `tess test [paths...]`: run all `test`-visibility declarations in isolated processes (native default) or Wasmtime instances (`--target=wasm32`; `--filter`, `--list`, `--fail-fast`, `-j N`, `--error-format=human|short|json`)
+    - `tess fmt [paths...]`: canonical lossless formatter (`--check`, `--stdout`, `--stdin`)
+    - `tess lint [paths...]`: built-in syntactic & semantic linter (`-A`/`--allow`, `-W`/`--warn`, `-D`/`--deny`, `--info`, `--fix`, `--fix-dry-run`, `--list-rules`, `--error-format=human|short|json`, `-Werror`, `-w`/`--watch`; configurable via `package.tess` `.lint` and `;; tess-lint:` / `;;! tess-lint:` comment directives)
+    - `tess pack -o <out.tesspack> [--root <dir>] <inputs...>`: compile `*.data.tess` / `*.asset.tess` files and raw assets into a zero-copy `.tesspack` binary bundle
+    - `tess pkg <fetch|update|vendor|hash|tree|verify>`: manage hash-pinned git/tarball dependencies, `package.lock.tess`, `~/.tess/pkg/` cache, and `./vendor/` SDK exports (project flags: `--offline`, `--locked`, `--override-dep <name>=<path>`, `--vendor-dir <dir>`)
+    - `tess doc [paths...]`: generate Markdown API docs and `doc-index.json` search index from `;;;` comments and elaborated signatures (`-o <dir|file>`, `--base`/`--stdlib`, `--include-protected`, `--include-private`, `--title <name>`, `--no-index`, `--index-base-url <url>`)
+    - `tess search <query>`: Hoogle-style fuzzy name, type, capability-region, and effect-row search (`duckducktess`) across `doc-index.json` databases (`--index <path>`, `--pkg <name>`, `--kind <k>`, `--limit <n>`, `--json`, `--merge-index <out> <in...>`)
+    - `tess dump <stage> [file]`: inspect `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `ssa`, `c`, `abi`
     - `tess repl` / `tess watch <cmd>` / `tess bindgen` / `tess lsp` / `tess clean`
 * **Build modes & debug info:**
     - `--debug` (default): `.safe` traps on, unoptimized 1-to-1 MIR/codegen, `--debug-info=full` (DWARF v4 / CodeView+PDB + `.tess_trace` + `.tess_dbg`, Wasm `"name"` + `.wasm.map`)
@@ -72,9 +76,9 @@ Once built, run or compile files across targets directly from the CLI:
 * **Comments & shebang:** `;;` for developer comments, `;;;` for documentation comments, and an optional `#!` shebang line at byte offset `0` (e.g. `#!/usr/bin/env -S tess run`) for executable scripts.
 * **Keywords & escaping:** Escaping any keyword or symbol with `\` (e.g. `\fun`, `\if`) treats it as an ordinary identifier. Keywords after `.`, `'`, or `/` (such as `.null`, `x.ptr`, `some_module/bshl`) degrade automatically to names and need no `\`.
 * **Module paths:**
-    - `/` — standard library, external dependencies, and compiler intrinsics (`/io/stdout`, `/str/concat`, `/ctrl/BuiltinEffects`)
-    - `~/` — package-local modules rooted at `src/` (`~/bar/y`)
-    - `../` — sibling and parent modules relative to the current module (`../y`)
+    - `/`: standard library, external dependencies, and compiler intrinsics (`/io/stdout`, `/str/concat`, `/ctrl/BuiltinEffects`)
+    - `~/`: package-local modules rooted at `src/` (`~/bar/y`)
+    - `../`: sibling and parent modules relative to the current module (`../y`)
 * **Declarations & visibility:**
     - `x = 1` declares an immutable binding (with singleton interval type `1..=1`); annotate a type with `:` (`x: I32 = 1`).
     - Top-level visibility qualifiers: `protected` (default, package-visible), `public` (exported across packages and host runtimes), `private` (module-private), and `test` (module-private test entry run by `tess test`).
@@ -128,7 +132,7 @@ Higher numbers bind tighter. Operators with associativity `none` cannot be chain
 
 ### Spacing-Sensitive Tokens
 
-Tess uses byte-adjacency (`L` = touches left, `R` = touches right) to disambiguate operators cleanly:
+Tess uses byte-adjacency (`L` = touches left, `R` = touches right) to disambiguate operators:
 
 | Token | Meaning by Spacing | Examples |
 |---|---|---|
@@ -272,7 +276,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
     - **Inline `$` binders (idiomatic):** Prefix an implicit parameter's **first** occurrence with `$` (`ptr $R slice $T`, `opt $T`, `ptr $Rx (Ctx $Rd Rx)`, `fun -> $O with [Clock, ...$Rest]`, `instance Format (ptr $R slice U8)`). Its kind (`Region`, `Type`, `Row`, `Nat`, etc.) is inferred from position and hoisted automatically; subsequent uses in the signature, `with` clause, and body reference `R`/`T`/`Rest` bare (writing `$R` twice binds two distinct parameters).
     - Leading `$T: Type` / `infer T: Type` and parenthesized `(R: Region)` remain valid when you want an explicit kind annotation or upfront binder.
     - Inline constraints: `fun x: (T: impl /ops/Add) -> T. x + x`, refined `impl /ops/Add { .Result = Self }`, row-subsumed `impl /io/Format { .Effects <= [/mem/Read R] }`, multi-bound `impl [/io/Format, /ops/Eq]`, or structural `impl { .len: fun Self -> USize }`
-    - Functional constraints in `with [...]`: associated type equality (`(/ops/Add T).Result == T`), row subsumption (`(/io/Format T).Effects <= [/mem/Read R]`), compile-time `Bool` predicates (`N > 0`, `2 * (N + 1) >= 2`, `/math/isPowerOfTwo N` — automatically entailed via sound `I256` interval arithmetic and linear-difference cancellation over variable types and active predicates), and mapped packs (`...(/refl/mapRow (/refl/fields T) (fun f. /ops/Eq f.ty))`)
+    - Functional constraints in `with [...]`: associated type equality (`(/ops/Add T).Result == T`), row subsumption (`(/io/Format T).Effects <= [/mem/Read R]`), compile-time `Bool` predicates (`N > 0`, `2 * (N + 1) >= 2`, `/math/isPowerOfTwo N`, automatically entailed via sound `I256` interval arithmetic and linear-difference cancellation over variable types and active predicates), and mapped packs (`...(/refl/mapRow (/refl/fields T) (fun f. /ops/Eq f.ty))`)
 * **Block-level comptime:** `erase k = expr` forces compile-time NbE evaluation inside a block so `k` can be used in types or array lengths.
 * **Defaulted trailing parameters:** Function definitions (including `newtype` methods and recursive SCC functions) may declare pure compile-time default expressions on strictly trailing explicit parameters (`fun text: str $R, desc: LabelDesc = {} -> ElementId.`, `fun a: I32, b: I32 = 10 -> I32.`). Defaults require a type annotation (unless checked against an expected `Pi` type), may reference earlier comptime/implicit parameters (not earlier runtime parameters or runtime effects), cannot be combined with variadic `...args` or `infer` parameters, and live on the function definition rather than its `Pi` type (erased when passing a function value or taking a thin function pointer `@f`). Calling an all-defaulted function or receiver-only method with `()` (`f ()`, `x.m ()`) fills all defaults when the leading parameter is not `()`.
 * **Variadics:** `fun ...I: Pack, ...args: I -> ...` with postfix splat `f args...` (also splats `()`, tuples `(T,)`/`(A, B)`, and fixed arrays/vecs into fixed-arity and variadic calls). `Pack` is an ordered positional comptime sequence (`[A, ...Rest, B]`). Fully monomorphized at compile time.
@@ -285,20 +289,20 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 ## Control Flow & Pattern Matching
 
 * **Conditionals & branchless select:**
-    - `if cond. then_expr else else_expr` — returns `peer(T_then, T_else)` in value position; in discarded statement position (non-last block statements, `when`/`unless`/`while`/`loop`/`defer` bodies) and `-> ()` block tails, heterogeneous branches (and tail calls / `using` blocks) discard cleanly to `()` (or `Never` when all branches diverge) without weakening strict `T <: ()` checking for literals, variables, `return`, annotations, or parameters
-    - `when cond. body` / `unless cond. body` — single-branch guards returning `()`
+    - `if cond. then_expr else else_expr`: returns `peer(T_then, T_else)` in value position; in discarded statement position (non-last block statements, `when`/`unless`/`while`/`loop`/`defer` bodies) and `-> ()` block tails, heterogeneous branches (and tail calls / `using` blocks) discard to `()` (or `Never` when all branches diverge) without weakening strict `T <: ()` checking for literals, variables, `return`, annotations, or parameters
+    - `when cond. body` / `unless cond. body`: single-branch guards returning `()`
     - Comma-separated header conditions (`when a or b, c or d.`, `if x is val v, v > 0.`) act as conjunctions that compose with `or` and `is` bindings without parentheses
-    - `select cond a b` — eager branchless select on `Bool` (scalar) or `vec N Bool` (SIMD lane-wise); does not path-refine since both operands execute
+    - `select cond a b`: eager branchless select on `Bool` (scalar) or `vec N Bool` (SIMD lane-wise); does not path-refine since both operands execute
     - **Path-sensitive refinement:** `if`, `when`/`unless` (including fallthrough after diverging guards), `match`, short-circuit `and`/`or`, `while`, and `loop ... until` refine immutable variables' dependent types (`expected`, `return`, and dependent bindings) and `range_int` bounds via NbE, with comptime dead-arm folding in MIR
 * **Loops:**
-    - `while cond. body [else else_expr]` — pre-tested loop
-    - `while x in iter. body [else else_expr]` — iterates `array`, `vec`, `Range`, or `ptr R slice` (adds `/mem/Read R`)
-    - `erase while x in iter. body [else else_expr]` — compile-time unrolled loop over a comptime `Pack` (`/refl/fields T`, `/refl/variants T`), array, or integer range; typechecked once at definition time with witness entailment & effect lifting from enclosing `/refl/mapRow`, then unrolled into straight-line MIR with zero runtime loop overhead
-    - `loop body [until cond] [else else_expr]` — post-tested loop (`Never` if no `until` and no `break`)
+    - `while cond. body [else else_expr]`: pre-tested loop
+    - `while x in iter. body [else else_expr]`: iterates `array`, `vec`, `Range`, or `ptr R slice` (adds `/mem/Read R`)
+    - `erase while x in iter. body [else else_expr]`: compile-time unrolled loop over a comptime `Pack` (`/refl/fields T`, `/refl/variants T`), array, or integer range; typechecked once at definition time with witness entailment & effect lifting from enclosing `/refl/mapRow`, then unrolled into straight-line MIR with zero runtime loop overhead
+    - `loop body [until cond] [else else_expr]`: post-tested loop (`Never` if no `until` and no `break`)
     - `while` without `else` returns `opt T` if `break v` supplies a non-unit value (`null` on exhaustion), else `()`
     - Prefix any loop or `do` block with a scoped region label (`:'Outer while ...`) to target it with `break :'Outer [val]` / `continue :'Outer`
 * **Diverging & optionals:**
-    - `return [expr]`, `break [:'L] [expr]`, `continue [:'L]`, `unwind [payload]`, `trap` (always traps), `unreachable` (traps in `.safe`, UB in `.unchecked`) — all have type `Never`
+    - `return [expr]`, `break [:'L] [expr]`, `continue [:'L]`, `unwind [payload]`, `trap` (always traps), `unreachable` (traps in `.safe`, UB in `.unchecked`): all have type `Never`
     - `opt_x.?` unwraps `opt T` → `T` (unwinding `/ctrl/Reject` if `null`)
     - `opt_x orelse fallback` lazily evaluates `fallback` (value or diverging jump like `return null` / `break`) if `opt_x` is `null`
 * **Pattern matching (`match`, `is`, `patt`):**
@@ -374,9 +378,9 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
     - `return` inside a `where` handler arm is **arm-local** (exits that arm, not the enclosing function)
 * **`catch` sugar:** `expr catch fallback` is shorthand for `do expr where /ctrl/Unwind _ => fallback`.
 * **Unified `defer` (LIFO order):**
-    - `defer block` — runs on **all** exits (normal, `break`, `continue`, `return`, `unwind`, abandoned continuations)
-    - `return defer block` — runs on `return` exits only
-    - `unwind defer block` / `unwind ErrType defer block` — runs on `unwind` (or matching unwind type) and when an unresumed one-shot `/ctrl/Cont` is abandoned
+    - `defer block`: runs on **all** exits (normal, `break`, `continue`, `return`, `unwind`, abandoned continuations)
+    - `return defer block`: runs on `return` exits only
+    - `unwind defer block` / `unwind ErrType defer block`: runs on `unwind` (or matching unwind type) and when an unresumed one-shot `/ctrl/Cont` is abandoned
     - Non-local `return`, `break`, `continue`, and uncaught unwinding/abort/resumptive effects escaping a `defer` body are statically rejected (nested loops/lambdas inside `defer` may still `break`/`return` locally); suspending does not trigger `defer` unless the continuation is abandoned
 
 ### Concurrency & Async (`/thread/*`, `/async/*`)
@@ -386,7 +390,7 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
     - OS threads via `/thread/spawn` (`JoinHandle Ret`) and region-checked scoped threads via `/thread/scope` (`Scope R Borrow`), which safely borrow enclosing stack regions and join all workers before scope exit.
     - **Compile-time thread affinity:** `/thread/Affinity Tag` (e.g., `/thread/Affinity 'Main` discharged via `/thread/onMainThread` or `spawnAffined`) is a zero-cost capability effect that statically prevents calling main-thread-only APIs (such as windowing/UI) from background threads.
 * **Colorless cooperative async (`/async/*`):**
-    - Built directly on Tier 4 one-shot `/ctrl/Cont` continuations via the `/async/Async` effect — any function declaring `with [/async/Async]` can call `/async/yieldNow`, `/async/sleep`, `/async/waitReadable`, `/async/waitWritable`, or `/async/withTimeout` without `async`/`await` syntax or function coloring.
+    - Built directly on Tier 4 one-shot `/ctrl/Cont` continuations via the `/async/Async` effect: any function declaring `with [/async/Async]` can call `/async/yieldNow`, `/async/sleep`, `/async/waitReadable`, `/async/waitWritable`, or `/async/withTimeout` without `async`/`await` syntax or function coloring.
     - Drive async computations with `/async/blockOn` (which preserves the caller's `/thread/Affinity`), compose OS readiness polling with non-blocking `Pipe` and `Poller` (`epoll`/`kqueue`), coordinate structured concurrent tasks with `/async/nursery` (auto-cancelling siblings and running `unwind defer` cleanups on error), `/async/join2`, `/async/race`, and offload blocking work to `ThreadPool R`.
 
 
@@ -404,10 +408,10 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
 * **Associated types & GATs:** Interfaces may declare associated metadata (`Type`, `Row`, `Region`, `Effect`, `Attr`, `Symbol`, etc.) and Generic Associated Types / comptime constructors (`Rebind : fun Type -> Type`, `Ref : fun Region -> Type`, `ReadEffs : fun Region -> Row`), elaborated in interface declaration order before method signatures; `Self : Type` + GATs is the idiomatic pattern for container- and region-polymorphic interfaces.
 * **Instances** are first-class values (`instance [params...] Iface Args... [with [prereqs...]]. defs`), statically resolved and monomorphized with zero vtable overhead.
 * **Orphan-free 3-tier resolution** (no ambient module-exported unnamed instances):
-    1. **Innermost lexical scope:** explicit `use inst` (block-local or module-private top-level), `where instance ...`, in-scope `with [Iface ...]` / `impl` witnesses, and supertrait entailment.
+    1. **Innermost lexical scope:** explicit `use inst` (block-local or module-private top-level), `where instance ...`, in-scope `with [Iface ...]` / `impl` witnesses, and superinterface entailment.
     2. **Target `newtype`'s `with` scope:** default unnamed instances where `Self` is a direct argument.
     3. **Target `interface`'s `with` scope & built-in `/ops/*` primitive instances.**
-* **Compile-time instance deriving:** Standard derivers are ordinary pure-Tess comptime functions returning `Instance` values — invoked inside `newtype ... with` (bare `/ops/Eq.derive Self` or `use /ops/Eq.derive Self`, preserving `Self` ownership and duplicate checks) or in any lexical block via `use /ops/Eq.derive PlainStruct`. Built-in derivers: `/ops/Eq.derive` (`deriveEq`), `/ops/Ord.derive` (`deriveOrd`), `/hash/Hash.derive` (`deriveHash`), and `/io/Format.derive` (`deriveFormat`), supporting structs, tagged unions, enums, newtypes, generic conditional deriving, and effect propagation.
+* **Compile-time instance deriving:** Standard derivers are ordinary pure-Tess comptime functions returning `Instance` values, invoked inside `newtype ... with` (bare `/ops/Eq.derive Self` or `use /ops/Eq.derive Self`, preserving `Self` ownership and duplicate checks) or in any lexical block via `use /ops/Eq.derive PlainStruct`. Built-in derivers: `/ops/Eq.derive` (`deriveEq`), `/ops/Ord.derive` (`deriveOrd`), `/hash/Hash.derive` (`deriveHash`), and `/io/Format.derive` (`deriveFormat`), supporting structs, tagged unions, enums, newtypes, generic conditional deriving, and effect propagation.
 * **Canonical `/ops/*` interfaces** (arity-1 `Self : Type`, with symmetric bidirectional operand checking for check-sensitive forms like `.default`, `.some 5`, `{ .x = 1 }`, `[1, 2]`; all accept associated `Result` and `Effects = []`):
     - Arithmetic: `Add` (`+`), `Sub` (`-`), `Mul` (`*`), `Div` (`/`), `Rem` (`%`), `Pow` (`^`), `Neg` (`-x`), `Abs` (`+x`)
     - Logical: `Not` (`not`), `And` (`and`), `Or` (`or`)
@@ -417,7 +421,7 @@ Effects are first-class `effect` interfaces tracked in unordered, open effect ro
 
 ## Low-Level & Inline Assembly
 
-Tess exposes typed inline assembly (`/unsafe/asm`), naked functions (`/attr/naked`), thread-local globals (`/attr/threadLocal`), hardware atomics (`/instr/atomic*`), and compile-time target queries (`/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`) directly in-process via `mica/` and `granite/`—with no external assembler.
+Tess exposes typed inline assembly (`/unsafe/asm`), naked functions (`/attr/naked`), thread-local globals (`/attr/threadLocal`), hardware atomics (`/instr/atomic*`), and compile-time target queries (`/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`) directly in-process via `mica/` and `granite/`, with no external assembler.
 
 ### Inline Assembly (`/unsafe/asm`)
 
@@ -473,7 +477,7 @@ Unlike GCC/Rust string-list inline assembly, Tess inline assembly takes an expli
 
 ### Naked Functions (`[/attr/naked]`) & Thread-Local Storage
 
-* **Naked functions:** Add `/attr/naked` to a function's `with [...]` row to omit the compiler prologue and epilogue. The body must be `/unsafe/asm` (or `if /comptime/...` branches selecting `/unsafe/asm`) and cannot declare `.inputs` or `.outputs` — parameters and return values live directly in the target ABI registers:
+* **Naked functions:** Add `/attr/naked` to a function's `with [...]` row to omit the compiler prologue and epilogue. The body must be `/unsafe/asm` (or `if /comptime/...` branches selecting `/unsafe/asm`) and cannot declare `.inputs` or `.outputs`: parameters and return values live directly in the target ABI registers:
     > ```tess noplay
     > entryStub = external "c"/"my_entry" fun -> () with [/attr/naked, /unsafe/Transmute].
     >     /unsafe/asm () {
@@ -518,8 +522,8 @@ Browse the full generated API documentation in the **[Base Library API Reference
 | **`/host/*`** | `Interop` effect, `stdinRead`, `argsCount`, `arg`, `argv0`, `os`, `arch`, `exit`, `clockNow`, capability-gated `envGet`, `readFile`, `writeFile`, dynamic loader `dlOpen`/`dlSym`/`dlClose`/`dlError` |
 | **`/ext/*`** | Freestanding Layer 1 extension primitives: `readCustomSection`/`readAbiSection`/`readShadersSection`/`readModSection`, Schema v2 `AbiManifest R`, `CapPolicy` (`.allow`/`.deny`/`.mock`/`.attenuate`), `PolicySpec R`, `ValidationReport R` (`validateManifest`/`validateReload`), `HookRegistry R`, `HookPoint In Out`, `HookPhase` (`.before`/`.around`/`.after`), `HookOrder` (`(dep_rank, priority, reg_seq)`), `HookNext` (`effect [/attr/abi "tess.hook"]`), `callNext`, and `GuestHookDispatch R` |
 | **`/asset/*`** | Freestanding target-neutral zero-copy asset types (`AssetId`, `Handle T`, 8-byte self-relative `RelStr` & `RelSlice T`) and `.tesspack` v1 bundle reader (`PackView R` with `open`, `getBytes`, `getTyped`, `getTypedById`, `getTypedByHandle` verifying `/refl/layoutHash` and alignment) |
-| **`/build/*`** | Native DAG `Builder R` / `BuildCtx R` (`NativeBuildEffects R`, `addAssetPack` / `packAssets`) and sandboxed Wasmtime `Build` API (`readInput`, `writeArtifact`, `compileWasm`) — see the **[Build System Guide](build-guide.md)** |
+| **`/build/*`** | Native DAG `Builder R` / `BuildCtx R` (`NativeBuildEffects R`, `addAssetPack` / `packAssets`) and sandboxed Wasmtime `Build` API (`readInput`, `writeArtifact`, `compileWasm`); see the **[Build System Guide](build-guide.md)** |
 
 For Layer 2 portable application building blocks (Multi-World ECS, `AssetServer`, two-tier `ModOrchestrator`, `App` schedules, unified hot reload, `/grout/gfx`, `/grout/ui`, `/grout/window`, and `/grout/host`), see the **[Tess Grout Guide](grout/guide.md)**, **[Grout Quick Reference](grout/reference.md)**, and **[Grout API Reference](grout/api/index.md)**.
 
-For the standalone freestanding immediate-mode UI framework (`slate/`, with BiDi/OpenType text shaping, bundled IBM Plex typography, and GPU SDF renderers), see the **[Slate Developer Guide](slate/guide.md)**, **[Slate Quick Reference](slate/reference.md)**, and **[Slate API Reference](slate/api/index.md)**.
+For the standalone freestanding immediate-mode UI framework (`slate/`, with BiDi/OpenType text shaping, bundled Noto Sans/Mono typography, and GPU SDF renderers), see the **[Slate Developer Guide](slate/guide.md)**, **[Slate Quick Reference](slate/reference.md)**, and **[Slate API Reference](slate/api/index.md)**.

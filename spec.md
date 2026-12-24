@@ -1,13 +1,14 @@
 # Tess Specification
 
-This document is the complete, unified specification of the **Tess** programming
+This document is the complete specification of the **Tess** programming
 language and toolchain: lexical, layout, and surface syntax; static and dynamic
-language semantics; the lexical Prelude, compiler intrinsics, and standard
-library (`std/*.tess`); Runtime MIR, optimization, WebAssembly (`wasm32`),
+language semantics; the lexical Prelude, compiler intrinsics, and base
+library (`base/*.tess`); Runtime MIR, optimization, WebAssembly (`wasm32`),
 SPIR-V (`spirv32`/`spirv64`), and native (`native`/`x86_64`/`aarch64` via the
-self-hosted SSA backend or C11) code generation; the self-hosted `tess` CLI driver, project
-manifest, test runner, and `tess_rt` host runtime; and the self-hosted
-`tess lsp` Language Server Protocol (LSP 3.17) server.
+self-hosted SSA backend or C11) code generation; the self-hosted `tess` CLI
+driver, project manifest, test runner, debugger, linter, search engine, and
+host runtime; and the self-hosted `tess lsp` Language Server Protocol (LSP 3.17)
+server.
 
 ## Table of Contents
 
@@ -19,6 +20,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [First-Class, Orphan-Free Interfaces & Static Dispatch](#first-class-orphan-free-interfaces--static-dispatch)
   - [Pointer-to-DST Composition & Uniform Attribute Rows](#pointer-to-dst-composition--uniform-attribute-rows)
   - [Syntax, Pattern Matching & Target Architecture](#syntax-pattern-matching--target-architecture)
+  - [Non-Goals: What Tess Is Not Trying to Do](#non-goals-what-tess-is-not-trying-to-do)
 - [**Lexical, Layout & Surface Syntax**](#lexical-layout--surface-syntax)
   - [Frontend Pipeline Overview](#frontend-pipeline-overview)
   - [Source Encoding & Line Structure](#source-encoding--line-structure)
@@ -132,6 +134,9 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [`/ctrl/*` — Control Flow, Errors & Standard Effects](#ctrl--control-flow-errors--standard-effects)
   - [`/mem/*` — Memory, Slices, Alignment & Containers](#mem--memory-slices-alignment--containers)
   - [`/math/*` — Math Constants, Float Ops & Integer Helpers](#math--math-constants-float-ops--integer-helpers)
+  - [`/fixed/*` — Pure-Integer Fixed-Point Math & Linear Algebra](#fixed--pure-integer-fixed-point-math--linear-algebra)
+  - [`/bits/*` — Bit-Manipulation, Alignment, Endian, LEB128 & Byte Cursor](#bits--bit-manipulation-alignment-endian-leb128--byte-cursor)
+  - [`/hash/*` — Hashing, `Hash` Interface & SHA-256](#hash--hashing-hash-interface--sha-256)
   - [`/c/*` — C ABI Interop & Allocator](#c--c-abi-interop--allocator)
   - [`/asset/*` — Pure-Tess Declarative Data Files, Zero-Copy Relative Types & `.tesspack`](#asset--pure-tess-declarative-data-files-zero-copy-relative-types--tesspack)
   - [`/gpu/*` — SPIR-V Barriers, Sampling & Inline Shader Reflection](#gpu--spir-v-barriers-sampling--inline-shader-reflection)
@@ -144,6 +149,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
   - [`/thread/*` — Multi-Threading, Atomics, Sync Primitives & Thread Affinity](#thread--multi-threading-atomics-sync-primitives--thread-affinity)
   - [`/async/*` — Colorless Async I/O & Structured Concurrency](#async--colorless-async-io--structured-concurrency)
   - [`/json/*` — Streaming Scanner, Flat DOM & Writer](#json--streaming-scanner-flat-dom--writer)
+  - [`/markdown/*` — Pure-Tess CommonMark/GFM Renderer](#markdown--pure-tess-commonmarkgfm-renderer)
   - [`/ext/*` — Extension ABI Manifests, Capability Policies & Hook Chains](#ext--extension-abi-manifests-capability-policies--hook-chains)
   - [`/testing/*` — Test Assertions](#testing--test-assertions)
   - [`/host/*` — Host Runtime, Dynamic Loading & Capability-Gated I/O](#host--host-runtime-dynamic-loading--capability-gated-io)
@@ -209,7 +215,10 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [`tess test`](#tess-test)
     - [`tess dump`](#tess-dump)
     - [`tess fmt`](#tess-fmt)
+    - [`tess lint`](#tess-lint)
     - [`tess pack`](#tess-pack)
+    - [`tess pkg`](#tess-pkg)
+    - [`tess debug`](#tess-debug)
     - [`tess doc`](#tess-doc)
     - [`tess search`](#tess-search)
     - [`tess repl`](#tess-repl)
@@ -244,6 +253,7 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
     - [Single-Binary Release & `tessup` Toolchain Manager](#single-binary-release--tessup-toolchain-manager)
     - [Dev Builds (`min` vs `tess`) & `tess lsp`](#dev-builds-min-vs-tess--tess-lsp)
     - [Self-Hosting & Portable C11 Stage 0 Bootstrap](#self-hosting--portable-c11-stage-0-bootstrap)
+    - [ABI & Artifact Versioning Matrix](#abi--artifact-versioning-matrix)
   - [Exit Codes](#exit-codes)
 - [**Language Server Protocol (LSP)**](#language-server-protocol-lsp)
   - [LSP Overview & Packaging](#lsp-overview--packaging)
@@ -267,157 +277,169 @@ manifest, test runner, and `tess_rt` host runtime; and the self-hosted
 
 ## Language Overview & Design Philosophy
 
-**Tess** is a statically typed, low-level systems programming language designed
-to bridge the gap between expressive programming-language theory—staged
-dependent types, polar algebraic subtyping, and algebraic effects—and
-predictable, zero-overhead compilation without a garbage collector or a borrow
-checker. Rather than treating metaprogramming, memory safety, control flow, and
-polymorphism as separate subsystems, Tess unifies them around a small set of
-orthogonal compile-time abstractions that erase and monomorphize completely
-before code generation.
+**Tess** is a statically typed, low-level systems programming language combining
+staged dependent types, polar algebraic subtyping, capability-based regions, and
+algebraic effects with direct, zero-overhead compilation. It uses neither a
+garbage collector nor a borrow checker. Metaprogramming, memory safety, control
+flow, and polymorphism share a small set of compile-time abstractions that erase
+and monomorphize completely before code generation.
 
 ### Phase-Directed Staged Dependent Evaluation
 
 Types, memory regions, effect/constraint/attribute rows, tables, and interfaces
-are all first-class compile-time values evaluated via capture-avoiding
+are first-class compile-time values evaluated via capture-avoiding
 **Normalization by Evaluation (NbE)**
-([Compile-Time Evaluation & Normalization (NbE)](#compile-time-evaluation--normalization-nbe)).
-To keep runtime costs explicit and predictable, Tess enforces a strict
-**phase-directed staging boundary**
-([Phase-Directed Staging Boundary](#phase-directed-staging-boundary)): every
-binding and parameter carries an orthogonal stage (`.compilation` vs.
-`.runtime`) and implicity (`.explicit` vs. `.implicit`), and expressions in
-mandatory compile-time positions (types, attribute rows, array lengths, `erase`
-bindings) must be pure and free of runtime captures. Order-independent
-definitions and mixed mutual recursion across functions, patterns, newtypes,
-interfaces, and effects are resolved automatically via Tarjan Strongly Connected
-Components (SCCs)
-([Out-of-Order Visibility & Tarjan SCC Mutual Recursion](#out-of-order-visibility--tarjan-scc-mutual-recursion)).
-Before code generation, all polymorphism, variadic packs, and compile-time
-values are fully monomorphized and erased; any comptime-only type reaching a
-runtime position is statically rejected
-([Monomorphization & Comptime-Only Rejection](#monomorphization--comptime-only-rejection)).
+[§NbE](#compile-time-evaluation--normalization-nbe).
+To keep runtime costs explicit, Tess enforces a strict **phase-directed staging
+boundary** [§Staging](#phase-directed-staging-boundary): every binding and
+parameter carries an orthogonal stage (`.compilation` vs. `.runtime`) and
+implicity (`.explicit` vs. `.implicit`), and expressions in mandatory
+compile-time positions (types, attribute rows, array lengths, `erase` bindings)
+must be pure and free of runtime captures. Order-independent definitions and
+mutual recursion across functions, patterns, newtypes, interfaces, and effects
+resolve automatically via Tarjan Strongly Connected Components
+[§SCC](#out-of-order-visibility--tarjan-scc-mutual-recursion). Before code
+generation, all polymorphism, variadic packs, and compile-time values are
+monomorphized and erased; any comptime-only type reaching a runtime position is
+rejected statically
+[§Monomorphization](#monomorphization--comptime-only-rejection).
 
 ### Bidirectional Typechecking & Polar Algebraic Subtyping
 
-Tess combines bidirectional `infer`/`check` typechecking
-([Bidirectional Typechecking (`infer` / `check`)](#bidirectional-typechecking-infer--check))
-with a **`simple-sub`-style polar algebraic subtyping** engine
-([Polar Algebraic Subtyping (`simple-sub`) & Unification](#polar-algebraic-subtyping-simple-sub--unification))
-featuring bounded metavariables, polar extrusion, cyclic-safe instantiation, and
+Tess pairs bidirectional `infer`/`check` typechecking
+[§Typechecking](#bidirectional-typechecking-infer--check) with a
+**`simple-sub`-style polar algebraic subtyping** engine
+[§Subtyping](#polar-algebraic-subtyping-simple-sub--unification) supporting
+bounded metavariables, polar extrusion, cyclic-safe instantiation, and
 compile-time unions (`|`) and intersections (`&`). Numeric literals and
 expressions are tracked over an interval lattice (`range_int` and `range_float`)
 with compile-time interval propagation
-([Compile-Time Range Propagation](#compile-time-range-propagation)), shrinking
-automatically at runtime to exact-width integers (`1..=256` bits) or IEEE-754
-floats (`F16`–`F128`)
-([Runtime Numeric Concretization](#runtime-numeric-concretization)). Portable
-lossless numeric widenings (`U8 <: U16 <: U32 <: USize <: U64`,
-`F16 <: F32 <: F64 <: F128`, lossless `enum <: bit_int`) coerce implicitly while
-lossy/narrowing conversions require `/refl/convert` or `/refl/convertChecked`
-([Tier 1 — Implicit Lossless Coercions & Type Prefixing (`T expr`)](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr),
-[Tier 2 — Fallible / Lossy Value Conversions (`/refl/convert` & `/refl/convertChecked`)](#tier-2--fallible--lossy-value-conversions-reflconvert--reflconvertchecked));
-symmetric branches join cleanly via **peer type resolution** (`peer`,
-[Peer Type Resolution (`peer(T₁, T₂)`)](#peer-type-resolution-peert-t)).
+[§Ranges](#compile-time-range-propagation), concretizing at runtime to
+exact-width integers (`1..=256` bits) or IEEE-754 floats (`F16`–`F128`)
+[§Concretization](#runtime-numeric-concretization). Lossless numeric widenings
+(`U8 <: U16 <: U32 <: USize <: U64`, `F16 <: F32 <: F64 <: F128`, lossless
+`enum <: bit_int`) coerce implicitly, while lossy or narrowing conversions
+require `/refl/convert` or `/refl/convertChecked`
+[§Coercions](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr)
+[§Conversions](#tier-2--fallible--lossy-value-conversions-reflconvert--reflconvertchecked).
+Symmetric branches join via **peer type resolution**
+[§Peer](#peer-type-resolution-peert-t).
 
 ### Capability-Based Regions & First-Class Places
 
-Instead of enforcing borrow-checker aliasing exclusivity, Tess models memory
-safety through **static region tags and capability effects**
-([Memory Model, Regions, Mutability, Places & Validity](#memory-model-regions-mutability-places--validity)).
-Every pointer `ptr R [attrs] P` is indexed by a compile-time `Region`
-(`'Constant`, `'Shared`, named user regions, frame-local skolems, or lexically
-scoped `:'Foo` regions). Multiple pointers into the same region may freely
-alias; read and write access are governed statically by `/mem/Read R` and
-`/mem/Write R` capabilities in the enclosing effect row (with `'Constant` reads
-discharged as pure and writes statically forbidden). Mutable stack (`local`) and
-static (`shared`) storage produce first-class compile-time **`Place R T`**
-handles
-([First-Class Comptime Places (`Place R T`), Auto-Read Coercion & Addressability](#first-class-comptime-places-place-r-t-auto-read-coercion--addressability)).
+Instead of borrow-checker aliasing exclusivity, Tess models memory safety with
+**static region tags and capability effects**
+[§Memory](#memory-model-regions-mutability-places--validity). Every pointer
+`ptr R [attrs] P` is indexed by a compile-time `Region` (`'Constant`, `'Shared`,
+named user regions, frame-local skolems, or lexically scoped `:'Foo` regions).
+Multiple pointers into the same region may alias freely; read and write access
+are checked statically against `/mem/Read R` and `/mem/Write R` in the enclosing
+effect row (`'Constant` reads are pure and writes are forbidden). Mutable stack
+(`local`) and static (`shared`) storage produce first-class compile-time
+**`Place R T`** handles
+[§Places](#first-class-comptime-places-place-r-t-auto-read-coercion--addressability).
 Lifetime safety is enforced via **skolem non-escape** (`SkolemEscape`),
-statically preventing pointers, places, and non-escaping stack-allocated
-closures
-([Non-Escaping Stack-Allocated Closures](#non-escaping-stack-allocated-closures))
-from outliving their defining region or stack frame.
+preventing pointers, places, and non-escaping stack-allocated closures
+[§Closures](#non-escaping-stack-allocated-closures) from outliving their
+defining region or stack frame.
 
 ### Row-Polymorphic Algebraic Effects with Cost-Stratified Lowering
 
 Side effects are modeled as first-class `effect` interfaces tracked in
 unordered, open **effect rows** (`with [...]`) and handled lexically via `where`
-blocks, with `defer` unified as scope-exit effect handling
-([Algebraic Effects, Handlers & Unified `defer`](#algebraic-effects-handlers--unified-defer)).
-Tess stratifies effects into four classes so programs pay only for the
-control-flow mechanism they use:
-- **Phantom capability effects** (`/mem/Read`, `/mem/Write`, `/host/Interop`):
-  statically checked and completely erased at runtime.
-- **Abort / exception effects** (`/ctrl/Unwind`, `-> Never`): lowered directly
-  to native WebAssembly Exception Handling (`try_table` / `throw`) on `wasm32`,
-  zero-`setjmp` return-value status unwinding + cold TLS payload sideband on
-  native targets (`native` and `c`), or `Private`-state caught unwinding on
-  `spirv32`/`spirv64`, with no continuation allocation.
-- **Tail-resumptive effects**: lowered via direct evidence-passing with zero
-  stack switching.
+blocks, with `defer` unified as scope-exit handling
+[§Effects](#algebraic-effects-handlers--unified-defer). Effects are stratified
+into four runtime-cost tiers:
+- **Phantom capability effects** (`/mem/Read`, `/mem/Write`, `/host/Interop`,
+  `/unsafe/Transmute`): statically checked and erased at runtime.
+- **Abort / exception effects** (`/ctrl/Unwind`, `-> Never`): lowered to native
+  WebAssembly Exception Handling (`try_table` / `throw`) on `wasm32`,
+  status-return unwinding with a cold TLS payload sideband on native targets
+  (`native` and `c`), or `Private`-state caught unwinding on `spirv32`/`spirv64`,
+  with no `setjmp` or continuation allocation.
+- **Tail-resumptive effects**: lowered to direct evidence passing with no stack
+  switching.
 - **One-shot (affine) delimited continuations** (`/ctrl/Cont`): statically
-  verified affine along every control-flow path and lowered directly to **WasmFX
-  stack switching** (`cont` / `suspend` / `resume`) on disjoint shadow-stack
-  slabs on `wasm32`, or an optional **x86_64/aarch64 assembly fiber runtime** on
-  native targets, with clean LIFO `defer` unwinding if a continuation is
-  abandoned.
+  verified affine along every control-flow path and lowered to **WasmFX stack
+  switching** (`cont` / `suspend` / `resume`) on disjoint shadow-stack slabs on
+  `wasm32`, or an **x86_64/aarch64 fiber runtime** on native targets, running
+  active `defer` cleanups in LIFO order on abandonment.
 
 ### First-Class, Orphan-Free Interfaces & Static Dispatch
 
 Interfaces unify typeclass-style constraints and effects as generative,
-first-class expressions (`interface`, `instance`;
-[Interfaces, Instances & Static Dispatch](#interfaces-instances--static-dispatch)).
-To eliminate global orphan conflicts, Tess forbids ambient module-exported
-unnamed instances and resolves constraints strictly in three tiers: (1)
-innermost lexical scope (`use`, `where`, in-scope constraints, and supertrait
-entailment), (2) default instances attached to the target `newtype`'s `with`
-scope, and (3) default instances on the `interface` itself plus overridable
-built-in `/ops/*` primitive instances. All interface and operator dispatch is
-statically resolved in Core IR and monomorphized into direct calls with zero
-dynamic vtable overhead.
+first-class expressions (`interface`, `instance`)
+[§Interfaces](#interfaces-instances--static-dispatch). To eliminate global
+orphan conflicts, Tess forbids ambient module-exported unnamed instances and
+resolves constraints in three tiers: (1) innermost lexical scope (`use`,
+`where`, in-scope constraints, and superinterface entailment), (2) default
+instances attached to the target `newtype`'s `with` scope, and (3) default
+instances on the `interface` itself plus overridable built-in `/ops/*`
+primitive instances. All interface and operator dispatch resolves statically in
+Core IR and monomorphizes into direct calls with zero vtable overhead.
 
 ### Pointer-to-DST Composition & Uniform Attribute Rows
 
-Low-level data representation is expressed through a uniform collection and
-memory constructor grammar parameterized by first-class, row-composable
-**attribute rows** (`/attr/*`;
-[Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr)).
-Contiguous sequences form a three-tier hierarchy—statically sized `array N T`,
-fat-pointer `ptr R slice T`, and thin-pointer `ptr R buffer T`—where `slice` and
-`buffer` are true unsized Dynamically Sized Types (DSTs) valid only behind
-`ptr`. Alignment, pointer/length bit-widths, sentinels, Zig-style `bitpacked`
-structs (with `/attr/host` bit-offset pointers), enum backings, and union tags
-are all checked as closed attribute rows and queryable at compile time through
-target-parameterized layout reflection (`/refl/*`,
-[Layout Reflection Intrinsics (`/refl/*`)](#layout-reflection-intrinsics-refl)).
+Low-level data representation uses a uniform collection and memory constructor
+grammar parameterized by first-class, row-composable **attribute rows**
+(`/attr/*`)
+[§Attributes](#collection--memory-type-constructors-dsts--attribute-rows-attr).
+Contiguous sequences form three tiers: statically sized `array N T`, fat-pointer
+`ptr R slice T` (with `str R` shorthand for `ptr R slice U8`), and thin-pointer
+`ptr R buffer T`, where `slice` and `buffer` are true unsized Dynamically Sized
+Types (DSTs) valid only behind `ptr`. Alignment, pointer/length bit-widths,
+sentinels, `bitpacked` structs (with `/attr/host` bit-offset pointers), enum
+backings, and union tags are checked as closed attribute rows and queryable at
+compile time via target-parameterized layout reflection
+[§Reflection](#layout-reflection-intrinsics-refl).
 
 ### Syntax, Pattern Matching & Target Architecture
 
-On the surface, Tess uses a lossless, spacing- and indentation-sensitive Pratt
-grammar anchored by dominator guards rather than synthetic indent/dedent tokens
-([Lexical, Layout & Surface Syntax](#lexical-layout--surface-syntax)), paired
-with juxtaposition application, trailing-dot block calls, exhaustive
-Maranget-style pattern matching, and first-class pattern extractors (`patt`;
-[Pattern Matching (`match`, `is`, `patt`)](#pattern-matching-match-is-patt)).
-Programs lower through a closed, verified, target-aware **Runtime
-MIR**—supporting constant folding, DCE, SROA, multi-memory load/store
-forwarding, and closure devirtualization
-([Runtime MIR Representation](#runtime-mir-representation) &
-[MIR Optimizer](#mir-optimizer))—directly to **WebAssembly
-(`wasm32` + multi-memory + Wasm EH + WasmFX)**
-([Wasm32 Code Generation](#wasm32-code-generation)),
-where distinct named regions map to isolated linear memories; to **SPIR-V 1.6
-(`spirv32` / `spirv64`)**
-([SPIR-V Code Generation](#spir-v-code-generation))
-for Vulkan and WebGPU shaders; or to **native machine code (`native` / `x86_64`
-/ `aarch64`)** via the default self-hosted **Native SSA** backend
-([Native SSA Code Generation](#native-ssa-code-generation))
-or opt-in **C11** backend
-([Native C11 Code Generation](#native-c11-code-generation))
-with disjoint-region `restrict` hints, native C FFI (`external "c"`), and full
-EH + WasmFX fiber parity.
+Tess uses a lossless, spacing- and indentation-sensitive Pratt grammar anchored
+by dominator guards rather than synthetic indent/dedent tokens
+[§Syntax](#lexical-layout--surface-syntax), paired with juxtaposition calls,
+trailing-dot block calls, exhaustive Maranget-style pattern matching, and
+first-class pattern extractors (`patt`)
+[§Patterns](#pattern-matching-match-is-patt). Programs lower through a closed,
+verified **Runtime MIR** [§MIR](#runtime-mir-representation)
+[§Optimizer](#mir-optimizer) to three backend families:
+- **Native machine code (`native` / `x86_64` / `aarch64`)** via the default
+  self-hosted **Native SSA** backend (`granite` + `mica`)
+  [§Native SSA](#native-ssa-code-generation) or the opt-in **C11** backend
+  [§C11](#native-c11-code-generation).
+- **WebAssembly (`wasm32`)** with multi-memory regions, Wasm EH, WasmFX, and
+  SIMD128 [§Wasm32](#wasm32-code-generation).
+- **SPIR-V 1.6 (`spirv32` / `spirv64`)** for standalone and inline Vulkan and
+  WebGPU shaders [§SPIR-V](#spir-v-code-generation).
+
+### Non-Goals: What Tess Is Not Trying to Do
+
+Because Tess uses terminology from programming-language theory (staged dependent
+types, Normalization by Evaluation, algebraic subtyping, capability regions, and
+algebraic effects), readers occasionally assume goals the language deliberately
+rejects. Tess is explicitly **not** trying to be:
+
+- **A total theorem prover or proof assistant.** Tess is not Coq, Lean, or Agda.
+  It intentionally uses `Type : Type` with fuel-bounded NbE rather than a
+  stratified universe hierarchy, termination/totality checking, or Curry-Howard
+  proof obligations. Dependent types in Tess exist to make systems
+  metaprogramming (generic layouts, typed shader/asset reflection, comptime
+  formatting, and type synthesis) regular and statically checked, not to
+  mechanize mathematical proofs.
+- **A borrow-checker / affine-ownership language.** Tess does not enforce
+  aliasing XOR mutability (`&T` vs. `&mut T`). Pointers inside the same region
+  may alias freely; memory safety is enforced through explicit `/mem/Read` and
+  `/mem/Write` capabilities and skolem non-escape for scoped regions and stack
+  closures.
+- **A garbage-collected managed runtime or dynamic scripting language.** Memory
+  allocation, layout, and cleanup (`defer` / `.deinit ()`) are always explicit.
+  There is no background GC, no hidden RAII destructor insertion, and no
+  dynamic runtime reflection outside opt-in compile-time `/refl/*` descriptors.
+- **An arbitrary syntax-rewriting macro language.** Staged comptime evaluation,
+  `/refl/make*` type synthesis, `effect`, `using`, `fun.`, and defaulted
+  parameters cover declarative APIs and derives without token/AST macros, so
+  parsing stays deterministic, `tess fmt` stays canonical, and `tess lsp` stays
+  fast.
 
 ## Lexical, Layout & Surface Syntax
 
@@ -437,7 +459,7 @@ Validated UTF-8 buffer + LineInfo table (byte ranges & indentation)
 Lossless TokenDoc (semantic lexeme + leading/trailing trivia)
   │
   ▼  Pratt & Layout Parser
-Concrete Syntax Tree (CstDoc — precedence, layout blocks, spacing)
+Concrete Syntax Tree (CstDoc: precedence, layout blocks, spacing)
   │
   ▼  Reducer
 Normalized Abstract Syntax Tree (AstDoc)
@@ -531,7 +553,7 @@ Prefixing any non-trivia lexeme with `\` (e.g., `\fun`, `\if`, `\1`, `\+`) sets
   ```text
   name ::= (Unicode XID_Start | '_') (Unicode XID_Continue)*
   ```
-- **Reserved keywords (`Token.Keyword` — 67 keywords):** Matched via exact trie
+- **Reserved keywords (`Token.Keyword`, 67 keywords):** Matched via exact trie
   lookup (`Token.kw_trie`) over scanned names:
 
 | Category | Keywords |
@@ -561,7 +583,7 @@ Underscore `_` is allowed as a visual digit separator in continuation positions
 | `bin_int` | `'0b' [01_]+` | At least one `bin_cont` character after `0b`. |
 | `hex_int` | `'0x' [0-9a-fA-F_]+` | At least one `hex_cont` character after `0x`. |
 | `dec_int` | `'0' \| [1-9][0-9_]*` | Leading zeros (e.g. `00`, `01`, `0_1`) are rejected. |
-| `dec_float` | `dec_int '.' [0-9_]+` | If `.` is not followed by `[0-9_]`, the lexer backtracks and emits `dec_int` (so `0..<10` and `1.foo` lex cleanly). |
+| `dec_float` | `dec_int '.' [0-9_]+` | If `.` is not followed by `[0-9_]`, the lexer backtracks and emits `dec_int` (so `0..<10` and `1.foo` lex unambiguously). |
 | `sci_float` | `dec_float [eE] [+-]? [0-9_]+` | Requires at least one exponent digit. |
 
 Trailing `Unicode XID_Continue` characters immediately following any numeric
@@ -612,7 +634,7 @@ Spacing and indentation layout rules:
 #### Token Adjacency (`Spacing`)
 
 For any candidate token `tk`, the parser computes a 2-bit `Spacing` value from
-byte adjacency (`Range.adjacent`, i.e., zero intervening bytes — no spaces,
+byte adjacency (`Range.adjacent`, i.e., zero intervening bytes: no spaces,
 newlines, or comments):
 
 ```text
@@ -737,23 +759,23 @@ cannot be chained with any operator of the same precedence level (e.g.,
 Tess uses whitespace adjacency to disambiguate prefix, infix, postfix, and
 path/member operators without ambiguity. In the table below, `L` =
 `touches_left`, `R` = `touches_right`, `Err` = `InvalidSpacing` parse error, and
-`—` = rejected in that role (allowing juxtaposition or expression termination).
+`none` = rejected in that role (allowing juxtaposition or expression termination).
 
 | Operator | Prefix (`nud`) | Infix / Postfix (`led`) | Examples |
 |---|---|---|---|
-| `.` | `R` → enumerant (`.member`); `!R` → `Err` | `L && R` → member select (`.member`); `L && !R` → block-dot call (`.block_dot`); `!L && R` → `—` (juxtaposes `.foo`); `!L && !R` → `Err` | `.ok`, `p.x`, `f a. body`, `f .ok` |
-| `/` | `R` → root scope (`.member`); `!R` → `Err` | `L && R` → path select (`.member`); `L && !R` → `Err`; `!L && R` → `—` (juxtaposes `/mod`); `!L && !R` → division (`.multiplication`) | `/ctrl/Unwind`, `a / b`, `f /math/pi` |
-| `~/`, `../` | `R` → package / parent scope (`.member`); `!R` → `Err` | `—` | `~/util/foo`, `../../bar` |
-| `'` | `R` → symbol (`.member`); `!R` → `Err` | `—` | `'Shared`, `'Foo` |
-| `$` | `R` → implicit infer binder (`.member`); `!R` → `Err` | `—` | `ptr $R U8` |
-| `@` | `R` → address-of place (`.inline_prefix`); `!R` → `Err` | `L` → `Err`; `!L` → `—` (juxtaposes `@x`) | `@x`, `f @x y`, `@a[i]` |
-| `.*`, `.?` | `—` | `L` → postfix dereference / optional unwrap (`.member`); `!L` → `Err` | `p.*`, `p.* <- v`, `opt_x.?` |
-| `+`, `-` | `R` → unary `abs`/`neg` (`.inline_prefix`); `!R` → `—` | `!L && !R` → add/sub (`.addition`); `!L && R` → `—` (juxtaposes `-x`); `L` → `Err` | `-1`, `(-1)`, `a - b`, `f -1` |
-| `:` | `R` → labeled expr `:'L expr`; `!R` → `—` | `!R` → type annotation (`.annotation`, right); `L && R` → `Err`; `!L && R` → `—` (juxtaposes `:'L`) | `x: I32`, `:'Loop loop ...`, `(:'S do ...)` |
-| `...` | `R` → prefix splat (`.inline_prefix`); `!R` → `—` | `L` → postfix splat (`.member`, postfix); otherwise `—` | `...Rest`, `args...`, `(f args...)` |
-| `[` | any → list/row literal `[...]` | `L` → subscript `x[i]` (`.member`); `!L` → `—` (juxtaposes `[...]`) | `a[0]`, `f [1, 2]` |
-| `{` | any → table/record literal `{...}` | `L` → tight juxtaposition `x{...}` (`.member`, `.tight_juxt`); `!L` → `—` (juxtaposes `{...}`) | `.ok Foo{}`, `Foo{ .x = 1 }.x`, `f { .a = 1 }` |
-| `(` | any → unit `()` / group `(e)` / tuple `(a, b)` | `L` → tight juxtaposition `x(...)` (`.member`, `.tight_juxt`, passes single unit/value/tuple arg); `!L` → `—` (juxtaposes `(...)`) | `.ok f()`, `f(x)(y)`, `Pair(1, 2)`, `f (a + b)` |
+| `.` | `R` → enumerant (`.member`); `!R` → `Err` | `L && R` → member select (`.member`); `L && !R` → block-dot call (`.block_dot`); `!L && R` → `none` (juxtaposes `.foo`); `!L && !R` → `Err` | `.ok`, `p.x`, `f a. body`, `f .ok` |
+| `/` | `R` → root scope (`.member`); `!R` → `Err` | `L && R` → path select (`.member`); `L && !R` → `Err`; `!L && R` → `none` (juxtaposes `/mod`); `!L && !R` → division (`.multiplication`) | `/ctrl/Unwind`, `a / b`, `f /math/pi` |
+| `~/`, `../` | `R` → package / parent scope (`.member`); `!R` → `Err` | `none` | `~/util/foo`, `../../bar` |
+| `'` | `R` → symbol (`.member`); `!R` → `Err` | `none` | `'Shared`, `'Foo` |
+| `$` | `R` → implicit infer binder (`.member`); `!R` → `Err` | `none` | `ptr $R U8` |
+| `@` | `R` → address-of place (`.inline_prefix`); `!R` → `Err` | `L` → `Err`; `!L` → `none` (juxtaposes `@x`) | `@x`, `f @x y`, `@a[i]` |
+| `.*`, `.?` | `none` | `L` → postfix dereference / optional unwrap (`.member`); `!L` → `Err` | `p.*`, `p.* <- v`, `opt_x.?` |
+| `+`, `-` | `R` → unary `abs`/`neg` (`.inline_prefix`); `!R` → `none` | `!L && !R` → add/sub (`.addition`); `!L && R` → `none` (juxtaposes `-x`); `L` → `Err` | `-1`, `(-1)`, `a - b`, `f -1` |
+| `:` | `R` → labeled expr `:'L expr`; `!R` → `none` | `!R` → type annotation (`.annotation`, right); `L && R` → `Err`; `!L && R` → `none` (juxtaposes `:'L`) | `x: I32`, `:'Loop loop ...`, `(:'S do ...)` |
+| `...` | `R` → prefix splat (`.inline_prefix`); `!R` → `none` | `L` → postfix splat (`.member`, postfix); otherwise `none` | `...Rest`, `args...`, `(f args...)` |
+| `[` | any → list/row literal `[...]` | `L` → subscript `x[i]` (`.member`); `!L` → `none` (juxtaposes `[...]`) | `a[0]`, `f [1, 2]` |
+| `{` | any → table/record literal `{...}` | `L` → tight juxtaposition `x{...}` (`.member`, `.tight_juxt`); `!L` → `none` (juxtaposes `{...}`) | `.ok Foo{}`, `Foo{ .x = 1 }.x`, `f { .a = 1 }` |
+| `(` | any → unit `()` / group `(e)` / tuple `(a, b)` | `L` → tight juxtaposition `x(...)` (`.member`, `.tight_juxt`, passes single unit/value/tuple arg); `!L` → `none` (juxtaposes `(...)`) | `.ok f()`, `f(x)(y)`, `Pair(1, 2)`, `f (a + b)` |
 
 #### Trailing-Dot Block Calls (`lhs. body`)
 
@@ -778,7 +800,7 @@ combinators in the Pratt parser:
 #### Delimited Compounds & Labels
 
 - **Parentheses `( ... )`, Brackets `[ ... ]`, Braces `{ ... }`:** Parse via
-  `contCompoundBlock(.op_comma, close_delim)` — items separated by `,` and/or
+  `contCompoundBlock(.op_comma, close_delim)`: items separated by `,` and/or
   newlines (indented below the opening delimiter) with optional trailing `,`,
   followed by the matching closing delimiter.
 - **Subscript `lhs[idx]`:** Requires `touches_left` on
@@ -833,14 +855,14 @@ Notes:
 #### Prefix Keywords, Constructors & Header Modifiers
 
 - **Header modifiers (`rbp = .modifier` = 6):** `public`, `private`, `protected`,
-  `test`, `use`, `erase`, `infer` — bind looser than `=`, `:`, and `->`, so
+  `test`, `use`, `erase`, `infer` bind looser than `=`, `:`, and `->`, so
   `public x: I32 = 42` parses as `public (x: I32 = 42)`.
-- **Storage allocators (`rbp = .storage` = 11):** `local`, `shared` — bind just
+- **Storage allocators (`rbp = .storage` = 11):** `local`, `shared` bind just
   above `=`/`<-` (`10`) and looser than `.`/action/logical/arithmetic, so
   `x = local a + b` and `x = local opt_v orelse fallback` parse as
   `x = local (a + b)` and `x = local (opt_v orelse fallback)` while
   `x = local I32 0` continues to parse as `x = local (I32 0)`.
-- **Prefix keywords (`rbp = .prefix_keyword` = 98):** `impl` and `val` — bind
+- **Prefix keywords (`rbp = .prefix_keyword` = 98):** `impl` and `val` bind
   tighter than `:` and `->`, looser than juxtaposition (so `x: impl Show -> ()`,
   `x is val .ok v`, and explicit optional wrapping `val expr` work naturally).
 - **Tight prefix & postfix place/optional operators:** `@x` (`rbp = .inline_prefix`
@@ -853,7 +875,7 @@ Notes:
   `str`, `select`.
   - Normally parse a following operand at `.prefix_keyword`.
   - Any keyword parsed at `bp == .member` (after `.`, `'`, or `/`) degrades
-    cleanly into an atomic member/enumerant/symbol/path name (so `.continue`,
+    into an atomic member/enumerant/symbol/path name (so `.continue`,
     `.null`, `.true`, `x.ptr`, `x.type`, `'if`, and `mod/bshl` require no `\`
     escape). Constructor keywords also degrade to first-class `.builtin_con`
     references when no operand follows.
@@ -990,18 +1012,18 @@ A Tess program passes through three semantic strata:
 #### Notation & Metavariables
 
 Throughout this specification:
-- `Γ ⊢ e ⇒ T ! ε` — In context `Γ`, expression `e` **infers** type `T` with
+- `Γ ⊢ e ⇒ T ! ε`: In context `Γ`, expression `e` **infers** type `T` with
   effect/constraint row `ε`.
-- `Γ ⊢ e ⇐ T ! ε` — In context `Γ`, expression `e` **checks** against expected
+- `Γ ⊢ e ⇐ T ! ε`: In context `Γ`, expression `e` **checks** against expected
   type `T` with effect/constraint row `ε`.
-- `Γ ⊢ T₁ <: T₂` — Directional polar subtyping (`T₁` is a subtype of `T₂`).
-- `Γ ⊢ T₁ ≡ T₂` — Definitional / structural equality (invariant unification
+- `Γ ⊢ T₁ <: T₂`: Directional polar subtyping (`T₁` is a subtype of `T₂`).
+- `Γ ⊢ T₁ ≡ T₂`: Definitional / structural equality (invariant unification
   modulo NbE normalization).
-- `peer(T₁, T₂) = T` — Symmetric peer type resolution joining two branch/operand
+- `peer(T₁, T₂) = T`: Symmetric peer type resolution joining two branch/operand
   types.
-- `canConvert(T₁, T₂)` — Explicit lossless structural convertibility predicate
+- `canConvert(T₁, T₂)`: Explicit lossless structural convertibility predicate
   (`T₂ expr` / `/refl/convert`).
-- `layout_D(T) = (size_bits, align_bytes)` — Target layout of `T` under
+- `layout_D(T) = (size_bits, align_bytes)`: Target layout of `T` under
   `DataLayout` `D`.
 - Placeholder expressions are written `e`, `expr`, `x`, `v`, `rhs` (never
   reserved keywords such as `val`, `in`, or `is`).
@@ -1025,7 +1047,7 @@ Inside Core IR, variables belong to three disjoint namespaces:
    binders (`Pi`, `Function`, `Sequence`, `RecGroup`, `Interface`, `Instance`),
    counting outward from the innermost binder.
 2. **De Bruijn levels (`.level`):** Open, in-scope variables counting inward
-   from the outermost scope — used when entering binders during elaboration,
+   from the outermost scope, used when entering binders during elaboration,
    unification, and NbE (including acting as rigid skolems for polymorphic
    parameters and escape checks).
 3. **Metavariables (`.meta`):** Unification and subtyping variables created at a
@@ -1034,7 +1056,7 @@ Inside Core IR, variables belong to three disjoint namespaces:
 #### Phase-Directed Staging Boundary
 
 Tess enforces **phase-directed staging**:
-1. **Mandatory compile-time positions** — Every expression appearing in a type
+1. **Mandatory compile-time positions:** Every expression appearing in a type
    expression, `erase`/`infer` argument, `with` effect/constraint row,
    constructor attribute row `[...]`, array/vec length, `**` repetition count,
    `shared` static initializer, non-`shared` top-level definition, or bare
@@ -1118,7 +1140,7 @@ Rules:
    - Supports self-recursive functions/patterns, mutually recursive
      functions/patterns, recursive `newtype`s, and mixed `fun` + `patt` +
      `newtype` + `interface` + `effect` mutual recursion (including unannotated
-     recursive type inference). Unguarded supertrait header cycles among
+     recursive type inference). Unguarded superinterface header cycles among
      `interface` declarations are rejected.
    - Type-level dependency cycles that require infinite by-value size (e.g. a
      `newtype` containing itself directly rather than behind `ptr`) are rejected
@@ -1190,7 +1212,7 @@ values:
 - **Reduction step fuel:** `max_nbe_steps = 500_000` bounds total NbE evaluation
   steps per module (e.g. guarding against non-terminating `Type : Type`
   self-application such as Girard's paradox). When fuel is exhausted, NbE
-  halts cleanly and emits an explicit `nbe_fuel_exhausted` compile error rather
+  halts and emits an explicit `nbe_fuel_exhausted` compile error rather
   than hanging or overflowing the stack.
 - **Stuck-branch depth guard:** Prevents exponential or unbounded unfolding
   inside suspended branches on neutral conditions.
@@ -1208,7 +1230,7 @@ may appear in MIR).
 
 | Type / Builtin | Meaning |
 |---|---|
-| `Type` | Universe of types (`Type : Type`; compile-time Normalization by Evaluation uses bounded reduction fuel to guarantee termination in v0.1.0) |
+| `Type` | Universe of types (`Type : Type`; compile-time Normalization by Evaluation uses bounded reduction fuel to guarantee termination) |
 | `Region` | Static memory region tag kind |
 | `Effect` | Effect tag kind |
 | `Constraint` | Interface constraint kind |
@@ -1241,31 +1263,33 @@ may appear in MIR).
 | `range_float(lo, hi)` | Float literals, `inf`, `nan`, bounded range types `lo ..= hi`, `/comptime/rangeFloat lo hi`, `Float` | `f128` interval (empty/inverted normalizes to `Never`; float `..<` and `NaN` bounds are rejected); defaults to `F32` at runtime ([Runtime Numeric Concretization](#runtime-numeric-concretization)). |
 | `Enumerant` | `Enumerant` supertype; singleton `.foo` in type position; `null` | Singleton tag type `.foo <: Enumerant`; subtype of matching `enum` (or `opt T` for `null`). |
 | `Range(T)` | `Range T` (Prelude); value expressions `lo ..< hi`, `lo ..= hi` | Exclusive / inclusive iterable range over element type `T` (covariant: `Range A <: Range B` iff `A <: B`). |
-| `ptr R [attrs] P` | `ptr R T`, `ptr R slice T`, `ptr R buffer T`, `ptr R Opaque` | Sole address/region-bearing type (string literals coerce to `str 'Constant` ≡ `ptr 'Constant slice U8`). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `ptr R [attrs] P` | `ptr R T`, `ptr R slice T`, `ptr R buffer T`, `ptr R Opaque` | Sole address/region-bearing type (string literals coerce to `str 'Constant` ≡ `ptr 'Constant slice U8`). |
 | `str R` | `str 'Constant`, `str $R` | Transparent prefix shorthand definitionally equal to `ptr R slice U8` (first-class constructor `str : fun Region -> Type`). |
-| `slice [attrs] T` | Valid only behind `ptr` | Unsized DST fat-pointer pointee `{ ptr, len }`. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
-| `buffer [attrs] T` | Valid only behind `ptr` | Unsized DST thin-pointer pointee (unknown length). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `slice [attrs] T` | Valid only behind `ptr` | Unsized DST fat-pointer pointee `{ ptr, len }`. |
+| `buffer [attrs] T` | Valid only behind `ptr` | Unsized DST thin-pointer pointee (unknown length). |
 | `Opaque` (`opaque`) | Valid only behind `ptr` | Unsized opaque thin-pointer pointee (unknown size/representation, natural alignment `1`; `ptr R Opaque` models C `void*`, and `newtype Opaque` creates distinct nominal opaque types). |
-| `array N [attrs] T` | `array 4 U8`, `array 4 [/attr/sentinel 0] U8` | Statically sized contiguous sequence. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
-| `vec N [attrs] T` | `vec 4 F32` | Statically sized SIMD vector. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `array N [attrs] T` | `array 4 U8`, `array 4 [/attr/sentinel 0] U8` | Statically sized contiguous sequence. |
+| `vec N [attrs] T` | `vec 4 F32` | Statically sized SIMD vector. |
 | `opt T` (`optional`) | `opt T` | Null-pointer niche for thin `ptr`/`buffer`; tagged byte otherwise ([Type Layout Formulas](#type-layout-formulas)). |
-| `struct [attrs] { ... }` | Named structs, tuples `(A,)`, `(A, B)` | Tuples are structs with integer keys `0, 1, ...` (`()` is the 0-tuple unit; `(A,)` is a 1-tuple). See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
-| `enum [attrs] { ... }` | `enum { .a, .b }`, `enum [/attr/backing U16] { ... }` | Discriminated tag enumeration. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
-| `union [attrs] { ... }` | Untagged `union { ... }`, `union [/attr/tagged] { ... }`, `union [/attr/tag E] { ... }` | Sum / untagged union type. See [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr). |
+| `struct [attrs] { ... }` | Named structs, tuples `(A,)`, `(A, B)` | Tuples are structs with integer keys `0, 1, ...` (`()` is the 0-tuple unit; `(A,)` is a 1-tuple). |
+| `enum [attrs] { ... }` | `enum { .a, .b }`, `enum [/attr/backing U16] { ... }` | Discriminated tag enumeration. |
+| `union [attrs] { ... }` | Untagged `union { ... }`, `union [/attr/tagged] { ... }`, `union [/attr/tag E] { ... }` | Sum / untagged union type. |
 | `newtype T [with ...]` | Nominal wrapper around `T` with `Self` and associated scope | Distinct nominal identity in subtyping/unification; unwraps for layout and explicit conversion. |
 | `fun (...) -> R [with ε]` (`Pi`) | Dependent function types & closures | Runtime closures are non-escaping stack-allocated pairs `{ fn_idx, env_ptr }` ([Non-Escaping Stack-Allocated Closures](#non-escaping-stack-allocated-closures)). |
+
+> Attribute rules, DST placement, and positional grammar for `ptr`, `slice`, `buffer`, `array`, `vec`, `struct`, `enum`, and `union` are specified in [Collection & Memory Type Constructors, DSTs & Attribute Rows (`/attr/*`)](#collection--memory-type-constructors-dsts--attribute-rows-attr).
 
 #### Bidirectional Typechecking (`infer` / `check`)
 
 - **Checking mode (`⇐`)** propagates expected types into:
-  - Lambdas (`fun a, b. ...`) — inferring unannotated parameter types, return
+  - Lambdas (`fun a, b. ...`): inferring unannotated parameter types, return
     types, and effect rows from the expected `Pi` type.
-  - Braced blocks `{ ... }` — disambiguating struct/union value construction vs.
+  - Braced blocks `{ ... }`: disambiguating struct/union value construction vs.
     type tables.
-  - Bracketed lists `[...]` — disambiguating `Row` (effect/constraint/attribute),
+  - Bracketed lists `[...]`: disambiguating `Row` (effect/constraint/attribute),
     `Pack` (ordered positional comptime sequence), and `array` / `vec` / `ptr R slice` / `variadic` literals.
-  - Parenthesized tuples `(a,)` / `(a, b)` — disambiguating tuple types vs. tuple values.
-  - Function types (`fun (A, B) -> C`, `fun (A,) -> C`) — parenthesized unnamed tuples denote a single tuple parameter; multi-parameter function types omit outer parens (`fun A, B -> C`) or use parameter declarations (`fun (a: A, b: B) -> C`).
+  - Parenthesized tuples `(a,)` / `(a, b)`: disambiguating tuple types vs. tuple values.
+  - Function types (`fun (A, B) -> C`, `fun (A,) -> C`): parenthesized unnamed tuples denote a single tuple parameter; multi-parameter function types omit outer parens (`fun A, B -> C`) or use parameter declarations (`fun (a: A, b: B) -> C`).
   - **Inference holes (`_`):** In type and compile-time term positions (e.g. `array _ str 'Constant`, `vec _ F32`, `opt _`, `str _`, explicit compile-time call arguments), `_` elaborates to a fresh unification metavariable solved from surrounding context (such as an initializer literal or expected type). Any `_` hole that remains unsolved at its enclosing binding, signature, or type definition boundary is a compile-time error (implicit polymorphism uses `$Name`, never `_`). Attribute-drop wildcards (`Base -- [/attr/k _]`) retain their key-drop semantics.
   - Union variant shorthand `.tag payload` (and bare `.tag` for unit variants) when checked against a `union` type (or single-level `opt`).
   - `newtype` decl literals: bare `.member` and constructor calls `.ctor args...` checked against a concrete `newtype` (or single-level `opt`), resolving static members in the `newtype`'s `with` scope with full `private`/`protected` visibility enforcement and nominal type checking (accessible underlying `enum`/`union` variants take precedence on `newtype (enum ...)` / `newtype (union ...)`).
@@ -1437,7 +1461,7 @@ Tess uses a `simple-sub`-style polar algebraic subtyping engine
      `call_indirect`, governed solely by the function's `with [...]` row (no
      `/mem/Read R` required). Capturing closures are rejected when lowered to a
      thin function pointer; non-capturing functions carrying tail-resumptive
-     effects lower cleanly as thin function pointers (with `can_unwind = true`),
+     effects lower as thin function pointers (with `can_unwind = true`),
      since Stratum 3 evidence lives in TLS rather than hidden parameters.
 4. **Numeric Range Lattice:**
    - `range_int(a, b) <: range_int(c, d)` iff `a >= c` and `b <= d`.
@@ -1457,7 +1481,7 @@ Tess uses a `simple-sub`-style polar algebraic subtyping engine
      (`U8 <: U16 <: U32 <: USize <: U64`, `F16 <: F32 <: F64 <: F128`, lossless
      `enum <: bit_int`); narrowing, sign changes, and target-dependent
      `USize <: U32` require `/refl/convert` or `/refl/convertChecked`
-     ([Tier 1 — Implicit Lossless Coercions & Type Prefixing (`T expr`)](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr)).
+     ([Tier 1: Implicit Lossless Coercions & Type Prefixing (`T expr`)](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr)).
 5. **Optionals (Single-Level Coercion & Explicit `val expr`):**
    - `null <: opt B`.
    - `opt A <: opt B` iff `A <: B` (strictly **single-level**; does not
@@ -1592,10 +1616,10 @@ array literals):
      creates distinct nominal opaque types for C handles such as
      `VkInstance_T = newtype Opaque; VkInstance = opt ptr 'C VkInstance_T`.)
    - Contiguous sequences form a 3-tier hierarchy:
-     - `array N [attrs] T` — statically known length `N` (sized value type),
-     - `ptr R [pattrs] slice [sattrs] T` — runtime-known length (fat pointer
+     - `array N [attrs] T`: statically known length `N` (sized value type),
+     - `ptr R [pattrs] slice [sattrs] T`: runtime-known length (fat pointer
        `{ ptr, len }`),
-     - `ptr R [pattrs] buffer [battrs] T` — unknown length (thin pointer `ptr`).
+     - `ptr R [pattrs] buffer [battrs] T`: unknown length (thin pointer `ptr`).
 
 #### The `/attr` Namespace
 
@@ -1814,7 +1838,7 @@ erased/monomorphized before Runtime MIR):
   places from inside a loop); inside `erase while`, unrolling allocates distinct
   slots per iteration. Local `shared` declarations inside functions cannot
   reference scoped/frame region skolems or local type parameters.
-- **Auto-read coercion (B2 ergonomics):** Naming a `Place R T` binding is pure
+- **Auto-read coercion:** Naming a `Place R T` binding is pure
   (no `/mem/Read R`). Whenever a `Place R T` is checked against a non-`Place`
   expected type (other than `Any` or an unsolved comptime meta) or used in a
   value-consuming expression (operators, `if`/`match`/`is`/`select`/`val`,
@@ -1825,7 +1849,7 @@ erased/monomorphized before Runtime MIR):
 
 A **place expression** denotes a memory location with
 `(term, ty, region, writable, align)`:
-1. Any binding or expression of type `Place R T` — including `local`/`shared`
+1. Any binding or expression of type `Place R T`, including `local`/`shared`
    bindings, top-level/local aliases, module items, comptime `Table` fields
    (`cells.b <- v`), and comptime combinator results (`(pick false s1 s2) <- v`)
    (`region = R`, `writable = R ≠ 'Constant`, natural alignment of `T`).
@@ -1961,7 +1985,7 @@ configurable build-mode safety setting (`SafetyMode`: `safe` default, or
 |---|---|---|
 | `trap` | Unconditional runtime trap (MIR `.trap`, Wasm `unreachable`). | Unconditional runtime trap (MIR `.trap`, Wasm `unreachable`). |
 | `unreachable` | Deterministic runtime trap (MIR `.trap`). | **Undefined Behavior** (MIR `.unreachable_hint`; optimizer may assume branch is dead). |
-| Reading / copying `undefined` | Produces debug poison bit patterns (`0xAA` byte fill, `0xAAAAAAAA` scalars/pointers, quiet `NaN` floats — including static/constant `undef`); copying/storing alone is not immediate UB, and memory loads of `Bool`/sub-byte `enum`/tagged `union` tags preserve poison bits. | Produces uninstrumented zero/unspecified bit patterns without poison fills. |
+| Reading / copying `undefined` | Produces debug poison bit patterns (`0xAA` byte fill, `0xAAAAAAAA` scalars/pointers, quiet `NaN` floats, including static/constant `undef`); copying/storing alone is not immediate UB, and memory loads of `Bool`/sub-byte `enum`/tagged `union` tags preserve poison bits. | Produces uninstrumented zero/unspecified bit patterns without poison fills. |
 | Observing `undefined` (branching/`not`/`select`/`br_if` on `Bool`, dereferencing `ptr`, switching on `enum`/`union`/`opt` tag, indexing) | Deterministic trap (instrumented checks on `Bool > 1`, tagged `opt` presence `> 1`, full-width `opt(.null_pointer_niche) == 0xAAAA_AAAA`, exhaustive `match` `.trap` fallthrough, and null/aligned/OOB `ptr` deref). | **Undefined Behavior**. |
 | Violating pointer alignment, nullness, liveness, or non-null niche validity | Deterministic trap on null (`ptr == 0`) and misalignment (`(ptr & (align - 1)) != 0`) for `load`/`store`/`load_bits`/`store_bits`; Wasm OOB trap for 32-bit `0xAAAA_AAAA` (narrow `/attr/bitSize < 32` pointers skip poison-value traps to avoid false-trapping valid addresses). | **Undefined Behavior**. |
 
@@ -2075,15 +2099,15 @@ context) perform checked semantic value conversions validated by
     (`buf[lo ..< hi]`).
   Propagate via `with [/unsafe/Transmute]` or discharge at verified unsafe
   boundaries with `/unsafe/eraseAction`.
-- `/refl/bitCast [T] expr` — zero-cost bit-pattern reinterpretation between two
+- `/refl/bitCast [T] expr`: zero-cost bit-pattern reinterpretation between two
   concrete runtime types with identical `bitSizeOf` (compile error on size
   mismatch; emits `/unsafe/Transmute` whenever invariants could be crossed).
-- `/instr/castWrap T expr` — explicit two's-complement truncating/wrapping
+- `/instr/castWrap T expr`: explicit two's-complement truncating/wrapping
   integer cast (pure, never traps).
-- `/instr/castSat T expr` / `/instr/floatToIntSat T expr` — saturating integer
+- `/instr/castSat T expr` / `/instr/floatToIntSat T expr`: saturating integer
   casts clamping to `[MIN_T, MAX_T]` (pure).
 - `/instr/castChecked`, `/instr/intToFloat`, `/instr/floatToInt`,
-  `/instr/floatToIntChecked` — low-level explicit-type intrinsics.
+  `/instr/floatToIntChecked`: low-level explicit-type intrinsics.
 
 ### Algebraic Effects, Handlers & Unified `defer`
 
@@ -2170,7 +2194,7 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
      - Re-entrant cross-Wasm `around` chains use the built-in
        `HookNext = effect [/attr/abi "tess.hook"].` (`next : fun chain_token: U32,
        in_bytes: ptr $R slice U8, out_buf: ptr R slice U8 -> U32 with [/mem/ReadWrite R]`)
-       and ergonomic `/ext/callNext Out chain_token input` helper.
+       and the `/ext/callNext Out chain_token input` helper.
      - Both native Wasmtime (`EnvBuilder R`, `WasmMarshal`, `WasmGuest R`,
        `HookHostBridge` in `/tess/embed`) and browser/Node.js
        (`EnvBuilder`, `HookRegistry`, `TessHostInstance` in
@@ -2209,7 +2233,7 @@ e.g., `Counter = effect. ...`, `State = effect (T: Type). ...`, or
    - Lowered directly to **WebAssembly Stack Switching / WasmFX** (`cont`,
      `cont.new`, `cont.bind`, `suspend`, `resume`, and `resume_throw` with an
      internal abort tag on abandoned continuations so `defer` blocks unwind
-     cleanly while bypassing user `catch` blocks). Each active continuation
+     while bypassing user `catch` blocks). Each active continuation
      executes on its own disjoint shadow-stack slab (allocated from a dedicated
      pool on entry and freed on every normal, unwinding, or non-local exit), and
      continuation results are written via the handler environment slot so
@@ -2238,11 +2262,11 @@ A `where` expression evaluates `body` under a handler table, producing
 - **Supported handler arms:**
   - **Specific effect arm:** `Eff => handler` (value matching `result_ty` or
     function taking payload `E` and returning `result_ty`).
-  - **Wildcard effect arm:** `/ctrl/Unwind _ => fallback` — catches and
+  - **Wildcard effect arm:** `/ctrl/Unwind _ => fallback` catches and
     discharges all `/ctrl/Unwind ...` effects from `body` (valid for 0, 1, or
     multiple distinct unwind payload types; never swallows internal
     continuation-abort or non-local control-flow tags).
-  - **Payload-binding arm:** `/ctrl/Unwind u => expr` — binds the unwound
+  - **Payload-binding arm:** `/ctrl/Unwind u => expr` binds the unwound
     payload `u` (shadowing outer non-`Type` value bindings; if an outer binding
     named `u` has type `Type`, it is interpreted as catching that type `u`
     rather than binding a variable, so use explicit `/ctrl/Unwind E => fun u. ...`
@@ -2250,7 +2274,7 @@ A `where` expression evaluates `body` under a handler table, producing
     requires `body` to emit **exactly one** distinct `/ctrl/Unwind E` payload
     type (0 or 2+ distinct unwind payload types are compile errors; use
     `/ctrl/Unwind _` or explicit `/ctrl/Unwind E => fun u. ...` arms instead).
-  - **Return arm:** `/ctrl/Return o => expr` — intercepts normal completion of
+  - **Return arm:** `/ctrl/Return o => expr` intercepts normal completion of
     `body` (transforming the block's result type, shadowing outer value
     bindings). Executes **outside** the `where` block's exception/abort handler
     scope so unwinds raised by `/ctrl/Return` propagate outward rather than
@@ -2278,19 +2302,19 @@ A `where` expression evaluates `body` under a handler table, producing
   - **User effect operation arms (completeness-checked across all operations of
     the handled effect):**
     - *Non-resumptive (`-> Never`):* `Eff.op arg => fallback` (or
-      `Eff.op => fun arg. fallback` / `Eff.op => handler_fn`) — returns
+      `Eff.op => fun arg. fallback` / `Eff.op => handler_fn`) returns
       `result_ty`.
     - *Tail-resumptive:* `Eff.op arg => reply_expr` (or
-      `Eff.op => fun arg. reply_expr` / `Eff.op => handler_fn`) — returns the
+      `Eff.op => fun arg. reply_expr` / `Eff.op => handler_fn`) returns the
       operation's `Reply` type directly without capturing a continuation.
     - *Resumptive (`/ctrl/Cont`, one-shot):* `Eff.op arg k => expr` (or
       `Eff.op () k => expr` / `Eff.op (a, b) k => expr` /
       `Eff.op (arg, k) => expr` / `Eff.op => fun arg, k. expr` /
-      `Eff.op => handler_fn`) — invokes directly callable deep-handler
+      `Eff.op => handler_fn`) invokes directly callable deep-handler
       continuation `k reply` (`k : /ctrl/Cont Reply Result`) at most once.
       Nested resumptive handlers preserve distinct outer continuation bindings
       by variable identity.
-  - **Instance arm:** `instance Iface T. ...` — locally installs an interface
+  - **Instance arm:** `instance Iface T. ...` locally installs an interface
     instance for `body` (evaluated in a fresh lexical scope before `body`,
     rejecting same-scope conflicts).
   - **Bare handler, runner, partial-call & instance value arms:** A bare
@@ -2384,17 +2408,17 @@ of the enclosing lexical block):
     lane-wise selection returning `vec N T` (`result[i] = a[i]` if `cond[i]`
     else `b[i]`), lowering to SIMD bitselect / SPIR-V `OpSelect`.
 - **Path-sensitive dependent & range refinement:**
-  - Across every lazy conditional evaluation point — `if`, `when`/`unless`
-    (including block fallthrough after a diverging `Never` guard or
-    one-arm-diverging `if`), `match`, short-circuit `and`/`or` (and comma
-    condition chains), `while` (body + `else`), and `loop ... until` (`else`) —
+  - Across every lazy conditional evaluation point (`if`, `when`/`unless`
+    including block fallthrough after a diverging `Never` guard or
+    one-arm-diverging `if`, `match`, short-circuit `and`/`or`, comma
+    condition chains, `while` body + `else`, and `loop ... until` `else`),
     Tess extracts value/equality facts (`b`, `not cond`, `x == lit`, `x != lit`,
     `x is pat`, concrete `match` patterns, and complementary `Bool` catch-all
     arms) and `range_int` comparison bounds (`<`, `<=`, `>`, `>=` in either
     operand order) strictly for **immutable** variables (never mutable `Place`s).
   - Within each refined scope, Tess substitutes active facts and normalizes via
     NbE into the expected branch type, the enclosing `return` type, and any
-    in-scope bindings whose types depend on the refined variable — enabling
+    in-scope bindings whose types depend on the refined variable, enabling
     dependent return/parameter types (e.g. `fun erase b: Bool -> (if b. I32 else Bool)`,
     `match k. .int => ...`, and dependent GATs). During MIR lowering,
     compile-time-known branches, matches, `pat_branch` chains, `while false`,
@@ -2549,7 +2573,7 @@ Interfaces unify constraints/typeclasses (`.constraint`) and effects (`.effect`)
 as pure first-class expressions bound with `=` (deriving their debug name from
 the binding site, with no separate named declaration syntax):
 - **Interface definition
-  (`interface [params...] [with [supertraits...]]. decls [with scope_items]`):**
+  (`interface [params...] [with [superinterfaces...]]. decls [with scope_items]`):**
   - Parameterless form (`Add = interface. ...`) always implicitly binds
     `Self : Type` (no kind inference).
   - Parameterized form (`Pair = interface A, B. ...`,
@@ -2559,10 +2583,10 @@ the binding site, with no separate named declaration syntax):
     `stage = .compilation` (`in_comptime = true`); explicit parameter
     annotations accept any compile-time kind or `Pi` type, and unannotated
     parameters default to `Type`.
-  - Optional header `with [...]` declares **supertrait constraints** (e.g.,
+  - Optional header `with [...]` declares **superinterface constraints** (e.g.,
     `Ord = interface with [/ops/Eq Self]. ...`). Defining an instance of a
-    sub-interface statically verifies all supertraits resolve, and having a
-    sub-interface constraint/witness in scope entails its supertraits.
+    sub-interface statically verifies all superinterfaces resolve, and having a
+    sub-interface constraint/witness in scope entails its superinterfaces.
   - Body entries declare required associated types, rows, compile-time metadata,
     **Generic Associated Types (GATs)** / associated compile-time constructors
     (`Out : Type`, `Rebind : fun Type -> Type`, `Ref : fun Region -> Type`,
@@ -2604,8 +2628,8 @@ the binding site, with no separate named declaration syntax):
     `Instance`, `Alignment`, `Layout`) and **Generic Associated Types (GATs)** /
     associated compile-time constructors (nested `Pi` types whose final return
     type is one of those pure metadata kinds, excluding runtime-backed handles
-    such as `Place`, `Pattern`, and `Handler`) — together with their interface
-    defaults — are elaborated in **interface declaration order** in Pass 1 with
+    such as `Place`, `Pattern`, and `Handler`), together with their interface
+    defaults, are elaborated in **interface declaration order** in Pass 1 with
     dependent expected kinds instantiated against the interface arguments and
     earlier associated members, regardless of member order in the instance body.
     Pass 2 then checks every value/method definition against its signature with
@@ -2628,21 +2652,21 @@ unnamed instances:
     like any other binding) and take effect **only** when explicitly activated
     via `use` (block-local or module-private top-level) or `where`.
   - Top-level `use my_impl` activates `my_impl` across definitions in that
-    module (order-independent) and is strictly **module-private** — never
+    module (order-independent) and is strictly **module-private**, never
     exported or leaked to importing modules.
   - Bare top-level expressions must have type `()` (rejecting bare top-level
     `instance` and other discarded top-level values), and non-final bare
     (discarded) `instance` statements inside `do` blocks are rejected.
     Single-statement `do use inst` stays strictly scoped to the `do` block.
 - **Shadowing vs. ambiguity:** An inner lexical `use` or `where` instance
-  cleanly shadows an outer one. Declaring or `use`-ing two conflicting instances
+  shadows an outer one. Declaring or `use`-ing two conflicting instances
   for the same `Iface Args` at the **exact same** lexical scope level is a
   compile error.
 
 Instance resolution searches strictly in three tiers:
 1. **Lexical scope (innermost first):** Explicit `use` bindings (monomorphic or
    parameterized), enclosing `where` instance arms, in-scope `with [Iface ...]`
-   / `(S: impl Iface)` constraint witnesses, and **supertrait entailment** from
+   / `(S: impl Iface)` constraint witnesses, and **superinterface entailment** from
    any active instance/witness. Parameterized instance prerequisites
    (`with [Show T]`) resolve recursively against all tiers including in-scope
    witnesses.
@@ -2651,7 +2675,7 @@ Instance resolution searches strictly in three tiers:
 3. **Target `Interface.scope` & built-in primitive `/ops/*`:** Default instances
    in the `with` block of `Iface` itself, followed by on-demand built-in
    `/ops/*` instances for primitive types (`bit_int`, `bit_float`, `range_int`,
-   `range_float`, `Bool`, `()`, `enum`, `enumerant`, `ptr`, `opt`, `vec`) — which
+   `range_float`, `Bool`, `()`, `enum`, `enumerant`, `ptr`, `opt`, `vec`), which
    remain overridable locally via Tier 1 `use`/`where`.
 
 #### Functional Constraints, Refined/Multi-Bound `impl` & Comptime Deriving
@@ -2709,7 +2733,7 @@ and shift `/ops/*` interfaces are strictly pure (`with []`), while read-polymorp
 value interfaces (`/ops/Eq`, `/ops/Ord`, `/ops/Index`, `/hash/Hash`, `/io/Format`)
 provide an associated `Effects : Row = []` (methods declared `with [...Effects]`),
 so pure instances omit `Effects`, pointer/slice instances opt in (`Effects = [/mem/Read R]`),
-and dispatched method effects propagate cleanly into the caller:
+and dispatched method effects propagate directly into the caller:
 
 | Category | Interface | Operator(s) | Required / Default Members |
 |---|---|---|---|
@@ -2758,7 +2782,7 @@ variants live in `/instr/*`:
   `/instr/rotl`, `/instr/rotr`, `/instr/clz`, `/instr/ctz`, `/instr/popcnt` (on
   narrow signed `I1`/`I2`, `clz`/`ctz`/`popcnt` trap if the bit count `bits`
   exceeds `signedMax(bits)`).
-- **Shifts (`bshl`/`bshr` — logical for unsigned, arithmetic for signed):**
+- **Shifts (`bshl`/`bshr`; logical for unsigned, arithmetic for signed):**
   - **Default (`bshl`/`bshr`, `/instr/shl`, `/instr/shr`):** Traps if
     `shift_amount >= bit_width` or `shift_amount < 0` (pure).
   - **Checked (`/instr/shlChecked`, `/instr/shrChecked`):** Unwinds with
@@ -2819,7 +2843,7 @@ interval:
   reaching a runtime value or signature position is a hard compile error.
 - **Built-in `/ctrl/Error` lowering:** The comptime `.tag : Symbol` field of
   `/ctrl/Error` is erased during MIR lowering, preserving `{ .msg: String }` so
-  `/ctrl/Unwind /ctrl/Error` lowers cleanly.
+  `/ctrl/Unwind /ctrl/Error` lowers directly.
 
 #### Runtime Numeric Concretization
 
@@ -2957,14 +2981,14 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
 
 #### Layout Reflection Intrinsics (`/refl/*`)
 
-- `/refl/sizeOf T` — byte size `ceil(layout(T).size / 8)`.
-- `/refl/bitSizeOf T` — exact bit size `layout(T).size`.
-- `/refl/alignOf T` — `layout(T).alignment` (`Alignment`).
-- `/refl/offsetOf T .field` — byte offset `bitOffset / 8` of `.field` (or
+- `/refl/sizeOf T`: byte size `ceil(layout(T).size / 8)`.
+- `/refl/bitSizeOf T`: exact bit size `layout(T).size`.
+- `/refl/alignOf T`: `layout(T).alignment` (`Alignment`).
+- `/refl/offsetOf T .field`: byte offset `bitOffset / 8` of `.field` (or
   `'field` / tuple index `Nat`) in struct `T`.
-- `/refl/bitOffsetOf T .field` — exact bit offset of `.field` (or `'field` /
+- `/refl/bitOffsetOf T .field`: exact bit offset of `.field` (or `'field` /
   tuple index `Nat`) in struct `T`.
-- `/refl/strify x` — compile-time string representation (`String`) of any
+- `/refl/strify x`: compile-time string representation (`String`) of any
   compile-time type or value `x` (`fun (erase x: Any) -> String`; `Symbol`
   values render without a leading `'`).
 
@@ -2995,18 +3019,18 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
     `/refl/variantCount T`, `/refl/hasField T 'name`,
     `/refl/fieldConstraints T C`, `/refl/variantConstraints T C`.
 - **Typed runtime projection & construction:**
-  - `/refl/field x f` — projects field `f : /refl/FieldInfo` (or `Symbol`) from
+  - `/refl/field x f`: projects field `f : /refl/FieldInfo` (or `Symbol`) from
     struct/newtype `x` with dependent type `f.ty`.
-  - `/refl/fieldPtr p f` — projects `ptr R f.ty` from `p : ptr R T`.
-  - `/refl/asVariant x v` — projects `opt v.ty` from tagged union `x` for
+  - `/refl/fieldPtr p f`: projects `ptr R f.ty` from `p : ptr R T`.
+  - `/refl/asVariant x v`: projects `opt v.ty` from tagged union `x` for
     `v : /refl/VariantInfo`.
-  - `/refl/makeVariant U v payload` — constructs tagged union `U` at variant `v`.
+  - `/refl/makeVariant U v payload`: constructs tagged union `U` at variant `v`.
   - `/refl/buildVec pack fn`, `/refl/buildArray pack fn`,
-    `/refl/buildStruct tbl fn` — constructs a runtime `vec`, `array`, or
+    `/refl/buildStruct tbl fn`: constructs a runtime `vec`, `array`, or
     `struct` directly from a compile-time `Pack` or `Table` and element/field
     builder function (lowering straight to `.make_vec` / `.make_array` /
     `.make_struct` MIR).
-  - `/refl/tagName x` — returns `ptr 'Constant slice U8` active variant name for
+  - `/refl/tagName x`: returns `ptr 'Constant slice U8` active variant name for
     an `enum` or tagged `union`.
 - **Compile-time unrolled loops (`erase while x in iter. body [else ...]`):**
   - Binds `x` at `.compilation` stage over a compile-time `Pack` (e.g.,
@@ -3028,14 +3052,14 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
   provenance in MIR, which the C11 backend uses to emit `restrict` qualifiers on
   uniquely-regioned pointer parameters).
 - **Wasm32 internal representation (`InternalRepr`):**
-  - `.void` — ZSTs (`unit`, `never`, 0/1-variant enums, 0-byte aggregates).
-  - `.scalar(ValType)` — `bool` (`i32`), `int <= 32b` (`i32`), `int 33..=64b`
+  - `.void`: ZSTs (`unit`, `never`, 0/1-variant enums, 0-byte aggregates).
+  - `.scalar(ValType)`: `bool` (`i32`), `int <= 32b` (`i32`), `int 33..=64b`
     (`i64`), `f16`/`f32` (`f32`), `f64` (`f64`), thin
     `ptr`/`buffer`/`fn_ref`/`opt(.null_pointer_niche)` (`i32`), `enum` with
     `<= 64b` backing, `exn_ref` (`exnref`).
-  - `.pair` — fat `ptr R slice` (`(ptr: i32, len: i32)`) and `closure`
+  - `.pair`: fat `ptr R slice` (`(ptr: i32, len: i32)`) and `closure`
     (`(fn_idx: i32, env_ptr: i32)`).
-  - `.mem` — aggregates (`struct`, `union`, `opt(.tagged)`, `array`, `vec`,
+  - `.mem`: aggregates (`struct`, `union`, `opt(.tagged)`, `array`, `vec`,
     `int > 64b`, `f128`) stored in exact `Layout` byte order in the function's
     Memory 0 shadow-stack frame.
 - **Wasm32 call / return / EH boundary representation (`BoundaryRepr` &
@@ -3082,7 +3106,7 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
 
 | Prefix | Meaning | Resolution Order |
 |---|---|---|
-| `/` | Compiler intrinsics & standard library / external packages root | Built-in intrinsic namespaces first, then stdlib/virtual `/` modules (`/<pkg>/...` isolates package `<pkg>`, while single-segment `/mod` belongs to `"std"`). |
+| `/` | Compiler intrinsics, base library & external packages root | Built-in intrinsic namespaces first, then base/virtual `/` modules (`/<pkg>/...` isolates package `<pkg>`, while single-segment `/mod` belongs to `"base"`). |
 | `~/` | Current package root | Longest-prefix module path relative to `package_root_dir` (`.tess` files or virtual modules). |
 | `../` | Parent module directory | Relative to current module's directory within its package (supports chained `../../foo`, preserves `/` root inside `/`-rooted modules, and is a compile error when already at the package root). |
 
@@ -3104,11 +3128,13 @@ default `U32`/`USize`/`Range` instances) and the root `/` namespace:
 - **Compiler intrinsic namespaces:** `/instr/*`, `/refl/*`, `/attr/*`,
   `/ctrl/*`, `/mem/*`, `/host/*`, `/ops/*`, `/unsafe/*`, `/math/*`,
   `/testing/*`, `/comptime/*`.
-- **Standard library modules (`std/*.tess`, overridable via
-  `--stdlib-root` / `$TESS_STDLIB_ROOT`):** `/ctrl`, `/mem`, `/math`, `/bits`,
-  `/hash`, `/str`, `/io`, `/fs`, `/process`, `/time`, `/json`, `/c`, `/gpu`,
-  `/testing`, `/host`, `/build` (extending any same-named intrinsic namespace
-  while compiler intrinsics retain precedence).
+- **Base library modules (`base/*.tess`, overridable via
+  `--base-root` / `--stdlib-root` / `$TESS_BASE_ROOT` / `$TESS_STDLIB_ROOT`):**
+  `/asset`, `/async`, `/bits`, `/build`, `/c`, `/ctrl`, `/ext`, `/fixed`, `/fs`,
+  `/gpu`, `/hash`, `/host`, `/io`, `/json`, `/markdown`, `/math`, `/mem`, `/ops`,
+  `/process`, `/refl`, `/str`, `/testing`, `/thread`, `/time`, `/unicode`
+  (extending any same-named intrinsic namespace while compiler intrinsics retain
+  precedence).
 
 For the complete symbol, signature, effect, and error-tag reference of the
 Prelude, compiler intrinsics, and standard library, see
@@ -3143,7 +3169,7 @@ Top-level module items carry one of four visibility levels:
     C identifier (`[A-Za-z_][A-Za-z0-9_]*`), and uncaught unwinding/resumptive
     effects are forbidden (handle/catch internally so the exported symbol has a
     pure C ABI).
-  - **`external "sym"` (bare):** Target-neutral export — unmangled C-ABI export
+  - **`external "sym"` (bare):** Target-neutral export: unmangled C-ABI export
     on native targets (forbidding uncaught unwinding and requiring a valid C
     identifier) and Wasm export `"sym"` on Wasm.
   - **`external "wasm"/"sym"`:** Exports `"sym"` (any non-empty UTF-8 string)
@@ -3171,20 +3197,21 @@ Top-level module items carry one of four visibility levels:
   MIR instructions (`/mem/move` → `mem_copy`, `/ctrl/branchHint` → branch hint,
   `/mem/EndRegion/end` → no-op), while `/ctrl/fail`, `/ctrl/assert`,
   `/testing/expect`, `/testing/expectEqual`, `/io/Format`, `/str/concat`, and
-  `/mem/Map/*` live in regular Tess under `std/`. Irreducible OS/host leaf calls
+  `/mem/Map/*` live in regular Tess under `base/`. Irreducible OS/host leaf calls
   (`stdout_write`, `stderr_write`, `stdin_read`, `args_*`, `clock_*`, `env_get`,
   `fs_*`, `proc_*`, `vmem_map`, `vmem_unmap`, `vmem_protect`) are declared in
-  `std/*.tess` as fixed-ABI `external "tess_rt"/"..."` functions backed by
-  host-runtime callbacks on Wasmtime/Playground or precompiled `libtess_rt.a`
-  (`tess/runtime/tess_rt.{h,c}`) on native targets. `env/console_log` takes
-  `(ptr: i32, len: i32)` on Wasm32 (Playground/JS compatibility). See
+  `base/*.tess` as fixed-ABI `external "tess_rt"/"..."` functions backed by
+  host-runtime callbacks on Wasmtime/Playground, cached pure-Tess `libtess_rt.a`
+  (`tess/runtime/*.tess`) on `--backend=native`, or `tess/runtime/tess_rt.{h,c}`
+  on `--backend=c`. `env/console_log` takes `(ptr: i32, len: i32)` on Wasm32
+  (Playground/JS compatibility). See
   [Embedded Host Runtime (`tess_rt`) & Capability Model](#embedded-host-runtime-tess_rt--capability-model)
   for the full `tess_rt` host ABI and capability model.
 
 ## Prelude, Intrinsics & Standard Library
 
 > **Scope:** Built-in lexical Prelude, compiler intrinsic namespaces, and
-> standard library modules (`std/*.tess`) under `/`.
+> base library modules (`base/*.tess`) under `/`.
 
 ### Resolution & Layering Model
 
@@ -3195,17 +3222,19 @@ Every Tess module receives:
 2. **Root `/` Namespace:** Resolved in strict order:
    1. **Built-in compiler intrinsic namespaces (10):** `/instr`, `/refl`,
       `/attr`, `/ctrl`, `/mem`, `/host`, `/ops`, `/unsafe`, `/math`,
-      `/comptime`. (`/testing` is a pure standard-library module in
+      `/comptime`. (`/testing` is a pure base-library module in
       `base/testing.tess`.)
-   2. **Standard library modules (18, `std/*.tess`):** `/bits`, `/build`, `/c`,
-      `/ctrl`, `/fs`, `/gpu`, `/hash`, `/host`, `/io`, `/json`, `/math`, `/mem`,
-      `/ops`, `/process`, `/refl`, `/str`, `/testing`, `/time` — resolved on
-      disk by the CLI (`--stdlib-root` → `$TESS_STDLIB_ROOT` → auto-discovered
-      `std/` walking upward from the running `tess` executable or cwd), and
-      embedded directly into the browser Playground's `tess.wasm` compiler. When
-      a name shares a root with an intrinsic namespace (e.g. `/ctrl`, `/mem`,
-      `/ops`, `/math`, `/host`, `/refl`), compiler intrinsics take precedence
-      and `std/<mod>.tess` extends the same namespace.
+   2. **Base library modules (25, `base/*.tess`):** `/asset`, `/async`, `/bits`,
+      `/build`, `/c`, `/ctrl`, `/ext`, `/fixed`, `/fs`, `/gpu`, `/hash`,
+      `/host`, `/io`, `/json`, `/markdown`, `/math`, `/mem`, `/ops`, `/process`,
+      `/refl`, `/str`, `/testing`, `/thread`, `/time`, `/unicode`, resolved on
+      disk by the CLI (`--base-root` / `--stdlib-root` → `$TESS_BASE_ROOT` /
+      `$TESS_STDLIB_ROOT` → auto-discovered `base/` walking upward from the
+      running `tess` executable or cwd), and embedded directly into the browser
+      Playground's `tess.wasm` compiler. When a name shares a root with an
+      intrinsic namespace (e.g. `/ctrl`, `/mem`, `/ops`, `/math`, `/host`,
+      `/refl`), compiler intrinsics take precedence and `base/<mod>.tess`
+      extends the same namespace.
    3. **Local package dependencies (`/<pkg>/...`):** Declared in `package.tess`
       (cannot shadow built-in namespaces; see
       [Local & Hash-Pinned Remote Dependency Resolution (`/<pkg>/...`)](#local--hash-pinned-remote-dependency-resolution-pkg)).
@@ -3250,24 +3279,24 @@ for exact overflow, trapping, and IEEE-754 semantics.
 #### `/refl/*` — Layout Reflection & Explicit Conversions
 
 See
-[Tier 1 — Implicit Lossless Coercions & Type Prefixing (`T expr`)](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr),
-[Tier 2 — Fallible / Lossy Value Conversions (`/refl/convert` & `/refl/convertChecked`)](#tier-2--fallible--lossy-value-conversions-reflconvert--reflconvertchecked),
+[Tier 1: Implicit Lossless Coercions & Type Prefixing (`T expr`)](#tier-1--implicit-lossless-coercions--type-prefixing-t-expr),
+[Tier 2: Fallible / Lossy Value Conversions (`/refl/convert` & `/refl/convertChecked`)](#tier-2--fallible--lossy-value-conversions-reflconvert--reflconvertchecked),
 and
 [Layout Reflection Intrinsics (`/refl/*`)](#layout-reflection-intrinsics-refl)
 for full rules.
 
 | Intrinsic | Signature / Role |
 |---|---|
-| `/refl/sizeOf` | `fun (T: Type) -> range_int(0, max_u32)` — byte size of `T`. |
-| `/refl/bitSizeOf` | `fun (T: Type) -> range_int(0, max_u32)` — exact bit size of `T`. |
-| `/refl/alignOf` | `fun (T: Type) -> Alignment` — required byte alignment of `T`. |
-| `/refl/offsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)` — byte offset of struct field/index. |
-| `/refl/bitOffsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)` — exact bit offset of struct field/index. |
-| `/refl/strify` | `fun (erase x: Any) -> ptr 'Constant slice U8` — compile-time string representation of any comptime value or type. |
-| `/refl/symbol` | `fun (s: str 'Constant) -> Symbol` — synthesize a compile-time `Symbol` from a non-empty compile-time string. |
-| `/refl/makeStruct` | `fun (fields: Table \| Pack, attrs: Row = [], defaults: Table = {}) -> Type` — synthesize a `struct` type from compile-time descriptors with full layout, attribute, and default validation. |
-| `/refl/makeEnum` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type` — synthesize an `enum` type from compile-time descriptors (`Table`, `Symbol` pack, or `{ .name, .discriminant? }` pack) with backing and uniqueness validation. |
-| `/refl/makeUnion` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type` — synthesize a tagged or untagged `union` type from compile-time descriptors with tag and layout validation. |
+| `/refl/sizeOf` | `fun (T: Type) -> range_int(0, max_u32)`: byte size of `T`. |
+| `/refl/bitSizeOf` | `fun (T: Type) -> range_int(0, max_u32)`: exact bit size of `T`. |
+| `/refl/alignOf` | `fun (T: Type) -> Alignment`: required byte alignment of `T`. |
+| `/refl/offsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)`: byte offset of struct field/index. |
+| `/refl/bitOffsetOf` | `fun (T: Type, field: Any) -> range_int(0, max_u32)`: exact bit offset of struct field/index. |
+| `/refl/strify` | `fun (erase x: Any) -> ptr 'Constant slice U8`: compile-time string representation of any comptime value or type. |
+| `/refl/symbol` | `fun (s: str 'Constant) -> Symbol`: synthesize a compile-time `Symbol` from a non-empty compile-time string. |
+| `/refl/makeStruct` | `fun (fields: Table \| Pack, attrs: Row = [], defaults: Table = {}) -> Type`: synthesize a `struct` type from compile-time descriptors with full layout, attribute, and default validation. |
+| `/refl/makeEnum` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type`: synthesize an `enum` type from compile-time descriptors (`Table`, `Symbol` pack, or `{ .name, .discriminant? }` pack) with backing and uniqueness validation. |
+| `/refl/makeUnion` | `fun (variants: Table \| Pack, attrs: Row = []) -> Type`: synthesize a tagged or untagged `union` type from compile-time descriptors with tag and layout validation. |
 | `/refl/convert` | Tier-2 fallible/lossy value conversion (`canValueConvert`; traps in `.safe` mode on out-of-range/NaN/invalid-discriminant). |
 | `/refl/convertChecked` | Tier-2 checked value conversion (`canValueConvert`; unwinds `/ctrl/Reject` on failure). |
 | `/refl/bitCast` | Raw bit reinterpretation between equal-bit-size types (emits `/unsafe/Transmute` when crossing invariants). |
@@ -3310,8 +3339,12 @@ for the complete applicability matrix and validation rules.
   - Unary (`Result = Self`, `Effects = []`): `Neg` (`neg`), `Abs` (`abs`), `Not`
     (`lnot`), `BitNot` (`bitNot`).
   - Equality, ordering & indexing: `Eq` (`Result = Bool`, `eq`, default `ne`), `Ord`
-    (supertrait `Eq Self`, `lt`, defaults `gt`, `le`, `ge`), `Index`
+    (superinterface `Eq Self`, `lt`, defaults `gt`, `le`, `ge`), `Index`
     (`getChecked`, default trapping `get`).
+- **Universal swizzle (`/ops/swizzle`):** Compile-time component projection and
+  reconstruction across `vec N T`, `array N T`, `struct`, tuples, `newtype`s,
+  comptime `Table`s, and `Pack`s (supporting `xyzw`/`rgba`/`stpq`, numeric
+  indices, and field names).
 - **Compile-time concatenation:** `++` is strictly compile-time (for strings,
   effect rows, and tables); for runtime string concatenation use
   `/str/concat R a b` (`with [/mem/Alloc R, ...]`), and for zero-allocation value
@@ -3320,38 +3353,43 @@ for the complete applicability matrix and validation rules.
 
 #### `/unsafe/*` & `/comptime/*`
 
-- `/unsafe/Transmute` — zero-cost phantom capability effect (erased before MIR;
+- `/unsafe/Transmute`: zero-cost phantom capability effect (erased before MIR;
   not in `/ctrl/BuiltinEffects`) emitted by invariant-crossing `/refl/bitCast`,
   runtime untagged `union` access, and unchecked `buffer` indexing/slicing.
-- `/unsafe/eraseAction` — unsafely erases an action's effect row without
+- `/unsafe/eraseAction`: unsafely erases an action's effect row without
   handling it (used at verified low-level `/mem/Map/*`, FFI, and `/unsafe/Transmute`
   boundaries).
-- `/unsafe/asm Ret { .template = "...", .outputs = { ... }, .inputs = { ... }, .symbols = { ... }, .clobbers = [...], .volatile = true }`
-  — typed inline assembly (emits `/unsafe/Transmute`), parsed and encoded
+- `/unsafe/asm Ret { .template = "...", .outputs = { ... }, .inputs = { ... }, .symbols = { ... }, .clobbers = [...], .volatile = true }`:
+  typed inline assembly (emits `/unsafe/Transmute`), parsed and encoded
   directly in-process by `mica/` (`x86_64` Intel syntax and `aarch64`) and
   lowered through `granite/` register allocation with fixed-register constraints,
   symbol relocations, clobber masks, and `[/attr/naked]` support.
-- `/comptime/compileError : fun (msg: str 'Constant) -> Never` — emits a
+- `/comptime/compileError : fun (msg: str 'Constant) -> Never`: emits a
   user-defined compile-time diagnostic with `msg` when evaluated in a live
   compile-time branch, type constructor, or `with [...]` predicate (inert in
   dead `if`/`when`/`match` branches; surfaces in CLI and `tess lsp`
   diagnostics).
+- `/comptime/SourceLoc` & `/comptime/srcLoc`: compile-time call-site source
+  location struct (`{ .file: str 'Constant, .line: U32, .col: U32 }`) and
+  intrinsic returning the caller's source location (also usable as a defaulted
+  parameter `loc: /comptime/SourceLoc = /comptime/srcLoc ()` for implicit
+  call-site tracking).
 - `/comptime/targetOs`, `/comptime/targetArch`, `/comptime/noLibc`,
-  `/comptime/enableDl`, `/comptime/enableFibers` — compile-time target and build
+  `/comptime/enableDl`, `/comptime/enableFibers`: compile-time target and build
   configuration queries (evaluated in NbE to enumerants / `Bool` for dead-branch
   elimination in pure-Tess OS/runtime code).
-- `/comptime/bitInt : fun (signed: Bool, bits: Nat) -> Type` — constructs an
+- `/comptime/bitInt : fun (signed: Bool, bits: Nat) -> Type`: constructs an
   arbitrary-width integer type (`1 <= bits <= 256`).
 - `/comptime/bitFloat : fun (bits: Nat) -> Type`,
   `/comptime/rangeInt : fun (lo: Int, hi: Int) -> Type`,
-  `/comptime/rangeFloat : fun (lo: Float, hi: Float) -> Type` — construct
+  `/comptime/rangeFloat : fun (lo: Float, hi: Float) -> Type`: construct
   fixed-width IEEE float and bounded numeric range types.
-- `/comptime/embedFile path` — embeds the raw bytes of a file at compile time
+- `/comptime/embedFile path`: embeds the raw bytes of a file at compile time
   (resolving relative paths against the calling `.tess` source file via
   `SourceLoader` and recording the dependency for incremental cache
   invalidation) as `ptr 'Constant (array N [/attr/sentinel 0] U8)`, which
   coerces to `ptr 'Constant slice U8` and `/c/CStr`.
-- `/comptime/embedAsset path` — compiles a pure declarative data file
+- `/comptime/embedAsset path`: compiles a pure declarative data file
   (`*.data.tess` / `*.asset.tess`) at compile time via `elaborateDataFile` +
   the canonical little-endian zero-copy packer and returns an aligned
   `ptr 'Constant T` directly into the constant data segment; on a pre-built
@@ -3364,39 +3402,39 @@ for the complete applicability matrix and validation rules.
 Combines compiler intrinsics with `base/ctrl.tess`.
 
 #### `/ctrl` Compiler Intrinsics
-- `Unwind : Effect(E: Type)` — built-in exception unwinding effect.
-- `Return : Effect(T: Type)` — normal-return interception effect in `where`
+- `Unwind : Effect(E: Type)`: built-in exception unwinding effect.
+- `Return : Effect(T: Type)`: normal-return interception effect in `where`
   blocks.
-- `Cont : fun Reply: Type, Result: Type -> Type` — directly callable one-shot
+- `Cont : fun Reply: Type, Result: Type -> Type`: directly callable one-shot
   (affine, non-escaping) delimited continuation handle used to declare and
   handle resumptive effect operations.
-- `Error : Type` — `struct { .tag: Symbol, .msg: ptr 'Constant slice U8 }`.
-- `Reject : Effect` — alias for `/ctrl/Unwind ()`.
-- `BuiltinEffects : Row` —
+- `Error : Type`: `struct { .tag: Symbol, .msg: ptr 'Constant slice U8 }`.
+- `Reject : Effect`: alias for `/ctrl/Unwind ()`.
+- `BuiltinEffects : Row`:
   `[/ctrl/Unwind /ctrl/Error, /ctrl/Reject, /mem/Read 'Shared, /mem/Write 'Shared, /host/Interop]`.
 - `fail : fun (erase tag: Symbol, msg: ptr 'Constant slice U8) -> Never with [/ctrl/Unwind /ctrl/Error]`.
 - `assert : fun (erase tag: Symbol, cond: Bool, msg: ptr 'Constant slice U8) -> () with [/ctrl/Unwind /ctrl/Error]`.
-- `branchHint : fun (erase hint: enum { .likely, .unlikely }) -> ()` — optimizer
+- `branchHint : fun (erase hint: enum { .likely, .unlikely }) -> ()`: optimizer
   branch likelihood hint.
 
 #### `/ctrl` Standard Library Exports
-- `Err : Effect` — shorthand alias for `/ctrl/Unwind /ctrl/Error`.
-- `Failure : Row` — `[Err, /ctrl/Reject]`.
-- `Result E T` — `newtype union [/attr/tagged] { .okay: T, .error: E }` with
+- `Err : Effect`: shorthand alias for `/ctrl/Unwind /ctrl/Error`.
+- `Failure : Row`: `[Err, /ctrl/Reject]`.
+- `Result E T`: `newtype union [/attr/tagged] { .okay: T, .error: E }` with
   methods:
   - `.isOkay () -> Bool`, `.isError () -> Bool`
   - `.unwrap () -> T with [/ctrl/Unwind E]`
   - `.unwrapOr fallback -> T`
-- `try` — variadic wrapper
+- `try`: variadic wrapper
   `fun f: (fun ...I: Pack -> $O with [/ctrl/Unwind $U, ...$Rest]), ...args: I -> Result U O with Rest`,
   converting `/ctrl/Unwind U` into `.error u` and normal returns into `.okay o`.
-- `Some` — polymorphic pattern extractor
+- `Some`: polymorphic pattern extractor
   `patt x: opt $T -> T with [/ctrl/Reject]`.
 - **Standard algebraic effects:**
-  - `State T` — tail-resumptive state (`get : fun -> T`,
+  - `State T`: tail-resumptive state (`get : fun -> T`,
     `put : fun v: T -> ()`).
-  - `Fail E` — aborting failure (`fail : fun code: E -> Never`).
-  - `Yield T` — one-shot WasmFX generator
+  - `Fail E`: aborting failure (`fail : fun code: E -> Never`).
+  - `Yield T`: one-shot WasmFX generator
     (`emit : fun v: T, k: /ctrl/Cont Bool $R -> R`).
 
 ### `/mem/*` — Memory, Slices, Alignment & Containers
@@ -3407,13 +3445,13 @@ Combines compiler intrinsics with the `/mem` standard library module (`base/mem.
 - `Read : Effect(R: Region)`, `Write : Effect(R: Region)`,
   `EndRegion : Effect(R: Region)`.
 - `EndRegion/end : fun -> () with [/mem/EndRegion $R]`.
-- `ReadWrite : fun R: Region -> Row` — returns `[/mem/Read R, /mem/Write R]`.
-- `Alignment/page` — target page alignment (`4096`) with
+- `ReadWrite : fun R: Region -> Row`: returns `[/mem/Read R, /mem/Write R]`.
+- `Alignment/page`: target page alignment (`4096`) with
   `.alignFwd : fun n: $T -> USize`.
-- `move : fun dst: ptr $R_dst slice $T, src: ptr $R_src slice T -> () with [/mem/Write R_dst, /mem/Read R_src]`
-  — overlap-safe bulk copy (lowers to MIR `mem_copy`; traps in `.safe` if
+- `move : fun dst: ptr $R_dst slice $T, src: ptr $R_src slice T -> () with [/mem/Write R_dst, /mem/Read R_src]`:
+  overlap-safe bulk copy (lowers to MIR `mem_copy`; traps in `.safe` if
   lengths differ). `moveChecked` unwinds `/ctrl/Reject` instead of trapping.
-- `Map/map`, `Map/unmap`, `Map/protect` — virtual-memory mapping primitives
+- `Map/map`, `Map/unmap`, `Map/protect`: virtual-memory mapping primitives
   (backed by `tess_rt/vmem_*`; `map`/`protect` unwind `/ctrl/Error`).
 
 #### `/mem` Standard Library Exports
@@ -3468,6 +3506,25 @@ Defined in `base/math.tess`. All functions are pure (`with []`).
 | **Polymorphic float/math wrappers** | `abs`, `floor`, `ceil`, `round`, `trunc`, `sqrt`, `rsqrt`, `sin`, `cos`, `tan`, `exp`, `exp2`, `log`, `log2`, `pow`, `fma (a: $T, b: T, c: T) -> T`, `isNan (x: $T) -> Bool`, `isInf (x: $T) -> Bool`, `radians`, `degrees`, `fract`, `lerp`, `mix`, `step`, `smoothstep` |
 | **Generic SIMD linalg (`vec $N $T`)** | `Vec2..4` (`F32`), `DVec2..4` (`F64`), `IVec2..4` (`I32`), `UVec2..4` (`U32`), constructors `vec2..uvec4`, `splat`, `dot`, `lengthSq`, `length`, `distanceSq`, `distance`, `normalize`, `normalizeFast`, `reflect`, `refract`, `cross`, `Mat2`, `Mat3`, `Mat4`, `Quat` |
 | **Integer utilities** | `divCeil (U32, U32) -> U32`, `divCeil64 (U64, U64) -> U64`, `gcd (U32, U32) -> U32`, `lcm (U32, U32) -> U32`, `isPowerOfTwo (n: $T) -> Bool`, `log2Int (U32) -> U32`, `nextPowerOfTwo (U32) -> U32`, `minInt (erase T: Type) -> T`, `maxInt (erase T: Type) -> T` |
+
+### `/fixed/*` — Pure-Integer Fixed-Point Math & Linear Algebra
+
+Defined in `base/fixed.tess`. Freestanding, float-free deterministic fixed-point
+arithmetic across `x86_64`, `aarch64`, and `wasm32`:
+
+- **Generic fixed-point type (`Fixed S Frac`):** Parameterized by signed or
+  unsigned backing integer `S` and fractional bit count `Frac`, with standard
+  aliases `Q16_16`, `Q24_8`, `Q2_30`, `Q32_32`, `Q48_16`, `UQ16_16`, and
+  `UQ32_32`.
+- **Arithmetic & conversions:** Trapping, saturating, wrapping, and checked
+  operations (`add`, `sub`, `mul`, `div`, `rem`, `neg`, `abs`, `floor`, `ceil`,
+  `round`, `trunc`, `fract`, `lerp`, `clamp`), plus integer/decimal conversion
+  and pure-integer `/io/Format` and `/hash/Hash` instances.
+- **Pure-integer roots & transcendentals:** 128-bit Q2.62 `sqrt`, `rsqrt`,
+  `sin`, `cos`, `tan`, `atan`, `atan2`, `exp`, `log`, and `pow` with zero
+  floating-point instructions.
+- **Fixed-point linear algebra:** Generic `Vec2`, `Vec3`, `Vec4`, and `Quat`
+  over any `Fixed S Frac`.
 
 ### `/bits/*` — Bit-Manipulation, Alignment, Endian, LEB128 & Byte Cursor
 
@@ -3532,8 +3589,8 @@ Defined in `base/str.tess`:
 | **Queries** | `len`, `isEmpty` (`[]`); `eql`, `cmp`, `startsWith`, `endsWith`, `indexOf`, `contains` (`[/mem/Read R1, /mem/Read R2]`); `indexOfByte` (`[/mem/Read R]`) | See left |
 | **ASCII (`U8`)** | `isDigit`, `isHexDigit`, `hexDigitLower`, `hexDigitUpper`, `parseHexDigit`, `isUpper`, `isLower`, `isAlpha`, `isAlphanumeric`, `isWhitespace`, `toLower`, `toUpper` | `[]` |
 | **Trimming** | `trimStart`, `trimEnd`, `trim` (`ptr R slice U8 -> ptr R slice U8`) | `[/mem/Read R]` |
-| **Checked numeric parsing** | `parseU32`, `parseU64`, `parseI32`, `parseI64`, `parseHexU64`, `parseF64` (`ptr R slice U8 -> U32/U64/I32/I64/F64`) — unwinds `/ctrl/Reject` on empty input, invalid syntax, or overflow | `[/mem/Read R, /ctrl/Reject]` |
-| **Buffer formatting** | `formatInt`, `formatUInt`, `formatHex`, `formatHexUpper`, `formatRadixU64`, `formatRadixU256`, `formatI256`, `formatU256`, `formatF64`, `formatF64Fixed`, `formatF64Exp` (`fun buf: ptr $R slice U8, v: ... -> ptr R slice U8`) — stack-buffer formatting into caller buffer; unwinds `/ctrl/Reject` if `buf` is too small | `[/mem/ReadWrite R, /ctrl/Reject]` |
+| **Checked numeric parsing** | `parseU32`, `parseU64`, `parseI32`, `parseI64`, `parseHexU64`, `parseF64` (`ptr R slice U8 -> U32/U64/I32/I64/F64`): unwinds `/ctrl/Reject` on empty input, invalid syntax, or overflow | `[/mem/Read R, /ctrl/Reject]` |
+| **Buffer formatting** | `formatInt`, `formatUInt`, `formatHex`, `formatHexUpper`, `formatRadixU64`, `formatRadixU256`, `formatI256`, `formatU256`, `formatF64`, `formatF64Fixed`, `formatF64Exp` (`fun buf: ptr $R slice U8, v: ... -> ptr R slice U8`): stack-buffer formatting into caller buffer; unwinds `/ctrl/Reject` if `buf` is too small | `[/mem/ReadWrite R, /ctrl/Reject]` |
 
 ### `/io/*` — Algebraic Byte-Stream Effects (`In` / `Out`) & Value Formatting
 
@@ -3575,10 +3632,10 @@ Defined in `base/fs.tess`:
 
 - **Split ambient capability effects:**
   - `FsRead (R: Region)` (`statRaw`, `openReadRaw`, `readRaw`, `closeReadRaw`,
-    `cwdRaw`, `realpathRaw`, `listDirRaw`) — read-only filesystem capability
+    `cwdRaw`, `realpathRaw`, `listDirRaw`): read-only filesystem capability
     targeting buffer region `R`.
   - `FsWrite (R: Region)` (`openWriteRaw`, `writeRaw`, `closeWriteRaw`,
-    `renameRaw`, `removeRaw`, `mkdirRaw`) — write-only filesystem capability
+    `renameRaw`, `removeRaw`, `mkdirRaw`): write-only filesystem capability
     targeting buffer region `R`.
   - Read and write permissions are strictly separated at the type/effect-row
     level; a function requesting `FsRead R` cannot invoke `FsWrite R` operations
@@ -3600,10 +3657,10 @@ Defined in `base/fs.tess`:
   - Pure path helpers: `pathIsAbsolute`, `pathDirname`, `pathBasename`,
     `pathExtension`, and `pathJoin`.
 - **Handlers:**
-  - `HostFsRead R` / `hostFsRead R` and `HostFsWrite R` / `hostFsWrite R` —
+  - `HostFsRead R` / `hostFsRead R` and `HostFsWrite R` / `hostFsWrite R`:
     backed by handle-based `tess_rt/fs_*` shims (with growable file handle
     tables on both native and Wasmtime).
-  - `MemoryFs R` — in-memory virtual filesystem with `.putFile`, `.deinit`, and
+  - `MemoryFs R`: in-memory virtual filesystem with `.putFile`, `.deinit`, and
     strictly separate `.runRead` and `.runWrite` handlers for deterministic
     testing.
 
@@ -3656,7 +3713,7 @@ Defined in `base/thread.tess` on top of C11 atomics, POSIX/Win32 OS threads, and
 
 Defined in `base/async.tess` on top of one-shot `/ctrl/Cont` effects and OS readiness polling (`poll`/`epoll`/`kqueue`):
 
-- **Colorless `Async` effect:** `FdWait`, `SuspendReason` (`.yield_now`, `.sleep_until`, `.fd_read`, `.fd_write`), `WakeResult` (`.ready`, `.timed_out`, `.cancelled`), `Async` effect (`suspend`), `AsyncEffects`, `yieldNow`, `sleep`, `sleepUntil`, `waitReadable`, `waitWritable`, and composable `withTimeout` (abandons `/ctrl/Cont` on timeout so `defer` and `unwind defer` execute cleanly).
+- **Colorless `Async` effect:** `FdWait`, `SuspendReason` (`.yield_now`, `.sleep_until`, `.fd_read`, `.fd_write`), `WakeResult` (`.ready`, `.timed_out`, `.cancelled`), `Async` effect (`suspend`), `AsyncEffects`, `yieldNow`, `sleep`, `sleepUntil`, `waitReadable`, `waitWritable`, and composable `withTimeout` (abandons `/ctrl/Cont` on timeout so `defer` and `unwind defer` execute in LIFO order).
 - **Executors & structured concurrency:** `blockOn` (zero-allocation single-task event loop preserving caller `Affinity`), `Nursery R` / `nursery` (cancels and wakes sibling tasks on failure, triggering `unwind defer` via continuation abandonment, and joins all children on exit), `race`, `join2`, and `ThreadPool R` (fixed worker pool over `/thread/Channel`).
 - **Non-blocking I/O & readiness polling:** `Pipe` (`.init`, `.deinit`, `.tryRead`, `.tryWrite`, `.readAsync`, `.writeAsync`) and `Poller` / `PollEvent` (`POLL_READ`, `POLL_WRITE`, `POLL_ERROR`).
 
@@ -3676,6 +3733,19 @@ Defined in `base/json.tess`:
   `writeUInt`, and RFC 8259-escaped `writeString` targeting ambient `/io/Out Tag`
   (plus direct `ArrayList` helpers `writeNullBuf`, `writeBoolBuf`, `writeIntBuf`,
   `writeUIntBuf`, and `writeStringBuf`).
+
+### `/markdown/*` — Pure-Tess CommonMark/GFM Renderer
+
+Defined in `base/markdown.tess` (freestanding across native and `wasm32`):
+
+- **Renderer (`render R src opts -> RenderedDoc R`):** Parses CommonMark and
+  GitHub-Flavored Markdown (ATX/Setext headings with deterministic anchor slugs,
+  fenced/indented code blocks with optional fence metadata, GFM tables,
+  blockquotes, ordered/unordered/task lists, inline emphasis/code/links/images,
+  and raw HTML passthrough when enabled) into HTML plus a nested Table of
+  Contents (`RenderedDoc { .html, .toc }`).
+- **Utilities:** `RenderOptions` (`toc_depth`, `external_links_blank`,
+  `allow_raw_html`, `default_noplay`, CSS class hooks) and `appendHtmlEscaped`.
 
 ### `/ext/*` — Extension ABI Manifests, Capability Policies & Hook Chains
 
@@ -3745,26 +3815,26 @@ build API** (`--sandbox` or `.build_sandbox = true` in `package.tess`).
 - **Native DAG Build API (default, core `tess`):**
   - Entrypoint signature:
     `public build = fun b: ptr $R (/build/Builder R) -> () with (/build/NativeBuildEffects R).`
-  - `NativeBuildEffects : Region -> Row` — `[/mem/ReadWrite R, /mem/Alloc R, /fs/FsRead R, /fs/FsWrite R, /process/Process R, /host/Interop, /ctrl/Err]`.
-  - `Builder R` — `.step`, `.addTask`, `.addNamedTask`, `.addAssetPack`, `.dependOn`, `.aliasStep`,
+  - `NativeBuildEffects : Region -> Row`: `[/mem/ReadWrite R, /mem/Alloc R, /fs/FsRead R, /fs/FsWrite R, /process/Process R, /host/Interop, /ctrl/Err]`.
+  - `Builder R`: `.step`, `.addTask`, `.addNamedTask`, `.addAssetPack`, `.dependOn`, `.aliasStep`,
     `.ctx`, `.printSteps`, `.execute` (topological DFS with 3-color cycle
     detection raising `'BuildCycle`).
-  - `BuildCtx R` — `.rootDir`, `.outDir`, `.cacheDir`, `.compiler`, `.stdlibRoot`,
+  - `BuildCtx R`: `.rootDir`, `.outDir`, `.cacheDir`, `.compiler`, `.stdlibRoot`,
     `.stepName`, `.mode`, `.isVerbose`, `.hostOs`, `.hostArch`, `.cppStdLib`,
     `.resolveCc`, `.resolveCxx`, `.resolveAr`, `.option`, `.optionOr`,
     `.optionBool`, `.passthroughCount`, `.passthroughArg`, `.path`, `.outPath`,
     `.log`, `.isStaleOne`, `.writeFileIfChanged`, `.hasTool`, `.tessCmd`,
     `.addStdlibFlag`, `.runChecked`, `.buildCargoRelease`, `.collectFilesWithExt`,
     `.packAssets`.
-- **Sandboxed Wasmtime API (`--sandbox` / `.build_sandbox = true` / legacy 0-arg `build`):**
-  - **`Build`** — capability effect token (alias for `/host/Interop`).
-  - **`BuildEffects : Row`** — `[Build, /ctrl/Unwind /ctrl/Error]`.
+- **Sandboxed Wasmtime API (`--sandbox` / `.build_sandbox = true` / 0-arg `build` compatibility form):**
+  - **`Build`**: capability effect token (alias for `/host/Interop`).
+  - **`BuildEffects : Row`**: `[Build, /ctrl/Unwind /ctrl/Error]`.
 
 | Export | Signature | Effects | Error Tags |
 |---|---|---|---|
 | `log` | `fun msg: ptr $R slice U8 -> ()` | `[/mem/Read R, Build]` | — |
 | `outDir` | `fun -> ptr 'Constant slice U8` | `[Build]` | — |
-| `step` | `fun -> ptr 'Constant slice U8` | `[Build]` | — (`"default"` unless `tess build <step>`) |
+| `step` | `fun -> ptr 'Constant slice U8` | `[Build]` | none (`"default"` unless `tess build <step>`) |
 | `readInput` | `fun rel_path: ptr $R slice U8 -> ptr 'Constant slice U8` | `[/mem/Read R, ...BuildEffects]` | `'PermissionDenied` (escapes project root), `'IoError` |
 | `writeArtifact` | `fun (rel_path: ptr R1 slice U8, data: ptr R2 slice U8) -> ()` | `[/mem/Read R1, /mem/Read R2, ...BuildEffects]` | `'PermissionDenied` (escapes `out_dir`), `'IoError` |
 | `compileWasm` | `fun (entry_rel: ptr R1 slice U8, out_rel: ptr R2 slice U8) -> ()` | `[/mem/Read R1, /mem/Read R2, ...BuildEffects]` | `'PermissionDenied` (escapes root/`out_dir`), `'BuildError` |
@@ -3810,10 +3880,10 @@ Final `.wasm` Binary                    Final `.spv` Binary                     
   and C dumps directly readable and predictable for debugging.
 - **Zero external dependencies in the core backend:** The MIR optimizer and all
   four codegen backends (`wasm32`, `spirv`, `native` SSA + `mica/`, and `c`) are
-  100% pure Tess and compile cleanly to freestanding `wasm32` for the browser
+  100% pure Tess and compile to freestanding `wasm32` for the browser
   Playground (`tess.wasm`, zero imports) and zero-dependency `tess-min` CLI
-  builds—no external C compiler backend, assembler, or vendored C codegen
-  library is required.
+  builds, with no external C compiler backend, assembler, or vendored C codegen
+  library required.
 - **Exact `SafetyMode` preservation:** Every optimization pass and backend
   preserves `.safe` traps (overflow, div-by-zero, null/alignment checks, `0xAA`
   poison bool/optional checks) and `Reject` / `Unwind` exceptions identically to
@@ -3905,7 +3975,7 @@ Dead code elimination operates at two scopes:
   3. Runs a backward liveness worklist from reachable region results and
      non-removable instructions, then compacts via `util.compactBody`.
   4. Iterated to fixpoint (up to 4 iterations) so cascading dead locals (e.g. a
-     devirtualized closure local) are eliminated cleanly.
+     devirtualized closure local) are eliminated.
 - **Module-level (`dce.runModule`):**
   - BFS reachability from roots (`entry_func`, `visibility == .public`,
     `visibility == .test_vis`, and `ConstValue.func_ref`) across `call_direct`,
@@ -3986,7 +4056,7 @@ Enabled at `--mir-opt=full`:
       suppression and a stack-frame guard for recursive callers.
   - **Direct immutable parameter substitution:** Immutable callee parameters
     (never written by `local_set` or bound by catch/resume labels) substitute
-    directly with the caller's resolved argument `InstId`—exposing `slot_addr`,
+    directly with the caller's resolved argument `InstId`, exposing `slot_addr`,
     constants, and closures directly to `sroa`, `mem_opt`, `const_fold`, and
     second-order `devirtualizeFn` without creating `MirLocal` copies.
   - **Blockless splicing:** Callees with zero `.ret` instructions or a single
@@ -4036,7 +4106,7 @@ post-vectorization local cleanup:
   `Position { x: F32, y: F32 }`, `Health { current: I32 }`) into 128-bit `vec 4`
   SIMD main loops plus a scalar tail epilogue for `trip_count % 4`. Because
   Pass 9 (`interval`) eliminates statically proven slice bounds and induction
-  counter traps, guarded disjoint-region loops vectorize cleanly in
+  counter traps, guarded disjoint-region loops vectorize directly in
   `release-safe` (`.safe`) mode without requiring `.unchecked`.
 - **Supported loop bodies:**
   - Lane-uniform elementwise arithmetic, bitwise, `min`/`max`, and unary
@@ -4059,10 +4129,10 @@ divergence across duplicate monomorphizations) and before final module-level DCE
   effect rows, and sorts surviving tags canonically. This also lets Wasm EH
   elide unnecessary `try_table` frame guards on non-throwing functions.
 - **Co-inductive `MirType` canonicalization:** Runs partition refinement
-  (bisimulation) over `MirTypeTable` to merge structurally equivalent types—in
-  particular recursive placeholder types (`newtype` structs with `Self` methods
-  monomorphized across default-memory regions such as `'Shared`, `'Constant`,
-  and `'Frame#*`, plus nominal integer wrappers like `IdU32`/`InternId`)—while
+  (bisimulation) over `MirTypeTable` to merge structurally equivalent types (in
+  particular recursive placeholder types such as `newtype` structs with `Self` methods
+  monomorphized across default-memory regions `'Shared`, `'Constant`,
+  and `'Frame#*`, plus nominal integer wrappers like `IdU32`/`InternId`), while
   preserving distinct `debug_name`s on nominal structs, enums, and unions for
   ABI manifests and SPIR-V debug info.
 - **Co-inductive identical function merging (ICF):** Runs partition refinement
@@ -4072,7 +4142,7 @@ divergence across duplicate monomorphizations) and before final module-level DCE
   referenced `FuncId`s (`call_direct`, `func_ref`, `make_closure`, `cont_new`,
   and constant `.func_ref`/`.aggregate` values). Conservative `throws` metadata
   from merged duplicates is unioned onto the canonical representative. Handles
-  mutually recursive SCC cycles cleanly, pins `public`/`test`/entry/external/GPU
+  mutually recursive SCC cycles, pins `public`/`test`/entry/external/GPU
   roots, rewrites private duplicate references to the canonical representative,
   and relies on `dce` to reclaim the unreachable duplicates.
 - **Read-only data deduplication:** `MirModule.addData` interns read-only
@@ -4110,7 +4180,7 @@ hybrid abstract interpreter over structured MIR regions:
   variables (`add_trap`/`sub_trap` constant steps), seeds candidate loop-entry
   bounds and inductive relational invariants (`i <= sl.len`), and dry-runs the
   loop body (up to 2 rounds, snapshotting enclosing `block` accumulators) to
-  verify backedge preservation before committing any rewrites—falling back to
+  verify backedge preservation before committing any rewrites, falling back to
   conservative type-bound widening whenever a backedge fails preservation.
 - **Verified rewrites:**
   - Rewrites statically proved integer comparisons to `.const_bool`, letting
@@ -4381,9 +4451,9 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
   (`OpDecorate` / `OpMemberDecorate`), deduplicated types/constants/globals,
   and function definitions.
 - **Structural type & constant interner:**
-  - Lowers MIR types under three layout modes—`.value` (SSA / `Function`-local),
-    `.member` (nested inside an interface block), and `.block` (outermost
-    interface block)—automatically emitting `Block`, `Offset`, and `ArrayStride`
+  - Lowers MIR types under three layout modes (`.value` for SSA / `Function`-local,
+    `.member` for nested inside an interface block, and `.block` for an outermost
+    interface block), automatically emitting `Block`, `Offset`, and `ArrayStride`
     decorations on interface/buffer structs and arrays.
   - Wraps non-struct `Uniform`, `StorageBuffer`, and `PushConstant` globals
     (such as bare `buffer (vec 4 F32)`) in a synthetic 1-member
@@ -4507,12 +4577,12 @@ compiled in-process via `granite/` + `mica/` into cached `tess_rt_<hash>.o` /
   `--emit=staticlib` requires neither `cc` nor `ar`.
 
 `EmitOptions`:
-- `emit_main_wrapper: Bool = false` — emits the native SSA `main(argc, argv)`
+- `emit_main_wrapper: Bool = false`: emits the native SSA `main(argc, argv)`
   entry wrapper directly into the object file.
-- `emit_test_runner_main: Bool = false` — emits the native SSA `main` test
+- `emit_test_runner_main: Bool = false`: emits the native SSA `main` test
   dispatcher used by `tess test --target=native` directly into the object file.
-- `emit_tess_rt: Bool = true` — links/archives the pure-Tess native runtime.
-- `emit_static_asserts: Bool = true` — reserved for C11 backend parity.
+- `emit_tess_rt: Bool = true`: links/archives the pure-Tess native runtime.
+- `emit_static_asserts: Bool = true`: reserved for C11 backend parity.
 
 #### Type & Aggregate Lowering, SysV AMD64, Win64 & AAPCS64 ABI
 
@@ -4643,16 +4713,16 @@ functions are desired). Compiles any closed, verified Runtime MIR module for
 deterministic, warning-free C11 source.
 
 `CEmitOptions`:
-- `emit_main_wrapper: Bool = false` — emits a C
+- `emit_main_wrapper: Bool = false`: emits a C
   `int main(int argc, char** argv)` wrapper that captures CLI arguments, calls
   idempotent `tess_init_globals()`, and invokes the module's entry function
   (`mod.entry_func` or `main`).
-- `emit_tess_rt: Bool = true` — conditionally emits native C implementations for
+- `emit_tess_rt: Bool = true`: conditionally emits native C implementations for
   referenced `"tess_rt"` and `"env"/"console_log"` imports.
-- `emit_static_asserts: Bool = true` — emits C11 `_Static_assert` checks
+- `emit_static_asserts: Bool = true`: emits C11 `_Static_assert` checks
   validating `sizeof`/`_Alignof` on every generated typedef (enabled in `debug`
   and `release-safe`, disabled in `release-fast`).
-- `c_headers` — extra C headers to `#include` at the top of the generated `.c`
+- `c_headers`: extra C headers to `#include` at the top of the generated `.c`
   file (supplied via `--c-header`).
 
 #### Type Layout, `_Static_assert` & Disjoint-Region `restrict`
@@ -4858,7 +4928,7 @@ Wasm feature flags enabled (`--enable-multimemory`,
     `--wasm-opt`, or warns and emits unoptimized Wasm when auto-enabled by a
     release build mode.
   - If Binaryen rejects a module, the driver logs a concise one-line warning and
-    falls back cleanly to the MIR+emitter-optimized Wasm binary.
+    falls back to the MIR+emitter-optimized Wasm binary.
 
 ### SPIRV-Tools `spirv-opt` & `spirv-val` Post-Pass
 
@@ -4877,7 +4947,7 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
     `--spirv-opt`, or warns and emits unoptimized SPIR-V when auto-enabled by a
     release build mode.
   - If `spirv-opt` reports an error, the driver logs a concise one-line warning
-    and falls back cleanly to the MIR-optimized SPIR-V binary.
+    and falls back to the MIR-optimized SPIR-V binary.
 
 ### Build Mode & Playground Matrix
 
@@ -4943,14 +5013,14 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
 The `tess` driver is a **lightweight, project-aware toolchain** built around
 four principles:
 
-1. **Zero-config single-file ergonomics:** Running `tess run hello.tess`,
+1. **Zero-config single-file workflow:** Running `tess run hello.tess`,
    `tess build hello.tess`, or `tess check hello.tess` works immediately on any
    standalone `.tess` file (or `-` for stdin) without requiring a manifest or
    project scaffolding.
 2. **Project-aware when a `package.tess` exists:** Inside a directory tree
    containing `package.tess`, commands automatically discover the package root,
    source tree (`src/`), entry point (`src/main.tess`), local dependencies
-   (`/<pkg>/...`), and build defaults — and share that exact view with
+   (`/<pkg>/...`), and build defaults, sharing that exact view with
    `tess lsp`.
 3. **Self-contained, single-binary release:** The shipped release `tess` binary
    (packaged via `tess build dist` / `tess build release` and installed by
@@ -5036,16 +5106,16 @@ In **single-file mode** (no `package.tess` found):
 #### Hybrid Evaluation Model
 
 Because `tess lsp` and core zero-dependency `tess` (`package.tess`) operate in
-pure Tess without Wasmtime, project configuration cleanly separates declarative
+pure Tess without Wasmtime, project configuration separates declarative
 metadata from effectful build logic across two tiers:
 
-1. **Tier 1 — Declarative Manifest (`package.tess`, NbE):** `package.tess` is a
+1. **Tier 1: Declarative Manifest (`package.tess`, NbE).** `package.tess` is a
    bare structural table expression `{ ... }` evaluated purely at compile time
    by the compiler's NbE engine. This guarantees that `tess lsp`, `tess check`,
    `tess fmt`, and core zero-dependency `tess` builds can resolve package name,
    source root, entry file, targets, defaults, and dependency paths
    instantaneously without Wasmtime.
-2. **Tier 2 — Optional Build Script (`.build = "build.tess"` or `"build/main.tess"`):**
+2. **Tier 2: Optional Build Script (`.build = "build.tess"` or `"build/main.tess"`).**
    When custom build logic is needed, `package.tess` links out to a separate
    Tess build script (optionally inside a `build/` sub-package with its own
    `build/package.tess` for `~/...` helper modules). By default, core
@@ -5054,9 +5124,9 @@ metadata from effectful build logic across two tiers:
    bootstraps), caches the runner binary in `.tess-cache/build/v1-<sha256>.bin`,
    and runs `public build = fun b: ptr $R (/build/Builder R) -> ()` with structured
    `-Dkey=val` options and step selection (`tess build [step]`, `--list-steps`).
-   Passing `--sandbox` or setting `.build_sandbox = true` (or using a legacy
-   0-arg `public build = fun -> () with /build/BuildEffects`) dispatches to
-   the Wasmtime-sandboxed runner in production `tess`.
+   Passing `--sandbox` or setting `.build_sandbox = true` (or using the
+   0-arg `public build = fun -> () with /build/BuildEffects` compatibility form)
+   dispatches to the Wasmtime-sandboxed runner in production `tess`.
 
 #### Declarative `package.tess` Schema
 
@@ -5281,41 +5351,41 @@ SSA** backend by default or **C11** via `--backend=c`).
   - `--wasm-opt[=<level>]` (`none`, `O1`, `O2`, `O3`, `Os`, `Oz`) /
     `--no-wasm-opt`
   - `--spirv-opt[=<level>]` (`none`, `O`, `Os`) / `--no-spirv-opt`
-  - `--validate` — validate emitted Wasm in-process via `wasmparser` (or SPIR-V
+  - `--validate`: validate emitted Wasm in-process via `wasmparser` (or SPIR-V
     via `spirv-val`)
-  - `--emit-abi[=<path>]` — also write a Schema v2 `.tess-abi.json` ABI manifest
+  - `--emit-abi[=<path>]`: also write a Schema v2 `.tess-abi.json` ABI manifest
     alongside the output (note: `.wasm` outputs also embed the minified Schema v2
     manifest in a `tess.abi` custom section by default)
-  - `--emit-spv-manifest[=<path>]` / `--no-spv-manifest` — write or suppress the
+  - `--emit-spv-manifest[=<path>]` / `--no-spv-manifest`: write or suppress the
     `.tess-spv.json` SPIR-V reflection manifest
-  - `--emit <kind>` — select native artifact kind: `exe` (default), `staticlib`, or `sharedlib`
-  - `--emit-header[=<path>]` — emit a standalone C11/C++17 header (`.h`) declaring all `external "c"` functions, globals, and transitively reachable types (`-std=c11 -Wpedantic` and `-std=c++17` clean):
+  - `--emit <kind>`: select native artifact kind: `exe` (default), `staticlib`, or `sharedlib`
+  - `--emit-header[=<path>]`: emit a standalone C11/C++17 header (`.h`) declaring all `external "c"` functions, globals, and transitively reachable types (`-std=c11 -Wpedantic` and `-std=c++17` clean):
     - `Bool` maps to `bool`; integers to `intN_t`/`uintN_t`; floats to `float`/`double`.
     - `ptr R Opaque` maps to `void*`, while nominal `newtype Opaque` types (e.g., `public Foo = newtype Opaque`) emit forward-declared opaque handles (`typedef struct Foo Foo;` -> `Foo*`).
     - Typed pointers and buffers (`ptr R T`, `ptr R buffer T`, nullable `opt ptr ...`) emit `T*`; NUL-terminated byte buffers (`buffer [/attr/sentinel 0] U8`, `/c/CStr`, `/c/ConstCStr`, `/c/NonNullConstCStr`) emit `char*` / `const char*`.
     - Capability-driven `const`: pointers in `'Constant` always emit `const T*`, and pointer parameters in region `R` of an `external "c"` function that declares `/mem/Read R` without `/mem/Write R` / `/mem/Alloc R` / `/mem/End R` emit `const T*`.
     - Named enums with `/attr/backing B` emit ABI-exact fixed-width typedefs (`typedef <C(B)> Name;`) paired with `SCREAMING_SNAKE_CASE` constants (`enum { NAME_VARIANT = ... };`, or `#define` for values outside `int32_t`).
     - Named structs, untagged unions, and `newtype` function pointers emit idiomatic named `typedef struct`/`typedef union`/callback declarations with real field/parameter names (sanitizing C/C++ keywords) and preceding `;;;` doc comments.
-  - `--emit-ssa[=<path>]` — keep the printed Native SSA IR file (`.ssa`) on
+  - `--emit-ssa[=<path>]`: keep the printed Native SSA IR file (`.ssa`) on
     native builds (or write it to `<path>`)
-  - `--emit-rt-c[=<path>]` — keep the companion C11 runtime file (`.rt.c`) on
+  - `--emit-rt-c[=<path>]`: keep the companion C11 runtime file (`.rt.c`) on
     native SSA builds (or write it to `<path>`)
-  - `--emit-c[=<path>]` — keep the intermediate generated `.c` file on native
+  - `--emit-c[=<path>]`: keep the intermediate generated `.c` file on native
     builds (or write it to `<path>`); automatically selects the C11 backend when
     `--backend` is not explicitly passed
-  - `--c-header <header>` — `#include <header>` at the top of generated C11
+  - `--c-header <header>`: `#include <header>` at the top of generated C11
     (repeatable; used with `--backend=c`)
-  - `-I`, `--include-dir <dir>` — add C header search path passed to
+  - `-I`, `--include-dir <dir>`: add C header search path passed to
     `${CC:-cc}` (repeatable)
-  - `-L`, `--lib-dir <dir>` — add native library search path (repeatable)
-  - `-l`, `--link-lib <lib>` — link against native library `<lib>` (repeatable)
-  - `--target-name <name>` — select a named target from `package.tess` `.targets` (bypasses `.build` script)
-  - `-D<key>[=<val>]` / `--set <key>[=<val>]` — pass build-script option to `build.tess` (repeatable)
-  - `--list-steps` — list named steps registered by `build.tess`
-  - `--sandbox` — force Wasmtime-sandboxed execution for `build.tess` (requires full `tess`)
-  - `--no-build-script` — ignore `.build` in `package.tess` and compile directly
-  - `--atomic` — write outputs via sibling temp file + atomic `rename` (emitting companion `.tess-abi.json`/`.tess-spv.json` before renaming)
-  - `-w`, `--watch` — rebuild on source changes
+  - `-L`, `--lib-dir <dir>`: add native library search path (repeatable)
+  - `-l`, `--link-lib <lib>`: link against native library `<lib>` (repeatable)
+  - `--target-name <name>`: select a named target from `package.tess` `.targets` (bypasses `.build` script)
+  - `-D<key>[=<val>]` / `--set <key>[=<val>]`: pass build-script option to `build.tess` (repeatable)
+  - `--list-steps`: list named steps registered by `build.tess`
+  - `--sandbox`: force Wasmtime-sandboxed execution for `build.tess` (requires full `tess`)
+  - `--no-build-script`: ignore `.build` in `package.tess` and compile directly
+  - `--atomic`: write outputs via sibling temp file + atomic `rename` (emitting companion `.tess-abi.json`/`.tess-spv.json` before renaming)
+  - `-w`, `--watch`: rebuild on source changes
 
 #### `tess run`
 
@@ -5338,8 +5408,8 @@ offset `0` for direct Unix script execution):
   minimal zero-dependency `tess-min` builds with no Wasmtime dependency).
 
 - **Additional options:**
-  - `--entry <name>` — exported function to invoke (default: `main`)
-  - `--set-global NAME=VAL` — set an exported `shared` global before invoking
+  - `--entry <name>`: exported function to invoke (default: `main`)
+  - `--set-global NAME=VAL`: set an exported `shared` global before invoking
     entry (repeatable)
   - `--stack-size <bytes>`, `--extra-heap-pages <n>`, `--validate`
   - Native C FFI flags: `--c-header <header>`, `-I`/`--include-dir <dir>`,
@@ -5350,11 +5420,11 @@ offset `0` for direct Unix script execution):
     - `--allow-write[=<path,...>]`
     - `--allow-env[=<var,...>]`
     - `--allow-all`
-  - `-w`, `--watch` — recompile and re-run on source changes
+  - `-w`, `--watch`: recompile and re-run on source changes
 - **Arguments after `--`:**
   - If the entry function takes scalar parameters (on `wasm32`), positional
     arguments after `--` are parsed and marshaled directly to the entry
-    function's parameters (preserving existing script ergonomics).
+    function's parameters (preserving script invocation).
   - All arguments after `--` are exposed to the program via `tess_rt/args_count`
     and `tess_rt/args_get` on both Wasm32 and native targets.
 - **Return value & exit status:**
@@ -5376,9 +5446,9 @@ Parses, elaborates, lowers to MIR, and verifies a file or project without
 emitting `.wasm` bytes.
 
 - **Additional options:**
-  - `--frontend-only` — stop after elaboration/typechecking (skip MIR lowering
+  - `--frontend-only`: stop after elaboration/typechecking (skip MIR lowering
     and verification)
-  - `-w`, `--watch` — re-check on source changes
+  - `-w`, `--watch`: re-check on source changes
 
 #### `tess test`
 
@@ -5390,24 +5460,24 @@ Discovers and runs `test`-visibility declarations (see
 [Testing Model (`test` Visibility & `tess test`)](#testing-model-test-visibility--tess-test)).
 
 - **Additional options:**
-  - `--target <name>` — target architecture (`native` default, or
+  - `--target <name>`: target architecture (`native` default, or
     `wasm32`/`x86_64`/`aarch64`; `wasm32` requires a full `tess` build with
     Wasmtime)
-  - `--backend <name>` — native codegen backend for native tests (`native`
+  - `--backend <name>`: native codegen backend for native tests (`native`
     default, or `c`)
-  - `--filter <substr>` — run only tests whose qualified name contains
+  - `--filter <substr>`: run only tests whose qualified name contains
     `<substr>` (repeatable; logical OR)
-  - `--list` — list discovered test names without executing them
-  - `--fail-fast` — stop after the first failing test
-  - `--jobs <n>`, `-j <n>` — max concurrent test workers (default: CPU count;
+  - `--list`: list discovered test names without executing them
+  - `--fail-fast`: stop after the first failing test
+  - `--jobs <n>`, `-j <n>`: max concurrent test workers (default: CPU count;
     `1` for serial)
-  - `--no-capture` — stream test stdout/stderr live instead of capturing and
+  - `--no-capture`: stream test stdout/stderr live instead of capturing and
     displaying only on failure
   - Native C FFI flags: `--c-header <header>`, `-I`/`--include-dir <dir>`,
     `-L`/`--lib-dir <dir>`, `-l`/`--link-lib <lib>`
   - Capability flags (`--allow-read`, `--allow-write`, `--allow-env`,
     `--allow-run`, `--allow-all`)
-  - `-w`, `--watch` — re-run tests on source changes
+  - `-w`, `--watch`: re-run tests on source changes
 
 #### `tess dump`
 
@@ -5424,12 +5494,12 @@ Dumps an intermediate compiler representation to stdout or `-o <path>`.
   - `spv` defaults to `--target=spirv32`, and `c` / `ssa` default to
     `--target=native` when `--target` is not explicitly specified.
 - **Additional options:**
-  - `-o, --output <path>` — write dump to file (`-` for stdout)
-  - `--show-trivia` — include whitespace/comments in `tokens`
-  - `--show-origin` — include byte-range origins in `tokens` / `cst` / `ast`
+  - `-o, --output <path>`: write dump to file (`-` for stdout)
+  - `--show-trivia`: include whitespace/comments in `tokens`
+  - `--show-origin`: include byte-range origins in `tokens` / `cst` / `ast`
   - `--stack-size <bytes>`, `--extra-heap-pages <n>`, `--export-tags` /
     `--no-export-tags` (for `wat`)
-  - `--c-header <header>` — `#include <header>` in dumped C11 (for `c`,
+  - `--c-header <header>`: `#include <header>` in dumped C11 (for `c`,
     repeatable)
 
 #### `tess fmt`
@@ -5442,11 +5512,11 @@ Formats Tess source files using the lossless CST formatter (see
 [Formatter (`tess fmt`)](#formatter-tess-fmt)).
 
 - **Additional options:**
-  - `--check` — exit `0` if already formatted, `1` if any file would change
+  - `--check`: exit `0` if already formatted, `1` if any file would change
     (prints diffs/filenames)
-  - `--stdout` — print formatted output to stdout instead of modifying files in
+  - `--stdout`: print formatted output to stdout instead of modifying files in
     place
-  - `--stdin` (or `-`) — read source from stdin and write formatted output to
+  - `--stdin` (or `-`): read source from stdin and write formatted output to
     stdout
 
 #### `tess lint`
@@ -5460,18 +5530,18 @@ directories, or the current `package.tess` project without compiling codegen
 artifacts (`tess check` and `tess build` remain compiler-only).
 
 - **Rule groups (`--list-rules` prints the full catalog):**
-  - `style` — idiomatic Tess style (`redundant_parens`, `redundant_fun_unit`,
+  - `style`: idiomatic Tess style (`redundant_parens`, `redundant_fun_unit`,
     `redundant_trailing_dot_fun`, `prefer_unless`, `prefer_guard_clause`,
     `negated_equality`, `bool_comparison`, `collapsible_when`,
     `prefer_str_shorthand`, `unused_import`, `unused_binding`, `unused_param`)
-  - `correctness` — likely bugs and dead code (`self_comparison`,
+  - `correctness`: likely bugs and dead code (`self_comparison`,
     `self_assignment`, `duplicate_branch`, `constant_condition`,
     `unreachable_code`, `unnecessary_local`, `empty_catch`,
     `unknown_lint_directive`)
-  - `hygiene` — effect and region hygiene (`redundant_read_write`,
+  - `hygiene`: effect and region hygiene (`redundant_read_write`,
     `redundant_unwind_error`, `broad_read_write`, `unused_effect`,
     `unused_region_label`, `redundant_unsafe_erase`)
-  - `perf` — performance anti-patterns (`loop_local_alloc`,
+  - `perf`: performance anti-patterns (`loop_local_alloc`,
     `redundant_slice_range`, `large_value_param`, `redundant_numeric_cast`)
 - **Severity & configuration precedence (lowest to highest):**
   1. Built-in rule defaults (`allow`, `info`, `warn`, `deny`).
@@ -5479,27 +5549,27 @@ artifacts (`tess check` and `tess build` remain compiler-only).
   3. CLI flags (`-A`/`--allow`, `--info`, `-W`/`--warn`, `-D`/`--deny` applied
      left-to-right; `-Werror` promotes warnings to errors).
   4. In-file comment directives:
-     - `;;! tess-lint: allow|info|warn|deny(rule_or_group, ...)` — file-level
+     - `;;! tess-lint: allow|info|warn|deny(rule_or_group, ...)`: file-level
        directive placed in the leading header block before the first
        non-comment token.
-     - `;; tess-lint: allow|info|warn|deny(rule_or_group, ...)` — applies to the
+     - `;; tess-lint: allow|info|warn|deny(rule_or_group, ...)`: applies to the
        same line (trailing comment) or the immediately following top-level item,
        statement, or indented block.
 - **Additional options:**
-  - `-A`, `--allow <rule|group>` — silence a rule or group (`all`, `style`,
+  - `-A`, `--allow <rule|group>`: silence a rule or group (`all`, `style`,
     `correctness`, `hygiene`, `perf`)
-  - `--info <rule|group>` — set level to `info`
-  - `-W`, `--warn <rule|group>` — set level to `warn`
-  - `-D`, `--deny <rule|group>` — set level to `deny` (causes non-zero exit)
-  - `-Werror` — promote all active warnings to errors
-  - `--fix` — apply safe, non-overlapping auto-fixes in place (validates
+  - `--info <rule|group>`: set level to `info`
+  - `-W`, `--warn <rule|group>`: set level to `warn`
+  - `-D`, `--deny <rule|group>`: set level to `deny` (causes non-zero exit)
+  - `-Werror`: promote all active warnings to errors
+  - `--fix`: apply safe, non-overlapping auto-fixes in place (validates
     re-parse before writing)
-  - `--fix-dry-run` — preview auto-fixes without modifying files on disk
-  - `--list-rules` — print every rule's name, group, default level, fix
+  - `--fix-dry-run`: preview auto-fixes without modifying files on disk
+  - `--list-rules`: print every rule's name, group, default level, fix
     availability, and summary, then exit `0`
-  - `--error-format=human|short|json` — diagnostic output format (renders named
+  - `--error-format=human|short|json`: diagnostic output format (renders named
     rule codes such as `warning[unused_binding]`)
-  - `-w`, `--watch` — re-run `tess lint` on file changes (equivalent to
+  - `-w`, `--watch`: re-run `tess lint` on file changes (equivalent to
     `tess watch lint`)
   - `--manifest <path>`, `--no-manifest`, `--stdlib-root <dir>`, `--base-root <dir>`,
     `--target <name>`
@@ -5521,11 +5591,51 @@ loadable on `x86_64`, `aarch64`, and `wasm32` via `/asset/PackView.open`.
   `/refl/layoutHash` and alignment metadata; other files are stored as `.raw_bytes`
   entries.
 - **Options:**
-  - `-o`, `--output <file.tesspack>` — output bundle path (required)
-  - `--root <dir>` — virtual path root for relative input paths
-  - `--manifest <path>` — explicit `package.tess` for resolving `~/` and
+  - `-o`, `--output <file.tesspack>`: output bundle path (required)
+  - `--root <dir>`: virtual path root for relative input paths
+  - `--manifest <path>`: explicit `package.tess` for resolving `~/` and
     `/<dep>/` schema imports inside data files
-  - `--stdlib-root <dir>` — override standard library root
+  - `--base-root <dir>` / `--stdlib-root <dir>`: override base library root
+
+#### `tess pkg`
+
+```text
+tess pkg <fetch|update|vendor|hash|tree|verify> [options]
+```
+
+Manages hash-pinned `.git` and `.url` package dependencies declared in
+`package.tess`, canonical SHA-256 tree hashes in `package.lock.tess`, the local
+cache (`~/.tess/pkg/`), and vendored source exports (`./vendor/`):
+
+- `fetch`: download missing remote dependencies and verify lockfile hashes.
+- `update [dep]`: refresh unlocked or floating remote dependencies and update
+  `package.lock.tess`.
+- `vendor [dir]`: copy resolved dependencies into `./vendor/` (or `dir`) for
+  offline or air-gapped builds (`--offline`, `--vendor-dir <dir>`).
+- `hash <url|path>`: compute the canonical SHA-256 tree hash of a directory,
+  git ref (`--rev`, `--tag`, `--branch`, `--subdir`), or archive.
+- `tree` (alias `list`): print the resolved dependency DAG.
+- `verify`: verify every cached/vendored dependency matches `package.lock.tess`.
+
+#### `tess debug`
+
+```text
+tess debug [bin|file.tess] [options] [-- args...]
+```
+
+Alias: `tess dbg`. Tess-aware native debugger consuming embedded `.tess_trace`
+(`TTRC` v1) and `.tess_dbg` (`TDBG` v1) sections alongside DWARF v4 / CodeView
+debug info:
+
+- **Interactive CLI/REPL (Linux `ptrace`, `x86_64` & `aarch64`):** Source-level
+  breakpoints, stepping (`step`/`next`/`finish`), backtraces across
+  continuation boundaries, virtual threads for `/ctrl/Cont` continuations,
+  `Effect Handlers` and `Capability Regions` inspection, and on-demand `/mica/*`
+  disassembly.
+- **`--inspect <bin>`:** Offline inspection of `.tess_trace`, `.tess_dbg`,
+  function ranges, and machine-code disassembly without launching a target.
+- **`--dap`:** Debug Adapter Protocol server over stdio for editor integration
+  (used by `vscode-tess`).
 
 #### `tess repl`
 
@@ -5538,9 +5648,9 @@ pure-Tess terminal line editor (see
 [Interactive REPL (`tess repl`)](#interactive-repl-tess-repl)).
 
 - **Additional options:**
-  - `--load <file.tess>` — preload a file into the initial REPL session
+  - `--load <file.tess>`: preload a file into the initial REPL session
     (repeatable)
-  - `--no-history` — do not read or write the REPL history file
+  - `--no-history`: do not read or write the REPL history file
   - Shared compilation/package/capability flags
 
 #### `tess watch`
@@ -5568,21 +5678,21 @@ ASTs, struct/union fields, `newtype` methods, `interface` members, and `effect`
 operations).
 
 - **Input modes:**
-  - `--base` (alias `--stdlib`) — documents the Lexical Prelude, built-in compiler
+  - `--base` (alias `--stdlib`): documents the Lexical Prelude, built-in compiler
     namespaces (`/instr`, `/refl`, `/attr`, `/comptime`, `/unsafe`), and every base
     library module under `--stdlib-root`, writing `index.md`, `prelude.md`,
     `<module>.md`, and `doc-index.json`.
-  - Explicit `<file.tess>` — writes Markdown to stdout by default, or to `-o <file|dir>`.
-  - Project / directory paths (or omitted path with `package.tess`) — walks the
+  - Explicit `<file.tess>`: writes Markdown to stdout by default, or to `-o <file|dir>`.
+  - Project / directory paths (or omitted path with `package.tess`): walks the
     package's `.tess` modules and writes `index.md`, per-module `.md` pages, and
     `doc-index.json` into `-o <dir>` (default: `docs/`).
 - **Visibility, indexing & formatting options:**
   - By default documents `public` items only (`test` items are never documented).
-  - `--include-protected` — also include `protected` items.
-  - `--include-private` — also include `private` (and `protected`) items.
-  - `--title <name>` — override the generated index title.
-  - `--no-index` — suppress emitting `doc-index.json` in directory mode.
-  - `--index-base-url <url>` — record a base URL prefix in `doc-index.json` for
+  - `--include-protected`: also include `protected` items.
+  - `--include-private`: also include `private` (and `protected`) items.
+  - `--title <name>`: override the generated index title.
+  - `--no-index`: suppress emitting `doc-index.json` in directory mode.
+  - `--index-base-url <url>`: record a base URL prefix in `doc-index.json` for
     linking search results to hosted documentation pages.
 
 #### `tess search`
@@ -5645,24 +5755,24 @@ Generates typed foreign bindings in either direction:
   `with [/host/Interop]`.
 
 - **Options:**
-  - `--lang <lang>` — target language: `zig` (default), `ts`, `c`, `rust`, or
+  - `--lang <lang>`: target language: `zig` (default), `ts`, `c`, `rust`, or
     `tess`
-  - `-o`, `--output <path>` — write generated bindings to file (default: stdout)
-  - `--target <name>` — target ABI/predefined macros (`x86_64-linux`,
+  - `-o`, `--output <path>`: write generated bindings to file (default: stdout)
+  - `--target <name>`: target ABI/predefined macros (`x86_64-linux`,
     `x86_64-windows`, `aarch64`, `wasm32`, etc.) for C header bindgen
-  - `-I`, `--include-dir <dir>` — C header include directory for `--lang=tess`
+  - `-I`, `--include-dir <dir>`: C header include directory for `--lang=tess`
     (repeatable)
-  - `-D<NAME>[=<VAL>]` — preprocessor macro definition for C header bindgen
+  - `-D<NAME>[=<VAL>]`: preprocessor macro definition for C header bindgen
     (repeatable)
-  - `--prefix <pfx>` — keep only C symbols starting with `<pfx>` for
+  - `--prefix <pfx>`: keep only C symbols starting with `<pfx>` for
     `--lang=tess` (repeatable)
-  - `--types-import <mod>` — shared Tess types module import for
+  - `--types-import <mod>`: shared Tess types module import for
     `bindgen --lang=tess`
-  - `--c-ptr-mode <optional|nonnull>` — C pointer nullability for
+  - `--c-ptr-mode <optional|nonnull>`: C pointer nullability for
     `bindgen --lang=tess` (default: `optional`)
-  - `--c-string-mode <optional|nonnull>` — C string nullability for
+  - `--c-string-mode <optional|nonnull>`: C string nullability for
     `bindgen --lang=tess` (default: `optional`)
-  - `--config <file.tess|file.json>` — declarative Tess table (`.bindgen.tess`, evaluated via Tier-1 NbE) or legacy JSON bind-and-patch overrides for C-header bindgen
+  - `--config <file.tess|file.json>`: declarative Tess table (`.bindgen.tess`, evaluated via Tier-1 NbE) or JSON bind-and-patch overrides for C-header bindgen
 
 #### `tess lsp`
 
@@ -5673,8 +5783,8 @@ tess lsp [--stdio] [options]
 Starts the Tess Language Server Protocol (LSP 3.17) server over stdio
 (`tess lsp -h`/`--help` writes usage to `stderr` so stdout stays clean for
 JSON-RPC). Automatically discovers `package.tess` in the client's workspace
-root(s) (and probes `<exe_dir>/../std` and `<exe_dir>/../../std` when no local
-`std/` exists) so module resolution (`~/`, `/<pkg>/...`), `protected`
+root(s) (and probes `<exe_dir>/../base` and `<exe_dir>/../../base` when no local
+`base/` exists) so module resolution (`~/`, `/<pkg>/...`), `protected`
 visibility, and safety mode match the CLI driver exactly.
 
 #### `tess version` & `tess help`
@@ -5807,7 +5917,7 @@ The embedded runtime provides the canonical host implementation for
 | `tess_rt/argv0` | `(out_len_ptr: i32) -> (i32)` | Implemented | Writes `argv[0]` length to `out_len_ptr`, returns pointer (`0` if unavailable) |
 | `tess_rt/host_os` | `() -> (i32)` | Implemented | Host OS code (`1`=Linux, `2`=macOS, `3`=Windows, `0`=unknown) |
 | `tess_rt/host_arch` | `() -> (i32)` | Implemented | Host CPU arch code (`1`=x86_64, `2`=aarch64, `3`=riscv64, `0`=unknown) |
-| `tess_rt/exit` | `(code: i32) -> ()` | Implemented | Terminate execution cleanly with host exit code `code & 0xFF` |
+| `tess_rt/exit` | `(code: i32) -> ()` | Implemented | Terminate execution with host exit code `code & 0xFF` |
 | `tess_rt/clock_now` | `() -> (i64)` | Implemented | Monotonic clock timestamp in nanoseconds |
 | `tess_rt/clock_wall_ns` | `() -> (i64)` | Implemented | Wall-clock Unix timestamp in nanoseconds |
 | `tess_rt/sleep_ms` | `(ms: i64) -> ()` | Implemented | Sleep current thread for `ms` milliseconds |
@@ -5913,7 +6023,7 @@ definitions (`x = ...`, `newtype`, `interface`, `instance`, `use`, etc.):
 | `:type <expr>` / `:t <expr>` | Elaborate `<expr>` and print its inferred type and effect row without executing |
 | `:ir <stage> <expr>` | Dump `tokens`, `cst`, `ast`, `core`, `mir`, or `wat` for `<expr>` |
 | `:load <file.tess>` / `:l` | Load definitions from a `.tess` file into the current session |
-| `:env` | List all bindings currently in the REPL session with their types |
+| `:env` | List all bindings active in the REPL session with their types |
 | `:reset` | Clear all session definitions |
 | `:help` / `:h` | Show REPL help |
 | `:quit` / `:q` | Exit the REPL (also Ctrl-D) |
@@ -5952,7 +6062,7 @@ directly to `check`, `build`, `run`, or `test`):
   where available, with a lightweight polling fallback) with a short debounce
   window (~50ms).
 - Clears the terminal (unless `--no-clear`), prints a timestamped header, and
-  re-runs the command cleanly on each save.
+  re-runs the command on each save.
 - Automatically refreshes the watched file set when imports change.
 
 ### Caching, Artifacts & Cleanliness
@@ -5981,11 +6091,11 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
   Embeds the pure-Tess Native SSA backend (`granite/` + `mica/`) and links
   `deps/wasmtime/` (Rust staticlib shim backed by **`wasmtime` v51**,
   **`wasmparser`**, and **`wasmprinter`**) into a single relocatable executable
-  `bin/tess` shipped alongside `std/`, `LICENSE`, and `THIRD_PARTY_NOTICES.txt`.
+  `bin/tess` shipped alongside `base/`, `LICENSE`, and `THIRD_PARTY_NOTICES.txt`.
   No companion assembler, C codegen library, or `tess-lsp` symlink is needed.
 - **`tessup` (`https://github.com/tess-lang/tessup`):** Self-hosted Rustup-style
   toolchain manager written in Tess. Installs and manages versioned `bin/tess` +
-  `std/` toolchains under `$TESSUP_HOME` (default `~/.tess`), exposes a
+  `base/` toolchains under `$TESSUP_HOME` (default `~/.tess`), exposes a
   multi-call `tess` proxy on `PATH` supporting `+<toolchain>` overrides,
   `$TESSUP_TOOLCHAIN`, per-directory `.tess-version` files, local dev
   `tessup link`, SHA-256 verification, and `tessup self-update`. Prebuilt
@@ -6002,7 +6112,7 @@ To keep repeated `tess run`, `tess test`, and `tess watch` invocations fast:
   `./tess-out/bin/tess build`.
 - **Production compiler (`tess build`, `.targets.tess`):** Produces
   `tess-out/bin/tess` with Native SSA + Wasmtime v51 + `tess lsp`;
-  `tess build dist` packages this binary as `bin/tess` alongside `std/` and
+  `tess build dist` packages this binary as `bin/tess` alongside `base/` and
   verifies native SSA, native C11, Wasm32 execution, SPIR-V, and `tess lsp` in
   isolation from `/tmp`.
 - **LSP (`tess lsp`):** Invoked directly as a subcommand of `tess`, sharing the
@@ -6017,7 +6127,7 @@ and zero shell scripts):
   The self-hosted compiler emits a portable single-file C11 snapshot of itself
   (`tess --target=native --backend=c --emit-c`) compressed as `tess0.c.xz`.
   Bootstrapping from scratch on any POSIX host requires only a C11 compiler
-  (`${CC:-cc}`), `ar`, and `xz`: compile `tess0.c.xz` to
+  (`${CC:-cc}`) and `xz`: compile `tess0.c.xz` to
   `tess-out/bin/tess-stage0`, then run `./tess-out/bin/tess-stage0 build min`
   (which compiles `tess-out/bin/tess-min` directly via the self-hosted Native
   SSA backend with `tess lsp` and zero external codegen dependencies).
@@ -6025,6 +6135,23 @@ and zero shell scripts):
   Compiles `Stage 0 -> Stage 1 -> Stage 2 -> Stage 3` and proves byte-for-byte
   identity between Stage 2 and Stage 3 emitted Native SSA IR (`.ssa`), runtime
   companion (`_rt.c`), and compiled `.text` machine code.
+
+#### ABI & Artifact Versioning Matrix
+
+Every machine-readable manifest, binary container, and C embedding ABI emitted
+by `tess` carries an explicit schema version or magic header validated on load:
+
+| Artifact / ABI | Magic / Version Field | Current Version | Source of Truth | Compatibility Contract |
+|---|---|---|---|---|
+| `.tess-abi.json` / `tess.abi` | `"schema_version"` | `2` (readers accept `1` and `2`) | `tess/src/wasm/abi_manifest.tess` | Additive fields within v2; unknown major versions unwind `'UnsupportedAbiSchemaVersion`. |
+| `.tess-spv.json` | `"schema_version"` | `1` | `tess/src/spv/manifest.tess` | Additive fields within v1; records stage/binding/push-constant layouts and SPIR-V hash. |
+| `tess.shaders` Wasm section | `"TSSH"` magic + `u32` version | `1` | `base/ext.tess` | Binary container for embedded inline SPIR-V blobs and reflection metadata. |
+| `.tesspack` asset bundle | `"TESSPACK"` magic + `u32` version | `1` | `tess/src/asset/packer.tess`, `base/asset.tess` | Target-neutral little-endian zero-copy container verified by `/refl/layoutHash` per entry. |
+| `doc-index.json` | `"schema_version"` | `1` | `tess/src/driver/doc_index.tess` | Canonical Core IR signature index consumed by `tess search` and `duckducktess.wasm`. |
+| `.tess_trace` backtrace table | `"TTRC"` magic + version | `1` | `granite/src/obj/tess_trace.tess` | Compact OS-independent PC-to-source and frame-name table for native traps/unwinds. |
+| `.tess_dbg` metadata table | `"TDBG"` magic + version | `1` | `granite/src/obj/tess_dbg.tess` | Continuation, effect-handler, and capability-region metadata consumed by `tess debug`. |
+| `package.lock.tess` | `.lock_version` | `1` | `tess/src/driver/pkg.tess` | Pure-Tess lockfile pinning canonical SHA-256 tree hashes of remote dependencies. |
+| `libtess` C ABI (`tess.h`) | `tess_abi_version()` / `tess_lib_version()` | `1` | `tess/src/lib_c.tess` | Non-unwinding C11/C++17 embedding facade; numeric ABI version increments on breaking signature changes. |
 
 ### Exit Codes
 
@@ -6112,7 +6239,7 @@ On `initialize`:
 - `shutdown` marks `shutdown_requested = true` and replies with `null`;
   subsequent requests (except `exit`) return `-32600` (`invalid_request`).
 - `exit` terminates the message loop and returns process exit code **`0`** if
-  `shutdown` was previously received, or **`1`** otherwise (matching LSP 3.17).
+  `shutdown` was received, or **`1`** otherwise (matching LSP 3.17).
 
 ### Document Sync, Virtual Overlays & Project Discovery
 
@@ -6285,8 +6412,8 @@ Hover, navigation, and workspace refactoring features:
   (falling back to the innermost elaborated expression type). Renders a Markdown
   `tess` code fence with visibility (`public`/`protected`/`private`/`test`),
   parameter names (`debug_names`), zonked type (displaying `Place 'local T` /
-  `Place 'Shared T` consistently), and effect row — using a scope-aware name map
-  so builtin and local type/effect/row aliases display cleanly — followed by any
+  `Place 'Shared T` consistently), and effect row (using a scope-aware name map
+  so builtin and local type/effect/row aliases display by alias), followed by any
   contiguous preceding `;;;` doc comments.
 - **Go to Definition:** Navigates to `def.selection_origin` across the current
   file, `~/` package modules, local package dependencies, and filesystem-backed
@@ -6345,9 +6472,8 @@ Hover, navigation, and workspace refactoring features:
 
 #### Syntax & Structure
 
-Syntax features operate directly on `TokenStream` / `AstTree` and degrade
-gracefully (using lenient recovering lexing) when elaboration, parsing, or
-lexing fails:
+Syntax features operate directly on `TokenStream` / `AstTree` and fall back
+to lenient recovering lexing when elaboration, parsing, or lexing fails:
 
 - **Document Symbols:** Emits hierarchical `DocumentSymbol` trees for top-level
   and nested bindings (`def`, `decl`), unwrapping generic type constructors

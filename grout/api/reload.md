@@ -199,7 +199,7 @@ Structured event record emitted for each asset reload attempt by `AssetReloader`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (AssetReloadEvent RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned diagnostic buffer. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (AssetReloadEvent RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned diagnostic buffer. |
 
 ### `AssetReloadOutcome`
 
@@ -298,7 +298,7 @@ One watched declarative asset source entry mapping a virtual `res://` path to a 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (AssetWatchInput RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (AssetWatchInput RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
 
 ### `AssetWatchStats`
 
@@ -339,7 +339,7 @@ Subprocess CLI compiler adapter discharging `GuestCompiler RM` via `tess build -
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun $R1: Region, tess_bin: str R1, $R2: Region, stdlib_root: str R2, $R3: Region, manifest_path: str R3, $R4: Region, scratch_dir: str R4 -> CliGuestCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R4, /mem/Read R3]` | Initialize a `CliGuestCompiler` targeting `tess_bin` and `scratch_dir`. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
 | `run` | `fun $Rs: Region, self: ptr Rs (CliGuestCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM, FsRead RM, FsWrite RM, Process RM, ...Rest]` | Execute `body` with `GuestCompiler RM` discharged via `tess build --target=wasm32`. |
 
 ### `CliSharedLibCompiler`
@@ -364,7 +364,7 @@ Subprocess CLI compiler adapter discharging `SharedLibCompiler RM` via `tess bui
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun $R1: Region, tess_bin: str R1, $R2: Region, stdlib_root: str R2, $R3: Region, manifest_path: str R3 -> CliSharedLibCompiler RM with [/ctrl/Err, /mem/Read RM, /mem/Read R1, /mem/Write RM, /mem/Read R2, Alloc RM, /mem/Read R3]` | Initialize a `CliSharedLibCompiler` targeting `tess_bin`. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release all owned path buffers. |
 | `run` | `fun $Rs: Region, self: ptr Rs (CliSharedLibCompiler RM), $Out: Type, $Rest: Row, body: (fun -> Out with [SharedLibCompiler RM, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, Alloc RM, Process RM, ...Rest]` | Execute `body` with `SharedLibCompiler RM` discharged via `tess build --target=native --emit=sharedlib`. |
 
 ### `CompiledAssetPack`
@@ -387,7 +387,7 @@ Compilation artifact returned by `AssetCompiler.compilePack`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CompiledAssetPack RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned byte buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CompiledAssetPack RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned byte buffers. |
 
 ### `CompiledWasm`
 
@@ -411,7 +411,7 @@ Compilation artifact returned by `GuestCompiler.compileWasmSource`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CompiledWasm RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all owned byte buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CompiledWasm RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release all owned byte buffers. |
 
 ### `ComponentMigrationResult`
 
@@ -500,7 +500,7 @@ Precomputed, validated migration program transforming raw value bytes from one `
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $R: Region, self: ptr R (FieldMigrationPlan RM) -> () with [/mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all heap buffers owned by this migration plan. |
+| `deinit` | `fun $R: Region, self: ptr R (FieldMigrationPlan RM) -> () with [/mem/Read R, /mem/Write R, Alloc RM]` | Release all heap buffers owned by this migration plan. |
 | `identity` | `fun sz: U32, al: U32 -> FieldMigrationPlan RM` | Construct an identity (no-op) plan for a schema of size `sz` and alignment `al`. |
 | `build` | `fun $Ro: Region, old_sc: ptr Ro (TypeSchema RM), $Rn: Region, new_sc: ptr Rn (TypeSchema RM), policy: MigrationPolicy -> FieldMigrationPlan RM with [/ctrl/Err, /mem/Read RM, /mem/Read Ro, /mem/Write RM, /mem/Read Rn, Alloc RM]` | Build and validate a migration plan from `old_sc` to `new_sc` under `policy`. |
 | `migrateValue` | `fun $Rs: Region, self: ptr Rs (FieldMigrationPlan RM), $Rsrc: Region, src: str Rsrc, $Rdst: Region, dst: str Rdst -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Read Rsrc, /mem/Read Rdst, /mem/Write Rdst]` | Transform one raw value `src` into `dst` according to this precomputed plan. |
@@ -550,7 +550,7 @@ Structured event record emitted for each reload attempt by `GuestReloader`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (GuestReloadEvent RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (GuestReloadEvent RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
 
 ### `GuestReloadOutcome`
 
@@ -659,10 +659,10 @@ Unused by `wasm32` or hosts that do not link `libtess.a` (eliminated by DCE).
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun stdlib_root: str 'C, manifest_path: str 'C, release_safe: Bool -> LibTessCCompiler with [/host/Interop, /ctrl/Err, /mem/Read 'C]` | Create a new in-process `libtess` compiler configured with `stdlib_root` and optional `manifest_path`. |
+| `init` | `fun stdlib_root: str 'C, manifest_path: str 'C, release_safe: Bool -> LibTessCCompiler with [/host/Interop, /ctrl/Err, /mem/Read 'C]` |  |
 | `deinit` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler -> () with [/host/Interop, /mem/Read Rs, /mem/Write Rs]` | Free the underlying `TessCompiler*` handle. |
-| `compileSource` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, source_path: str 'C, source_bytes: str 'C -> CompiledWasm 'C with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C]` | Compile in-memory Tess `source_bytes` to `.wasm` + `.tess-abi.json` in process. |
-| `run` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]` | Execute `body` with `GuestCompiler 'C` discharged in-process by this `libtess` compiler. |
+| `compileSource` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, source_path: str 'C, source_bytes: str 'C -> CompiledWasm 'C with [/host/Interop, /ctrl/Err, /mem/Read Rs, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Compile in-memory Tess `source_bytes` to `.wasm` + `.tess-abi.json` in process. |
+| `run` | `fun $Rs: Region, self: ptr Rs LibTessCCompiler, $Out: Type, $Rest: Row, body: (fun -> Out with [GuestCompiler 'C, ...Rest]) -> Out with [/host/Interop, /ctrl/Err, /mem/Read Rs, Alloc 'C, /mem/Read 'C, /mem/Write 'C, ...Rest]` | Execute `body` with `GuestCompiler 'C` discharged in-process by this `libtess` compiler. |
 
 ### `MigrationPolicy`
 
@@ -783,7 +783,7 @@ Structured event emitted for each reload attempt by `NativeReloader`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (NativeReloadEvent RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (NativeReloadEvent RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned string buffers. |
 
 ### `NativeReloadOutcome`
 
@@ -903,7 +903,7 @@ Thin persistent host shell owning long-lived references and state handoff storag
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun user_context: opt ptr 'C Opaque -> PersistentShell RM` | Initialize an empty persistent shell with optional `user_context`. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release the state handoff buffer owned by this shell. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release the state handoff buffer owned by this shell. |
 | `callbackShellPtr` | `fun $Rs: Region, self: ptr Rs (PersistentShell RM) -> opt ptr 'C Opaque with [/mem/Read Rs]` | Borrow the shell pointer passed to native module lifecycle callbacks (defaults to `user_context` or `primary_world_opaque`). |
 
 ### `ResourceMigrationResult`

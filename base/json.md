@@ -75,7 +75,7 @@ Flat, single-deinit parsed JSON DOM allocated in region `R`.
 | `arrayLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the number of elements in array node `id`. |
 | `arrayGet` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> NodeId with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the child `NodeId` at `index` in array node `id`. |
 | `objectLen` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId -> USize with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the number of key/value entries in object node `id`. |
-| `entryKey` | `fun $R2: Region, self: ptr R2 (Document R), entry: ObjectEntry -> str R with [/mem/Read R, /mem/Read R2]` | Return the unescaped UTF-8 key slice for an `ObjectEntry`. |
+| `entryKey` | `fun $R2: Region, self: ptr R2 (Document R), entry: ObjectEntry -> str R with [/mem/Read R2]` | Return the unescaped UTF-8 key slice for an `ObjectEntry`. |
 | `objectEntry` | `fun $R2: Region, self: ptr R2 (Document R), id: NodeId, index: USize -> ObjectEntry with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Return the `ObjectEntry` at `index` in object node `id`. |
 | `getField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: str RK -> opt NodeId with [/ctrl/Err, /mem/Read R, /mem/Read RK, /mem/Read R2]` | Look up `key` in object node `obj_id` and return its value `NodeId`, or `null` if absent. |
 | `requireField` | `fun $R2: Region, self: ptr R2 (Document R), obj_id: NodeId, $RK: Region, key: str RK, msg: str 'Constant -> NodeId with [/ctrl/Err, /mem/Read R, /mem/Read RK, /mem/Read R2]` | Look up required field `key` in object node `obj_id`, unwinding `'MissingField` with `msg` if absent. |

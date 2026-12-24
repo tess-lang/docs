@@ -45,7 +45,7 @@ Parsed fenced code block info string metadata (`lang`, `title`, `noplay`, and `p
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (FenceMeta R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all heap buffers owned by this `FenceMeta`. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (FenceMeta R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all heap buffers owned by this `FenceMeta`. |
 
 ### `RenderOptions`
 
@@ -87,7 +87,7 @@ Rendered HTML document and optional table of contents HTML.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (RenderedDoc R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all heap buffers owned by this `RenderedDoc`. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RenderedDoc R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all heap buffers owned by this `RenderedDoc`. |
 
 ## Functions
 

@@ -42,7 +42,7 @@ Target-neutral relocatable object file assembled by a backend before container s
 | `init` | `fun target: Target -> ObjFile R` |  |
 | `deinit` | `fun $R2: Region, self: ptr R2 (ObjFile R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `internName` | `fun $R2: Region, self: ptr R2 (ObjFile R), $Rs: Region, s: str Rs -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rs, Alloc R]` |  |
-| `getName` | `fun $R2: Region, self: ptr R2 (ObjFile R), start: U32, len: U32 -> str R with [/mem/Read R, /mem/Read R2]` |  |
+| `getName` | `fun $R2: Region, self: ptr R2 (ObjFile R), start: U32, len: U32 -> str R with [/mem/Read R2]` |  |
 | `sectionName` | `fun $R2: Region, self: ptr R2 (ObjFile R), sec_idx: U32 -> str R with [/mem/Read R, /mem/Read R2]` |  |
 | `symName` | `fun $R2: Region, self: ptr R2 (ObjFile R), sym_idx: U32 -> str R with [/mem/Read R, /mem/Read R2]` |  |
 | `getOrCreateSection` | `fun $R2: Region, self: ptr R2 (ObjFile R), $Rn: Region, name: str Rn, kind: SectionKind, align: U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R]` | Finds an existing section by exact name or creates a new one. |
@@ -128,7 +128,7 @@ Object section owning emitted bytes (or zero-fill length for `.bss`/`.tbss`) and
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `ObjSection R` |  |
-| `deinit` | `fun $R2: Region, self: ptr R2 (ObjSection R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
+| `deinit` | `fun $R2: Region, self: ptr R2 (ObjSection R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `size` | `fun $R2: Region, self: ptr R2 (ObjSection R) -> U64 with [/mem/Read R2]` |  |
 | `alignTo` | `fun $R2: Region, self: ptr R2 (ObjSection R), alignment: U32, fill_byte: U8 -> U64 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 

@@ -205,12 +205,12 @@ Registry mapping `FontId` handles to loaded font faces, fallback chains, and `ef
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `FontRegistry R Rsrc` | Empty font registry. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release registry table memory (does not free borrowed font bytes in `Rsrc`). |
-| `fontCount` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> USize with [/mem/Read R, /mem/Read Rs]` | Return the number of registered font faces. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release registry table memory (does not free borrowed font bytes in `Rsrc`). |
+| `fontCount` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> USize with [/mem/Read Rs]` | Return the number of registered font faces. |
 | `registerTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace Rsrc -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a parsed TrueType/OpenType `FontFace` and return its assigned `FontId`. |
 | `registerStaticTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace 'Constant -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a zero-copy `'Constant` TrueType/OpenType `FontFace` and return its assigned `FontId`. |
 | `registerBaked` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), bf: BakedFont Rsrc -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a `BakedFont` and return its assigned `FontId`. |
-| `setFontMeta` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId, meta: FontEntryMeta -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs]` | Update fallback classification metadata (`is_emoji`, `language`) for `font_id`. |
+| `setFontMeta` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), font_id: FontId, meta: FontEntryMeta -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R]` | Update fallback classification metadata (`is_emoji`, `language`) for `font_id`. |
 | `addFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), primary: FontId, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Append a per-font fallback `fallback` tried when `primary` lacks coverage for a cluster. |
 | `addScriptFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), script: Script, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for Unicode `script` (for example `Script.arabic` or `Script.han`). |
 | `addLanguageFallback` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), language: OtTag, fallback: FontId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register `fallback` for OpenType language tag `language` (for example `JAN `, `ZHS `, `ZHT `, `ZHH `, `KOR `). |

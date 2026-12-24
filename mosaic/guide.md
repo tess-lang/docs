@@ -194,7 +194,7 @@ To keep iteration fast without losing simulation state, Mosaic supports live rel
 1. **Declarative assets (`.asset.tess` / `.tesspack`):** Edit `examples/sandbox/assets/sandbox_config.asset.tess` (for example `.title` or `.camera_zoom`) and save. `AssetReloader` recompiles `sandbox.tesspack` in-process, atomically swaps the mount in `AssetServer`, emits `AssetReloadedEvent`, and updates the window title, size, and zoom immediately.
 2. **Sandboxed Wasm32 mods:** Press `1` in the sandbox to toggle PhaseShift (cyan aura), then change `registerV1 ()` to `registerV2 ()` in `examples/sandbox/mods/behavior/main.tess` and save. `GuestReloader` validates the Schema v2 `tess.abi` manifest, stages the new Wasm instance, swaps event handlers by `owner_id`, emits `ModReloadedEvent`, and switches the aura to violet-gold while keeping every entity intact.
 3. **Inline SPIR-V shaders:** Inline `shader [/attr/target .spirv64].` blobs embedded in `.wasm` `tess.shaders` custom sections are content-hashed (`spv_hash`) and atomically swapped through `VulkanGfxBackend` and `HotPipeline`, rolling back automatically if compilation or push-constant reflection fails.
-4. **Disk-watched SPIR-V shaders:** Standalone `.spv` and `.tess-spv.json` pairs opened with `HotPipeline.init` poll file timestamps and rebuild pipelines cleanly while keeping the previously active pipeline live on error.
+4. **Disk-watched SPIR-V shaders:** Standalone `.spv` and `.tess-spv.json` pairs opened with `HotPipeline.init` poll file timestamps and rebuild pipelines while keeping the previously active pipeline live on error.
 5. **Native shared-library render passes (`.so`):** Edit `examples/sandbox/overlay_pass.tess` (such as `accent_r`, `accent_g`, or `accent_b`) and save. `HotRenderPass` compiles a versioned shared library, transfers state through `export_state` and `on_reload`, and swaps the HUD pass live.
 
 ### Sandbox Controls
@@ -208,4 +208,4 @@ To keep iteration fast without losing simulation state, Mosaic supports live rel
 | `3` | Spawn a goblin and spark burst |
 | `R` | Restore hero HP |
 | `Tab` | Toggle the native `.so` HUD overlay pass |
-| `Escape` | Quit cleanly |
+| `Escape` | Quit |

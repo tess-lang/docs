@@ -74,7 +74,7 @@ Before building a `VkPipeline`, `Pipeline PC.fromProgram` and `Pipeline PC.fromB
 
 ## Layer 2 `/grout/gfx` Backend (`VulkanGfxBackend`)
 
-`mosaic/src/gpu/grout_gfx.tess` implements Layer 2's portable `/grout/gfx/GroutGfx` and `/grout/reload/ShaderPipelineSwapper 'C` effects on top of Mosaic's Vulkan 1.3 `Gpu`, `CommandBuffer`, and `RawPipeline`. It handles both `.spirv64` bindless shaders and portable `.spirv32` shaders. During a hot swap (`replaceShader` or `swapEmbeddedShader`), replacement `RawPipeline` objects are compiled for every dependent live pipeline before `gpu.waitDeviceIdle ()` is called, committing all swaps atomically or rolling back cleanly on error.
+`mosaic/src/gpu/grout_gfx.tess` implements Layer 2's portable `/grout/gfx/GroutGfx` and `/grout/reload/ShaderPipelineSwapper 'C` effects on top of Mosaic's Vulkan 1.3 `Gpu`, `CommandBuffer`, and `RawPipeline`. It handles both `.spirv64` bindless shaders and portable `.spirv32` shaders. During a hot swap (`replaceShader` or `swapEmbeddedShader`), replacement `RawPipeline` objects are compiled for every dependent live pipeline before `gpu.waitDeviceIdle ()` is called, committing all swaps atomically or rolling back on error.
 
 ## 2D Instanced Renderer (`Renderer2D`) and Native `.so` Passes
 

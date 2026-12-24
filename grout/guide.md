@@ -1,8 +1,8 @@
 # Tess Grout Architecture & Developer Guide
 
-**`grout`** is Tess's first-party **Layer 2** portable application kit ([`tess-lang/grout`](https://github.com/tess-lang/grout)). Built strictly on top of Tess Core and the freestanding standard library (`base/`), it provides the reusable building blocks for extensible realtime applications and moddable games across **native desktops** (`x86_64` / `aarch64`) and **web browsers** (`wasm32` + WebGPU)—without tying Tess Core to any single graphics engine.
+**`grout`** is Tess's first-party **Layer 2** portable application kit ([`tess-lang/grout`](https://github.com/tess-lang/grout)). Built strictly on top of Tess Core and the freestanding base library (`base/`), it provides the reusable building blocks for extensible realtime applications and moddable games across **native desktops** (`x86_64` / `aarch64`) and **web browsers** (`wasm32` + WebGPU), without tying Tess Core to any single graphics engine.
 
-See also the **[Kit Quick Reference](reference.md)** and the generated **[Grout API Reference](api/index.md)**.
+See also the **[Grout Quick Reference](reference.md)** and the generated **[Grout API Reference](api/index.md)**.
 
 ---
 
@@ -35,8 +35,8 @@ Layer 1: Tess Core (`tess` + freestanding `base/`)
    - **Sandboxed Wasm32 modules**, lowered automatically to typed Wasm imports with an embedded Schema v2 `tess.abi` capability manifest, runnable on both native Wasmtime (`/grout/host/WasmHost`) and browsers (`tess-runtime.mjs`).
 2. **Multi-World Separation ("Extensions as Entities"):**
    - The **Host/App Meta-World** (`MetaWorld RM`, canonical host alias `HostMetaWorld = MetaWorld 'C`) represents the running application itself: loaded extensions, simulation worlds, OS windows, registered hooks, and mounted `.tesspack` bundles are ECS entities connected by `DependsOn`, `OwnedBy`, `OverridesHook`, and `ProvidesCap` relations.
-   - **Simulation Worlds** (`World RM RSlab`) hold pure gameplay/document data with zero live OS or Wasm handles—multiple concurrent worlds share a single offset-addressed `SlabAllocator RM RSlab` (such as a host-managed `EcsMem` / `("kit", "ecs")` Wasm linear memory), transfer entities and subtrees between worlds, and serialize cleanly to self-describing binary snapshots.
-3. **Freestanding Core + Opt-In Native Host:** The seven freestanding modules imported via `/kit` (`ecs`, `asset`, `mod`, `app`, `reload`, `gfx`, `window`) compile cleanly on both `native` and `wasm32` with zero Wasmtime or compiler dependencies. Native desktop hosts opt into `/grout/host` explicitly to bridge Layer 1 Wasmtime (`WasmRuntime` / `EnvBuilder`) and in-process `/tess/embed` compilation onto `App`, `World`, `AssetServer`, `GuestReloader`, and `AssetReloader`.
+   - **Simulation Worlds** (`World RM RSlab`) hold pure gameplay/document data with zero live OS or Wasm handles. Multiple concurrent worlds share a single offset-addressed `SlabAllocator RM RSlab` (such as a host-managed `EcsMem` / `("grout", "ecs")` Wasm linear memory), transfer entities and subtrees between worlds, and serialize to self-describing binary snapshots.
+3. **Freestanding Core + Opt-In Native Host:** The eight freestanding modules imported via `/grout` (`ecs`, `asset`, `mod`, `app`, `reload`, `gfx`, `ui`, `window`) compile on both `native` and `wasm32` with zero Wasmtime or compiler dependencies. Native desktop hosts opt into `/grout/host` explicitly to bridge Layer 1 Wasmtime (`WasmRuntime` / `EnvBuilder`) and in-process `/tess/embed` compilation onto `App`, `World`, `AssetServer`, `GuestReloader`, and `AssetReloader`.
 4. **Deterministic Effect-Driven Testing:** Filesystem watching, clocking, compilation, dynamic loading, and GPU command recording are all abstracted behind algebraic effects (`/fs/FsRead`, `/time/Clock`, `GuestCompiler`, `AssetCompiler`, `DynLibLoader`, `GroutGfx`). Almost the entire `grout` suite runs deterministically on both `native` and `wasm32` using `/fs/MemoryFs`, `/time/StepClock`, and `GfxRecorder`.
 
 ---
@@ -52,7 +52,7 @@ Add `grout` as a dependency in your project's `package.tess`:
     .src = "src"
     .entry = "src/main.tess"
     .deps = {
-        .kit = "../kit"
+        .grout = "../grout"
     }
 }
 ```
@@ -130,11 +130,11 @@ stepSimulation = fun -> () with [/mem/ReadWrite 'C, /mem/Alloc 'C, /ctrl/Err].
 - **Bevy-Style Singleton Resources:** `registerResource` / `insertResource` / `getResource` store portable resources in `RSlab` (accessible to Wasm guests and included in snapshots). Host-only singletons containing live pointers or allocators (such as `AssetServer RM`) use `registerHostResource` / `insertHostResource` / `getHostResource` in `RM` and are automatically excluded from portable snapshots.
 - **Bidirectional Non-Fragmenting Relations (`RelationStore`):** Register `.exclusive` (e.g., `Parent`, `OwnedBy`) or `.many` (e.g., `DependsOn`) relations with `registerRelation`. Relations never split archetypes and support O(1) outgoing (`targetsOf` / `targetOf`) and incoming (`sourcesOf`) queries.
 - **Archetype-Cached Hierarchical Events (`EventBus`):** `onEvent` / `onTagEvent` register prioritized handlers (`priority_first` .. `priority_last`) owned by an `owner_id` (making mod unload a single `removeHandlersByOwner` call). `fire` caches dispatch plans per archetype and supports `.self_only`, `.cascade_down`, `.bubble_up`, and `.both` propagation along any relation.
-- **Entity & Subtree Transfer:** `transferEntity` and `transferSubtree` / `transferSubtreeWithMap` move entities and entire parent-child hierarchies cleanly between concurrent `World`s, remapping internal relation edges and matching component schemas by name.
+- **Entity & Subtree Transfer:** `transferEntity` and `transferSubtree` / `transferSubtreeWithMap` move entities and entire parent-child hierarchies between concurrent `World`s, remapping internal relation edges and matching component schemas by name.
 - **Self-Describing Snapshots:** `serializeWorld` writes a binary snapshot embedding every portable component and resource's comptime `/refl`-derived `TypeSchema` (`FieldSchema` names, offsets, sizes, scalar kinds, default bytes, and `layout_hash`). `deserializeWorld` validates and restores exact matches, while `/grout/reload/deserializeWorldMigrating` migrates snapshots across struct layout changes.
 - **Host Meta-World (`MetaWorld RM`):** Wraps `World RM RM` with pre-registered meta components (`ExtensionMeta`, `WindowHandle`, `SimWorldHandle`, `PermissionPolicy`, `RegisteredHook`, `LoadedPack`, `AssetRegistry`) and relations (`DependsOn`, `OwnedBy`, `OverridesHook`, `ProvidesCap`), turning extension inspection and cascading unload into standard ECS queries.
 - **Dual-Target Boundary SDKs (`GroutEcs`, `GroutEcsSlab`, `GroutEvents`):**
-  - `GroutEcs` (`effect [/attr/abi "grout.ecs"]`) exposes portable entity, component, resource, relation, and cursor-backed chunked query operations (`queryBegin` / `queryNext` / `queryEnd` → `ChunkDesc`, backed by `QueryCursorTable`). Ergonomic typed wrappers (`sdkSpawn`, `sdkAdd`, `sdkRead`, `sdkWrite`, `sdkGet`, `sdkQuery1`..`sdkQuery4`, plus `In` variants over any slab region) compile identically for native and `wasm32`.
+  - `GroutEcs` (`effect [/attr/abi "grout.ecs"]`) exposes portable entity, component, resource, relation, and cursor-backed chunked query operations (`queryBegin` / `queryNext` / `queryEnd` → `ChunkDesc`, backed by `QueryCursorTable`). Typed wrappers (`sdkSpawn`, `sdkAdd`, `sdkRead`, `sdkWrite`, `sdkGet`, `sdkQuery1`..`sdkQuery4`, plus `In` variants over any slab region) compile identically for native and `wasm32`.
   - `GroutEcsSlab` (`effect [/attr/abi "grout.ecs.slab"]`) + `EcsMem` (`external "grout"/"ecs" Region`) expose zero-copy direct pointer/slice access into the shared ECS slab (`slabBase`, `ptrFromSlabBase`, `sliceFromSlabBase`), returning `0` inside Wasm32 guests and the native slab base address on native hosts (`runSlabWithWorld`, `runWithWorldAndSlab`).
   - `GroutEvents` (`effect [/attr/abi "grout.events"]`) exposes synchronous hierarchical ECS event registration and firing (`sdkOnEvent`, `sdkOnTagEvent`, `sdkFire`, `dispatchEvent`, `runEventsWithWorld`) across native and `wasm32` mods using fixed-width `WirePropagation` descriptors.
 
@@ -147,11 +147,11 @@ Full API: [`/grout/asset`](api/asset.md).
 `/grout/asset` layers a runtime `AssetServer RM` resource over Layer 1's freestanding `/asset` zero-copy `.tesspack` format:
 
 - **Priority Shadowing Mounts:** Mount multiple sources with integer priorities (higher priority overrides lower priority, enabling base game packs + mod overrides + live dev hot-reload overrides):
-  - `mountEmbeddedPack` / `mountEmbeddedPackBytes` — zero-copy `'Constant` `.tesspack` bundles (e.g. from `/comptime/embedAsset`).
-  - `mountPackBytes` — owned `RM`-allocated `.tesspack` buffers read from disk or network.
-  - `mountEmbeddedTyped` / `mountEmbeddedRaw` / `mountOwnedRaw` — single embedded or owned assets bound to a virtual path (`"res://..."`).
+  - `mountEmbeddedPack` / `mountEmbeddedPackBytes`: zero-copy `'Constant` `.tesspack` bundles (e.g. from `/comptime/embedAsset`).
+  - `mountPackBytes`: owned `RM`-allocated `.tesspack` buffers read from disk or network.
+  - `mountEmbeddedTyped` / `mountEmbeddedRaw` / `mountOwnedRaw`: single embedded or owned assets bound to a virtual path (`"res://..."`).
 - **Typed Zero-Copy Lookups:** `getTyped T path`, `getTypedById T id`, and `getTypedByHandle T h` verify `/refl/layoutHash T` and alignment before returning an `AssetRef RM T` (`.read ()`, `.asEmbedded ()`, `.asOwned ()`), while `getBytes` / `getBytesById` return `AssetBytes RM`.
-- **Atomic Hot-Reload Invalidation:** `reloadPackBytes` and `reloadOwnedRaw` swap payloads in place, bump affected per-asset `assetGeneration` counters and the global `reloadEpoch`, and emit `AssetEvent` records (`.mounted`, `.unmounted`, `.reloaded`, `.invalidated`) so renderers and gameplay systems refresh derived GPU resources cleanly.
+- **Atomic Hot-Reload Invalidation:** `reloadPackBytes` and `reloadOwnedRaw` swap payloads in place, bump affected per-asset `assetGeneration` counters and the global `reloadEpoch`, and emit `AssetEvent` records (`.mounted`, `.unmounted`, `.reloaded`, `.invalidated`) so renderers and gameplay systems refresh derived GPU resources.
 
 ---
 
@@ -186,13 +186,13 @@ m/ModManifestData{
 
 ### Two-Tier Coordination (`ModOrchestrator RM`)
 
-Every registered native extension (`registerNative`) or Wasm mod (`registerWasm`) becomes an `ExtensionMeta` entity in the Host Meta-World. Calling `startAll` executes two clean tiers:
+Every registered native extension (`registerNative`) or Wasm mod (`registerWasm`) becomes an `ExtensionMeta` entity in the Host Meta-World. Calling `startAll` executes two tiers:
 
-1. **Tier 1 — Direct Typed DAG Resolution & Cross-Guest Wiring:**
+1. **Tier 1: Direct Typed DAG Resolution & Cross-Guest Wiring**
    - Validates missing required dependencies, SemVer incompatibilities, duplicate providers, and dependency cycles (producing structured `OrchestratorReport` / `ModDiag` diagnostics).
    - Computes a deterministic topological load order (`dep_rank`, used directly as the primary tie-breaker in Layer 1 `HookOrder`).
    - Builds an `AbiWirePlan` routing Mod B's `effect [/attr/abi "mod_a.api"]` imports directly to Mod A's exports via `EnvBuilder` cross-guest trampolines (`ModWasmBackend` on Wasm) or direct `where` handlers (native).
-2. **Tier 2 — Staged Registration for Mutual Dependencies (`declare` → `wire` → `ready`):**
+2. **Tier 2: Staged Registration for Mutual Dependencies (`declare` → `wire` → `ready`)**
    - **`.declare`:** Mods register exported components, events, asset schemas, Hook Chain points (`GroutMod.defineHookPoint`), and late-bound Tier-2 services (`GroutMod.publishService`).
    - **`.wire`:** Mods query optional peer mods (`GroutMod.isModLoaded`, `GroutMod.hasService`), attach `before`/`around`/`after` Hook Chain interceptors (`GroutMod.attachHook`), and wire mutual recipes/interactions without cyclic linking.
    - **`.ready`:** Registries seal and mods finalize startup invariants before entering `.running`.
@@ -215,7 +215,7 @@ Full API: [`/grout/app`](api/app.md).
 | `schedule_reload` (`"app.reload"`) | `ReloadCtx` | Broadcast whenever an extension or asset pack reloads (`owner_id`, `generation`) |
 | `schedule_shutdown` (`"app.shutdown"`) | `ShutdownCtx` | Clean teardown before unloading all mods in reverse topological order |
 
-All six schedules are standard Layer 1 `HookPoint`s, so native systems (`addNativeExtension`) and Wasm mods (`addWasmMod` / `addScheduleGuest`) attach ordered `before`, `around`, and `after` interceptors onto any schedule seamlessly.
+All six schedules are standard Layer 1 `HookPoint`s, so native systems (`addNativeExtension`) and Wasm mods (`addWasmMod` / `addScheduleGuest`) attach ordered `before`, `around`, and `after` interceptors onto any schedule.
 
 ### Frame Timing (`FrameTime` & `GroutTime`)
 
@@ -230,7 +230,7 @@ All six schedules are standard Layer 1 `HookPoint`s, so native systems (`addNati
 
 Full API: [`/grout/reload`](api/reload.md).
 
-`/grout/reload` delivers live state-preserving iteration across sandboxed guest mods, declarative `.tesspack` assets, and native host libraries.
+`/grout/reload` provides live state-preserving iteration across sandboxed guest mods, declarative `.tesspack` assets, and native host libraries.
 
 ### `/refl` `FieldSchema` Migration
 
@@ -238,8 +238,8 @@ When a component or singleton resource struct changes between reloads or saved s
 
 - **Identical fields:** Direct byte copy even when fields are **reordered**.
 - **Added fields:** Populated automatically from the new type's `/refl/defaults` bytes.
-- **Removed fields:** Dropped cleanly without corrupting neighboring columns.
-- **Lossless numeric widening (opt-in via `MigrationPolicy`):** Widens matching fields cleanly (e.g., `I16` → `I32`/`I64`, `U8` → `U32`/`U64`, `F32` → `F64`) while rejecting lossy narrowing unless explicitly permitted.
+- **Removed fields:** Dropped without corrupting neighboring columns.
+- **Lossless numeric widening (opt-in via `MigrationPolicy`):** Widens matching fields (e.g., `I16` → `I32`/`I64`, `U8` → `U32`/`U64`, `F32` → `F64`) while rejecting lossy narrowing unless explicitly permitted.
 
 ### Guest Hot Reload (`GuestReloader RM`)
 
@@ -264,7 +264,7 @@ Monitors watched source trees via `/fs/FsRead` + `/time/Clock` (with configurabl
 For native-only host modules (such as custom Vulkan render passes or C FFI adapters):
 
 1. A thin **`PersistentShell RM`** owns long-lived OS/hardware state (window, GPU device, swapchain, ECS storage, Meta-World) across reloads.
-2. **`NativeReloader RM`** compiles changed host modules with `--emit=sharedlib` into **versioned** library paths (`buildVersionedLibPath`, avoiding OS `dlopen` path caching and Windows DLL file-locking), loads them via `DynLibLoader` (`runHostDynLibLoader` backed by `/host/dlOpen` / `dlSym` / `dlClose` / `dlError`), runs an explicit state-handoff ABI (`tess_module_export_state` → `tess_module_unload` → `tess_module_load` → `tess_module_import_state`), and unloads the prior generation cleanly.
+2. **`NativeReloader RM`** compiles changed host modules with `--emit=sharedlib` into **versioned** library paths (`buildVersionedLibPath`, avoiding OS `dlopen` path caching and Windows DLL file-locking), loads them via `DynLibLoader` (`runHostDynLibLoader` backed by `/host/dlOpen` / `dlSym` / `dlClose` / `dlError`), runs an explicit state-handoff ABI (`tess_module_export_state` → `tess_module_unload` → `tess_module_load` → `tess_module_import_state`), and unloads the prior generation.
 
 ---
 
@@ -275,7 +275,7 @@ Full API: [`/grout/gfx`](api/gfx.md).
 `/grout/gfx` defines a minimal portable GPU contract compatible with both desktop Vulkan 1.3 (e.g., Mosaic) and browser WebGPU ([`examples/web-host/`](https://github.com/tess-lang/grout/tree/main/examples/web-host)):
 
 - **`GroutGfx = effect [/attr/abi "grout.gfx"]`:** Covers inline shader registration (`registerShader`, `replaceShader` for `HotPipeline` live reload, `destroyShader`), buffers (`createBuffer`, `writeBuffer`, `destroyBuffer`), 2D textures & samplers, render/compute pipelines, bind groups, render/compute passes (`beginRenderPass`..`endRenderPass`, `setPipeline`, `setBindGroup`, `setVertexBuffer`, `setIndexBuffer`, `setPushConstants`, `draw`, `drawIndexed`, `dispatch`).
-- **Ergonomic Helpers:**
+- **Convenience Helpers:**
   - `registerShaderBlob` registers any `/gpu/ShaderBlob` (or implicitly coerced `/gpu/Shader` from an inline `shader.` block).
   - `registerEmbeddedShader` registers a `ShaderSectionEntry` decoded directly from a `.wasm`'s `tess.shaders` custom section.
   - `writeUniform` / `pushConstants` serialize typed Tess structs directly into GPU buffers or push-constant ranges.
@@ -304,7 +304,7 @@ Full API: [`/grout/host`](api/host.md).
 
 Desktop applications and Layer 3 engines (such as Mosaic) that want native Wasm32 mod execution and sub-second in-process hot reload import `/grout/host` directly. Keeping `/grout/host` out of freestanding `grout/src/lib.tess` guarantees zero Wasmtime or compiler linkage overhead for `wasm32` mods and browser hosts.
 
-- **`WasmHost` & `WasmHostContext`:** Own a Layer 1 `WasmRuntime`, `App 'C 'C`, shared `("kit", "ecs")` linear memory synced directly onto the active simulation `World 'C 'C`, `FrameTime`, `InputState`, `GuestReloader 'C`, and `AssetReloader 'C`. Automatically wire `"grout.ecs"`, `"grout.ecs.slab"`, `"grout.events"`, `"grout.time"`, `"grout.input"`, `"grout.mod"`, and `"tess.hook"` into Layer 1 `EnvBuilder` (`configureGroutEnv`, `runModWasmBackend`, `runGuestSwapBackend`).
+- **`WasmHost` & `WasmHostContext`:** Own a Layer 1 `WasmRuntime`, `App 'C 'C`, shared `("grout", "ecs")` linear memory synced directly onto the active simulation `World 'C 'C`, `FrameTime`, `InputState`, `GuestReloader 'C`, and `AssetReloader 'C`. Automatically wire `"grout.ecs"`, `"grout.ecs.slab"`, `"grout.events"`, `"grout.time"`, `"grout.input"`, `"grout.mod"`, and `"tess.hook"` into Layer 1 `EnvBuilder` (`configureGroutEnv`, `runModWasmBackend`, `runGuestSwapBackend`).
 - **Capability Policies:** Ready-to-use `/ext/PolicySpec 'C` constructors (`baseModPolicy`, `inputModPolicy`, `fullHostPolicy`) plus `isCapPermitted` and `summarizePolicy`.
 - **Layer 3 Extension Hook (`ExtraEnvConfigFn`):** Allows engines to register engine-specific capabilities (for example, `"mosaic.render"`) onto `WasmHost`'s `EnvBuilder` without duplicating any Layer 2 Wasm hosting or ECS slab plumbing.
 - **`NativeHostRunner`:** Zero-overhead native `where` runner composing `GroutEcs`, `GroutEcsSlab`, `GroutEvents`, `GroutTime`, and `GroutInput` directly onto host memory so dual-mode extensions run identically natively or as Wasm32 guests.

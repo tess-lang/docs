@@ -272,7 +272,7 @@ join2 : fun
     arg_b: ArgB
     erase task_b: (fun ArgB -> B with AsyncEffects)
 -> (A, B)
-    with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
+    with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C]
 ```
 
 Run two async tasks concurrently and return `(a, b)`; if either unwinds, cancels the sibling immediately.
@@ -294,7 +294,6 @@ nursery : fun
         Alloc R
         /mem/Read 'C
         /mem/Write 'C
-        Alloc 'C
         ...E
     ]
 ```
@@ -315,7 +314,7 @@ race : fun
     arg_b: ArgB
     erase task_b: (fun ArgB -> B with AsyncEffects)
 -> union [Attr tag enum { .first, .second }] { .first: A, .second: B }
-    with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C]
+    with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C]
 ```
 
 Run two async tasks concurrently, cancelling the loser (running its `unwind defer`) as soon as either finishes.

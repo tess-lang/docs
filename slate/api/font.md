@@ -144,7 +144,7 @@ Materialized owned buffers for the embedded default bitmap font (`128x48` R8 atl
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `build` | `fun -> DefaultFontStorage R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Build the embedded default bitmap font atlas in region `R`. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (DefaultFontStorage R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned atlas and glyph storage. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (DefaultFontStorage R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release owned atlas and glyph storage. |
 | `asBakedFont` | `fun $Rs: Region, self: ptr Rs (DefaultFontStorage R) -> BakedFont R with [/mem/Read Rs]` | Return a `BakedFont R` view borrowing this storage. |
 
 ### `FontFace`
@@ -242,7 +242,7 @@ Growable single-channel `R8` skyline glyph atlas backed by allocator region `R`.
 | `initWithBpp` | `fun initial_size: U32, max_size: U32, bpp: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new `GlyphAtlas` with dimensions `initial_size x initial_size`, upper bound `max_size`, and `bpp` bytes per pixel (`1` for `R8`, `4` for `RGBA8`). |
 | `init` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new single-channel `R8` `GlyphAtlas` with dimensions `initial_size x initial_size`. |
 | `initRgba` | `fun initial_size: U32, max_size: U32 -> GlyphAtlas R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Allocate a new premultiplied `RGBA8` `GlyphAtlas` for color glyphs (`COLR`/`CPAL` and `CBDT`/`CBLC`). |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all memory owned by this atlas. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release all memory owned by this atlas. |
 | `clear` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Reset all cached glyphs and skyline shelves in place while retaining current texture dimensions. |
 | `get` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R), key: GlyphKey -> opt AtlasEntry with [/mem/Read R, /mem/Read Rs]` | Look up an already-cached glyph entry by `key`. |
 | `takeDirtyRect` | `fun $Rs: Region, self: ptr Rs (GlyphAtlas R) -> opt RectU32 with [/mem/Read Rs, /mem/Write Rs]` | Consume and clear the pending dirty rectangle for incremental GPU upload. |
@@ -293,7 +293,7 @@ Owned vector outline extracted from a glyph (in unscaled Y-up font design units)
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `GlyphOutline R` | Empty glyph outline (such as space or empty glyph). |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphOutline R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release memory owned by this outline. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (GlyphOutline R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release memory owned by this outline. |
 | `isEmpty` | `fun $Rs: Region, self: ptr Rs (GlyphOutline R) -> Bool with [/mem/Read Rs]` | Return `true` when the outline contains no drawing commands. |
 
 ### `HMetric`
@@ -352,7 +352,7 @@ Rasterized premultiplied `RGBA8` color glyph bitmap ready for `GlyphAtlas.insert
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `RasterizedColorGlyph R` | Empty `0x0` color glyph. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (RasterizedColorGlyph R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RasterizedColorGlyph R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
 
 ### `RasterizedGlyph`
 
@@ -377,7 +377,7 @@ Rasterized single-channel `R8` glyph bitmap and integer baseline placement offse
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `RasterizedGlyph R` | Empty zero-sized glyph bitmap. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (RasterizedGlyph R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release pixel buffer memory. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RasterizedGlyph R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release pixel buffer memory. |
 
 ### `RectU32`
 
@@ -417,7 +417,7 @@ Decoded premultiplied `RGBA8` bitmap owned by allocator region `R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `RgbaBitmap R` | Empty `0x0` RGBA bitmap. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (RgbaBitmap R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (RgbaBitmap R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release owned pixel storage. |
 
 ## Constants
 

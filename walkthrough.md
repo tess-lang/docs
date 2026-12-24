@@ -1,3 +1,7 @@
+# Guided Walkthrough
+
+A progressive, runnable tour of **Tess**: installation, layout syntax, places and capability regions, algebraic effects, pattern extractors, orphan-free interfaces, and multi-target compilation (`wasm32`, native SSA/C11, and SPIR-V). See also the [Quick Reference](reference.md), migration guides for [C](guides/from-c.md), [Zig](guides/from-zig.md), and [Rust](guides/from-rust.md), and [Non-Goals](spec.md#non-goals-what-tess-is-not-trying-to-do).
+
 ## Installing Tess (`tessup`)
 
 Install the Tess toolchain manager (`tessup`) and the latest compiler release:
@@ -19,15 +23,15 @@ Manage installed toolchains with `tessup`:
 ```sh
 tessup install latest         # install the latest release
 tessup install edge           # install the rolling main-branch pre-release
-tessup install 0.5.0          # install a specific version
-tessup default 0.5.0          # switch the default toolchain
+tessup install 0.6.0          # install a specific version
+tessup default 0.6.0          # switch the default toolchain
 tessup list                   # list installed toolchains (--remote for releases)
 tessup show                   # inspect active toolchain and home directory
 tessup update                 # update to the newest release (or `tessup update edge`)
-tess +0.5.0 version           # run a single command with a specific toolchain
+tess +0.6.0 version           # run a single command with a specific toolchain
 ```
 
-You can also pin a project's toolchain by placing a version name (such as `0.5.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
+You can also pin a project's toolchain by placing a version name (such as `0.6.0`) in a `.tess-version` file at the project root, or link a local compiler build with `tessup link dev path/to/tess-out/dist`.
 
 ## Howdy, Tess
 
@@ -95,12 +99,12 @@ test call_forms = fun -> () with [/ctrl/Err].
 
 Notice the difference between `f a b` and `f. a b`:
 - `f a b` passes two arguments (`a` and `b`) to `f`.
-- `f. a b` passes one argument (`a b`) to `f` — like Haskell's `$`.
+- `f. a b` passes one argument (`a b`) to `f` (like Haskell's `$`).
 - `f.` followed by an indented block evaluates the statements in order (discarding intermediate values, accumulating effects) and passes the final value to `f`.
 
 ### Defaulted Trailing Parameters
 
-Function definitions (and `newtype` methods) can declare pure compile-time default expressions on strictly trailing explicit parameters—eliminating noisy `{}` config arguments while keeping function types (`Pi`) and thin function pointers unchanged:
+Function definitions (and `newtype` methods) can declare pure compile-time default expressions on strictly trailing explicit parameters, eliminating noisy `{}` config arguments while keeping function types (`Pi`) and thin function pointers unchanged:
 
 ```tess
 FormatOpts = struct {
@@ -351,7 +355,7 @@ Positive = patt x: I32 -> I32 with [/ctrl/Reject].
     if x > 0. x else unwind ()
 
 classify = fun a: opt I32, b: opt I32 -> I32.
-    ;; Pattern bindings thread cleanly through comma-separated conditions
+    ;; Pattern bindings thread through comma-separated conditions
     when a is val x, b is val y, x == y.
         return x * 10
     match a.
@@ -373,9 +377,9 @@ Instead of a borrow checker with aliasing exclusivity, Tess tracks memory safety
 
 - Multiple pointers into the same region `R` may freely alias.
 - Reading through a pointer in `R` requires `/mem/Read R`; writing requires `/mem/Write R` (shorthand: `/mem/ReadWrite R`).
-- **Inline `$` region & type binders:** Writing `$R` inside a parameter type (like `xs: ptr $R slice I32` or `self: ptr $R Self`) introduces `R` as an implicit `Region` parameter inferred at call sites—no separate `$R: Region` parameter needed. Use `$` only on the **first** occurrence; subsequent parameters, return types, `with [...]` clauses, and the body refer to bare `R` (e.g., `fun dst: ptr $R slice I32, src: ptr R slice I32 -> () with [/mem/ReadWrite R]`). The same inline `$` mechanism works for `$T` types, `...$Rest` effect rows, and `instance` headers (`instance Format (ptr $R slice U8)`).
+- **Inline `$` region & type binders:** Writing `$R` inside a parameter type (like `xs: ptr $R slice I32` or `self: ptr $R Self`) introduces `R` as an implicit `Region` parameter inferred at call sites, with no separate `$R: Region` parameter needed. Use `$` only on the **first** occurrence; subsequent parameters, return types, `with [...]` clauses, and the body refer to bare `R` (e.g., `fun dst: ptr $R slice I32, src: ptr R slice I32 -> () with [/mem/ReadWrite R]`). The same inline `$` mechanism works for `$T` types, `...$Rest` effect rows, and `instance` headers (`instance Format (ptr $R slice U8)`).
 - Reads from `'Constant` (string literals, constant data) are automatically discharged as pure; writes to `'Constant` are compile errors.
-- Frame-local stack slots live in a fresh skolem region `Frame#N` that automatically discharges on function return — and **skolem non-escape (`SkolemEscape`)** statically prevents any pointer into a local frame from escaping!
+- Frame-local stack slots live in a fresh skolem region `Frame#N` that automatically discharges on function return, and **skolem non-escape (`SkolemEscape`)** statically prevents any pointer into a local frame from escaping!
 
 ### Scoped Regions (`:'Foo`) & Unified `defer`
 
@@ -386,7 +390,7 @@ test scoped_regions_and_defer = fun -> () with [/ctrl/Err].
     log_sum = local I32 0
 
     result = :'Scratch do
-        ;; `tmp` lives in region `'Scratch` — `@tmp` cannot escape this block
+        ;; `tmp` lives in region `'Scratch`; `@tmp` cannot escape this block
         tmp = local I32 10
         defer log_sum <- log_sum + 1
         defer log_sum <- log_sum * 2
@@ -401,18 +405,18 @@ test scoped_regions_and_defer = fun -> () with [/ctrl/Err].
 ```
 
 Tess unifies all scope-exit cleanup under `defer`:
-- `defer body` — runs on **all** exits (normal, `break`, `continue`, `return`, `unwind`, or abandoned continuations).
-- `return defer body` — runs on `return` exits only.
-- `unwind defer body` / `unwind E defer body` — runs on unwinding exits (including abandoned continuations, or matching payload type `E`) only.
+- `defer body`: runs on **all** exits (normal, `break`, `continue`, `return`, `unwind`, or abandoned continuations).
+- `return defer body`: runs on `return` exits only.
+- `unwind defer body` / `unwind E defer body`: runs on unwinding exits (including abandoned continuations, or matching payload type `E`) only.
 - Non-local jumps (`return`, `break`, `continue`) and uncaught unwinds/aborts/resumptive effects escaping a `defer` body are statically rejected.
 
 ### Contiguous Sequences (`array`, `slice`, `buffer`) & `/attr/*`
 
 Contiguous memory forms a 3-tier hierarchy where `slice` and `buffer` are unsized Dynamically Sized Types (DSTs) valid only behind `ptr`:
 
-- `array N [attrs] T` — statically sized value (`[1, 2, 3]`, `[U8 0] ** 64`); use `_` to infer length from an initializer (`labels : array _ str 'Constant = ["a", "b"]`)
-- `ptr R [pattrs] slice [sattrs] T` — fat pointer `{ ptr, len }` with runtime length (trapping bounds checks in `.safe` mode); `str R` is a transparent shorthand for `ptr R slice U8` (`str 'Constant`, `str $R`)
-- `ptr R [pattrs] buffer [battrs] T` — thin unknown-length pointer (C-style raw buffer; unchecked `buf[i]` / `buf[lo ..< hi]` indexing/slicing requires `/unsafe/Transmute`)
+- `array N [attrs] T`: statically sized value (`[1, 2, 3]`, `[U8 0] ** 64`); use `_` to infer length from an initializer (`labels : array _ str 'Constant = ["a", "b"]`)
+- `ptr R [pattrs] slice [sattrs] T`: fat pointer `{ ptr, len }` with runtime length (trapping bounds checks in `.safe` mode); `str R` is a transparent shorthand for `ptr R slice U8` (`str 'Constant`, `str $R`)
+- `ptr R [pattrs] buffer [battrs] T`: thin unknown-length pointer (C-style raw buffer; unchecked `buf[i]` / `buf[lo ..< hi]` indexing/slicing requires `/unsafe/Transmute`)
 
 Optional attributes are composed as first-class `Row`s of `/attr/*` values (`/attr/align`, `/attr/bitSize`, `/attr/sentinel`, `/attr/bitpacked`, `/attr/tagged`, `/attr/tag`, `/attr/backing`):
 
@@ -492,7 +496,7 @@ test tail_resumptive_effect = fun -> () with [/ctrl/Err].
     /testing/expectEqual (U32 6) total
 ```
 
-Annotating a tail-resumptive `effect` with `[/attr/abi "ns.cap"]` lets `public` Wasm exports leave the effect uncaught so the compiler lowers its operations directly to typed Wasm imports (`("ns.cap", "op")`, specializing non-default memories as `op$memN`) and embeds a Schema v2 capability manifest in the `tess.abi` custom section—while remaining metadata-only for zero-cost `where` handlers on native:
+Annotating a tail-resumptive `effect` with `[/attr/abi "ns.cap"]` lets `public` Wasm exports leave the effect uncaught so the compiler lowers its operations directly to typed Wasm imports (`("ns.cap", "op")`, specializing non-default memories as `op$memN`) and embeds a Schema v2 capability manifest in the `tess.abi` custom section, while remaining metadata-only for zero-cost `where` handlers on native:
 
 ```tess
 AppLog = effect [/attr/abi "app.log"].
@@ -551,7 +555,7 @@ test using_and_where_handler_values = fun -> () with [/ctrl/Err].
 
 ### Tier 4: One-Shot Delimited Continuations (`/ctrl/Cont`)
 
-Operations declared with a trailing `/ctrl/Cont Reply $R -> R` parameter (like `/ctrl/Yield T` in the standard library) suspend the computation and hand a directly callable, one-shot continuation `k : /ctrl/Cont Reply Result` to the enclosing `where` handler. Dropping `k` cleanly runs all suspended `defer` blocks:
+Operations declared with a trailing `/ctrl/Cont Reply $R -> R` parameter (like `/ctrl/Yield T` in the standard library) suspend the computation and hand a directly callable, one-shot continuation `k : /ctrl/Cont Reply Result` to the enclosing `where` handler. Dropping `k` runs all suspended `defer` blocks:
 
 ```tess
 emitRange = fun lo: I32, hi: I32 -> () with [/ctrl/Yield I32].
@@ -581,7 +585,7 @@ test oneshot_generator = fun -> () with [/ctrl/Err].
 Tess's regions and algebraic effects extend directly to both parallel OS threads (`/thread/*`) and colorless cooperative concurrency (`/async/*`):
 
 - **Native threads (`/thread/*`):** Provides lock-free `Atomic T`, futex-backed `Mutex`, `RwLock`, `Condvar`, bounded MPMC `Channel`, `spawn`, and region-checked `/thread/scope` (which lets worker threads borrow parent stack regions safely and joins before scope exit). Thread confinement is enforced statically via the zero-cost `/thread/Affinity Tag` effect (for example, requiring `/thread/Affinity 'Main` on windowing entry points).
-- **Colorless async (`/async/*`):** Built directly on Tier 4 `/ctrl/Cont` continuations via the `/async/Async` effect — there is no `async`/`await` coloring. Functions suspend through `yieldNow`, `sleep`, or non-blocking `Pipe`/`Poller` I/O, run under `/async/blockOn` (preserving caller thread affinity), and compose structured concurrency with `/async/nursery`, `/async/join2`, `/async/race`, and `ThreadPool`.
+- **Colorless async (`/async/*`):** Built directly on Tier 4 `/ctrl/Cont` continuations via the `/async/Async` effect, with no `async`/`await` coloring. Functions suspend through `yieldNow`, `sleep`, or non-blocking `Pipe`/`Poller` I/O, run under `/async/blockOn` (preserving caller thread affinity), and compose structured concurrency with `/async/nursery`, `/async/join2`, `/async/race`, and `ThreadPool`.
 
 ```tess noplay
 ;; Compile-time main-thread confinement (zero runtime cost)
@@ -777,7 +781,7 @@ test comptime_type_synthesis_and_staged_fmt = fun -> () with [/ctrl/Err].
 
 ### Project Structure & Build System (`package.tess`)
 
-A Tess project is configured by a declarative `package.tess` file — a pure compile-time table evaluated directly by NbE:
+A Tess project is configured by a declarative `package.tess` file, a pure compile-time table evaluated directly by NbE:
 
 ```tess noplay
 {
@@ -861,7 +865,7 @@ test inline_shader_reflection = fun -> () with [/ctrl/Err].
 Pure-Tess declarative data files (`*.data.tess` / `*.asset.tess`) share the same compiler and LSP, using optional leading `=` imports/constants followed by a single typed root expression with target-neutral 8-byte `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T`:
 
 ```tess noplay
-;; palette.asset.tess — checked against `Palette` with full `tess fmt` and `tess lsp` support
+;; palette.asset.tess: checked against `Palette` with full `tess fmt` and `tess lsp` support
 schema = ~/palette_schema
 
 schema/Palette{
@@ -878,7 +882,7 @@ Compile data files and raw binary assets into zero-copy `.tesspack` bundles with
 Tess compiles the same language across three target families:
 
 - **WebAssembly (`--target=wasm32`, default):** Direct binary emission with multi-memory (distinct named regions become isolated Wasm linear memories), Wasm EH, WasmFX continuations, and SIMD128.
-- **Native (`--target=native` / `x86_64` / `x86_64-windows` / `aarch64`):** Uses the self-hosted **Native SSA** backend (`granite/` + `mica/`) by default (`--backend=native`, emitting ELF64 / Mach-O 64 / COFF-PE64 object files, GNU/BSD `.a` archives, and the 100% pure-Tess native runtime directly with zero external assembler, zero `ar`, and zero runtime `cc -c` compilation—using `cc` strictly as a linker, and zero `cc`/`ar` for `--emit=staticlib`) or deterministic **C11** (`--backend=c`, libc-hosted only; `--libc=none` requires `--backend=native`) with status-return unwinding and fiber support. Pure-Tess executables default to freestanding (`--libc=auto`, also `--libc=none`/`--no-libc` or `--libc=system`): direct Linux syscalls (`-nostdlib -static -no-pie`, zero shared libraries) on Linux, pure Win32 (`KERNEL32.dll` only) on Windows, and Apple `libSystem` on macOS, while automatically opting into host `libc` / dynamic loading when using `/c/*`, external native libraries (`-l`/`-L`), or `/host/dlOpen` on Linux. Produce executables (default), static archives (`--emit=staticlib`), or shared libraries (`--emit=sharedlib`, or `.kind` in `package.tess`), optionally generating a matching C11 header with `--emit-header`.
+- **Native (`--target=native` / `x86_64` / `x86_64-windows` / `aarch64`):** Uses the self-hosted **Native SSA** backend (`granite/` + `mica/`) by default (`--backend=native`, emitting ELF64 / Mach-O 64 / COFF-PE64 object files, GNU/BSD `.a` archives, and the 100% pure-Tess native runtime directly with zero external assembler, zero `ar`, and zero runtime `cc -c` compilation, using `cc` strictly as a linker and zero `cc`/`ar` for `--emit=staticlib`) or deterministic **C11** (`--backend=c`, libc-hosted only; `--libc=none` requires `--backend=native`) with status-return unwinding and fiber support. Pure-Tess executables default to freestanding (`--libc=auto`, also `--libc=none`/`--no-libc` or `--libc=system`): direct Linux syscalls (`-nostdlib -static -no-pie`, zero shared libraries) on Linux, pure Win32 (`KERNEL32.dll` only) on Windows, and Apple `libSystem` on macOS, while automatically opting into host `libc` / dynamic loading when using `/c/*`, external native libraries (`-l`/`-L`), or `/host/dlOpen` on Linux. Produce executables (default), static archives (`--emit=staticlib`), or shared libraries (`--emit=sharedlib`, or `.kind` in `package.tess`), optionally generating a matching C11 header with `--emit-header`.
 - **GPU Shaders (`--target=spirv32` / `spirv64` & inline `shader [attrs].`):** Direct SPIR-V 1.6 emission using `/gpu/*` with caught-only unwinding (`.?`, `catch`, `defer`, and checked ops inside shaders). Use inline `shader.` (default `.spirv32`) or `shader [/attr/target .spirv64].` directly inside CPU/Wasm modules to share `std140`/`std430` structs and pure math helpers, yielding a comptime-typed `/gpu/Shader` that coerces implicitly to `/gpu/ShaderBlob` and embeds in `tess.shaders` on Wasm32.
 - **Declarative Assets (`*.data.tess` / `*.asset.tess`, `/asset/*`, `.tesspack`):** Write typed pure-Tess data files with optional leading `=` imports/constants and a single typed root expression using `/asset/RelStr`, `/asset/RelSlice T`, and `/asset/Handle T` (`"..."`, `[...]`, `"res://..."`). Compile sidecar zero-copy `.tesspack` bundles via `tess pack` or `/build/Builder.addAssetPack` (loaded with `/asset/PackView.open` + `getTyped`), or embed compiled data files and packs directly into `'Constant` memory with `/comptime/embedAsset`.
 

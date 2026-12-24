@@ -55,7 +55,7 @@ For narrative guides see the **[Slate Developer Guide](guide.md)** and **[Slate 
 
 | Widget | Signature Highlights |
 |---|---|
-| `label` / `richText` / `link` | Single-style text, rich inline flow, clickable inline hyperlink |
+| `label` / `richText` / `link` | Single-style text, styled inline flow, clickable inline hyperlink |
 | `button` / `iconButton` | Push button returning `Interaction` (`.clicked`, `.hovered`, `.active`, `.focused`) |
 | `checkbox` / `toggle` / `radio` | Boolean and radio selection controls mutating caller state via `ptr` and returning `ChangeResult` (`.changed`, `.interaction`) |
 | `slider` / `progressBar` | Continuous range drag + keyboard slider (`SliderDesc`, returning `ChangeResult`) and progress indicator |

@@ -102,7 +102,6 @@ optimizeModule : fun
         /mem/Read Rm
         Alloc R
         /mem/Write Rm
-        /mem/Write Rmod
         Alloc Rm
     ]
 ```

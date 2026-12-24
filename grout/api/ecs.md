@@ -1067,16 +1067,16 @@ Host/App Meta-World parameterized by region `RM` (backed by `World RM RM`).
 | --- | --- | --- |
 | `init` | `fun -> MetaWorld RM with [/ctrl/Err, /mem/Read RM, /mem/Write RM, Alloc RM]` | Initialize a new `MetaWorld` with `WorldId.meta_world` and all standard components and relations registered. |
 | `deinit` | `fun $R: Region, self: ptr R (MetaWorld RM) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Release all Meta-World storage. |
-| `worldPtr` | `fun $R: Region, self: ptr R (MetaWorld RM) -> ptr R (World RM RM) with [/mem/Read R]` | Borrow the underlying `World RM RM` for direct queries, commands, and resources. |
-| `flush` | `fun $R: Region, self: ptr R (MetaWorld RM) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Apply staged commands in the Meta-World. |
-| `spawnExtension` | `fun $R: Region, self: ptr R (MetaWorld RM), meta: ExtensionMeta, policy: PermissionPolicy -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Spawn an extension entity with `ExtensionMeta` and `PermissionPolicy`, flushing immediately. |
-| `spawnSimWorld` | `fun $R: Region, self: ptr R (MetaWorld RM), sim: SimWorldHandle, owner: opt EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Spawn a Simulation World descriptor entity, optionally linked via `OwnedBy`. |
-| `spawnWindow` | `fun $R: Region, self: ptr R (MetaWorld RM), win: WindowHandle, owner: opt EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Spawn a Window descriptor entity, optionally linked via `OwnedBy`. |
-| `spawnHook` | `fun $R: Region, self: ptr R (MetaWorld RM), hook: RegisteredHook, owner: EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Spawn a `RegisteredHook` entity owned by `owner`. |
-| `spawnLoadedPack` | `fun $R: Region, self: ptr R (MetaWorld RM), pack: LoadedPack, owner: EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Spawn a `LoadedPack` entity owned by `owner`. |
-| `addDependency` | `fun $R: Region, self: ptr R (MetaWorld RM), dependent: EntityId, dependency: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Link `dependent --DependsOn--> dependency` and flush. |
-| `addHookOverride` | `fun $R: Region, self: ptr R (MetaWorld RM), hook_entity: EntityId, target_entity: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Link `hook_entity --OverridesHook--> target_entity` and flush. |
-| `addCapabilityProvider` | `fun $R: Region, self: ptr R (MetaWorld RM), provider: EntityId, cap_entity: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Write R, Alloc RM]` | Link `provider --ProvidesCap--> capability_entity` and flush. |
+| `worldPtr` | `fun $R: Region, self: ptr R (MetaWorld RM) -> ptr R (World RM RM)` | Borrow the underlying `World RM RM` for direct queries, commands, and resources. |
+| `flush` | `fun $R: Region, self: ptr R (MetaWorld RM) -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Apply staged commands in the Meta-World. |
+| `spawnExtension` | `fun $R: Region, self: ptr R (MetaWorld RM), meta: ExtensionMeta, policy: PermissionPolicy -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Spawn an extension entity with `ExtensionMeta` and `PermissionPolicy`, flushing immediately. |
+| `spawnSimWorld` | `fun $R: Region, self: ptr R (MetaWorld RM), sim: SimWorldHandle, owner: opt EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Spawn a Simulation World descriptor entity, optionally linked via `OwnedBy`. |
+| `spawnWindow` | `fun $R: Region, self: ptr R (MetaWorld RM), win: WindowHandle, owner: opt EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Spawn a Window descriptor entity, optionally linked via `OwnedBy`. |
+| `spawnHook` | `fun $R: Region, self: ptr R (MetaWorld RM), hook: RegisteredHook, owner: EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Spawn a `RegisteredHook` entity owned by `owner`. |
+| `spawnLoadedPack` | `fun $R: Region, self: ptr R (MetaWorld RM), pack: LoadedPack, owner: EntityId -> EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Spawn a `LoadedPack` entity owned by `owner`. |
+| `addDependency` | `fun $R: Region, self: ptr R (MetaWorld RM), dependent: EntityId, dependency: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Link `dependent --DependsOn--> dependency` and flush. |
+| `addHookOverride` | `fun $R: Region, self: ptr R (MetaWorld RM), hook_entity: EntityId, target_entity: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Link `hook_entity --OverridesHook--> target_entity` and flush. |
+| `addCapabilityProvider` | `fun $R: Region, self: ptr R (MetaWorld RM), provider: EntityId, cap_entity: EntityId -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Link `provider --ProvidesCap--> capability_entity` and flush. |
 | `ownedBy` | `fun $R: Region, self: ptr R (MetaWorld RM), owner: EntityId -> ptr RM slice EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return all entities directly owned by `owner` (`entity --OwnedBy--> owner`). |
 | `dependentsOf` | `fun $R: Region, self: ptr R (MetaWorld RM), ext: EntityId -> ptr RM slice EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return all extensions that directly depend on `ext` (`other --DependsOn--> ext`). |
 | `dependenciesOf` | `fun $R: Region, self: ptr R (MetaWorld RM), ext: EntityId -> ptr RM slice EntityId with [/ctrl/Err, /mem/Read RM, /mem/Read R]` | Return all dependencies of `ext` (`ext --DependsOn--> dep`). |
@@ -1466,7 +1466,7 @@ One stored singleton slot inside `ResourceStore`.
 | `.align` | `U32` | Required alignment in bytes. |
 | `.slab_offset` | `U32` | 32-bit byte offset in `RSlab` for portable non-ZST resources. |
 | `.host_ptr` | `opt ptr RM Opaque` | Heap pointer in `RM` for host-only resources. |
-| `.host_destroy` | `opt ptr 'Constant (fun ptr RM Opaque -> () with [/mem/Read RM, /mem/Write RM, Alloc RM])` | Typed `/mem/destroy` thunk for `host_ptr`. |
+| `.host_destroy` | `opt ptr 'Constant (fun ptr RM Opaque -> () with [Alloc RM])` | Typed `/mem/destroy` thunk for `host_ptr`. |
 
 ### `ResourceStore`
 
@@ -1480,7 +1480,7 @@ Singleton resource storage owned by a `World RM RSlab`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.slots` | `ArrayList RM struct { .res_id: IdU32 'Resource = /op/convert (IdU32 'Resource) 0, .present: Bool = false, .is_portable: Bool = true, .size: U32 = 0, .align: U32 = 1, .slab_offset: U32 = 0, .host_ptr: opt ptr RM Opaque = null, .host_destroy: opt ptr 'Constant (fun ptr RM Opaque -> () with [/mem/Read RM, /mem/Write RM, Alloc RM]) = null }` |  |
+| `.slots` | `ArrayList RM struct { .res_id: IdU32 'Resource = /op/convert (IdU32 'Resource) 0, .present: Bool = false, .is_portable: Bool = true, .size: U32 = 0, .align: U32 = 1, .slab_offset: U32 = 0, .host_ptr: opt ptr RM Opaque = null, .host_destroy: opt ptr 'Constant (fun ptr RM Opaque -> () with [Alloc RM]) = null }` |  |
 | `.by_id` | `HashMapCustom RM (IdU32 'Resource) U32 (fun self: IdU32 'Resource -> U64. do x0 = /op/mul_wrap (/op/convert U64 (14695981039346656037 bxor /op/convert U64 (/op/convert U32 self))) (/op/convert U64 11400714819323198485); x1 = x0 bxor x0 bshr 30; x2 = /op/mul_wrap (/op/convert U64 x1) (/op/convert U64 13787848793156543929); x2 bxor x2 bshr 27) (fun a: IdU32 'Resource, b: IdU32 'Resource -> Bool. /op/convert U32 a == /op/convert U32 b)` |  |
 | `.live_count` | `U32` |  |
 
@@ -3229,7 +3229,7 @@ preserving all portable components and all internal relationship edges, and popu
 ### `unpackPropagation`
 
 ```tess
-unpackPropagation : fun wp: WirePropagation -> Propagation with [/ctrl/Err]
+unpackPropagation : fun wp: WirePropagation -> Propagation
 ```
 
 Unpack a `WirePropagation` back into a `Propagation` descriptor.

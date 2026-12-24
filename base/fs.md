@@ -169,10 +169,10 @@ Streaming read-only file handle backed by ambient `FsRead R`.
 | --- | --- | --- |
 | `init` | `fun handle: Handle, buf: str R -> FileReader R` | Construct a `FileReader` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileReader R -> () with [FsRead R]` | Close the underlying read file handle. |
-| `readInto` | `fun self: FileReader R, dst: str R -> USize with [/ctrl/Err, /mem/Write R, FsRead R]` | Zero-copy read directly into a slice in region `R`. |
-| `read` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
-| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
-| `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
+| `readInto` | `fun self: FileReader R, dst: str R -> USize with [/ctrl/Err, FsRead R]` | Zero-copy read directly into a slice in region `R`. |
+| `read` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write Ro, FsRead R]` | Read bytes into a slice in any region `Ro`. |
+| `readAll` | `fun self: FileReader R, $Ro: Region, out_buf: str Ro -> USize with [/ctrl/Err, /mem/Read R, /mem/Write Ro, FsRead R]` | Read repeatedly into `out_buf` until full or EOF, returning total bytes read. |
+| `readByte` | `fun self: FileReader R -> opt U8 with [/ctrl/Err, /mem/Read R, FsRead R]` | Read a single byte from the file, returning `null` at EOF. |
 | `runIn` | `fun self: FileReader R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [In Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsRead R, ...Rest]` | Discharge ambient `/io/In Tag` by reading chunks from this file reader. |
 
 ### `FileStat`
@@ -212,7 +212,7 @@ Streaming write-only file handle backed by ambient `FsWrite R`.
 | --- | --- | --- |
 | `init` | `fun handle: Handle, buf: str R -> FileWriter R` | Construct a `FileWriter` from an open `handle` and scratch slice `buf`. |
 | `close` | `fun self: FileWriter R -> () with [FsWrite R]` | Close the underlying write file handle. |
-| `writeFrom` | `fun self: FileWriter R, data: str R -> USize with [/ctrl/Err, /mem/Read R, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
+| `writeFrom` | `fun self: FileWriter R, data: str R -> USize with [/ctrl/Err, FsWrite R]` | Zero-copy write directly from a slice in region `R`. |
 | `write` | `fun self: FileWriter R, $Rs: Region, bytes: str Rs -> USize with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write bytes from a slice in any region `Rs`. |
 | `writeAll` | `fun self: FileWriter R, $Rs: Region, bytes: str Rs -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rs, FsWrite R]` | Write all bytes in `bytes` to the file, looping across partial writes. |
 | `runOut` | `fun self: FileWriter R, erase Tag: Symbol, $O: Type, $Rest: Row, body: (fun -> O with [Out Tag, ...Rest]) -> O with [/ctrl/Err, /mem/Read R, /mem/Write R, FsWrite R, ...Rest]` | Discharge ambient `/io/Out Tag` by writing chunks to this file writer. |
@@ -742,7 +742,7 @@ Write bytes from any region `RD` (such as a `'Constant` string literal) using am
 
 ```tess
 writeFile : fun $RP: Region, path: str RP, $R: Region, data: str R -> ()
-    with [/ctrl/Err, /mem/Read RP, /mem/Read R, FsWrite R]
+    with [/ctrl/Err, /mem/Read RP, FsWrite R]
 ```
 
 Write an entire slice `ptr R slice U8` to `path` via ambient `FsWrite R`.

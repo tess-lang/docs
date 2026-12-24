@@ -127,7 +127,7 @@ runRender : fun
     $Rest: Row
     body: (fun -> O with [Render, ...Rest])
 -> O
-    with [/ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, ...Rest]
+    with [/ctrl/Err, Alloc 'C, /mem/Read 'C, /mem/Write 'C, ...Rest]
 ```
 
 Discharge `Render` directly against a host `RenderQueue 'C`.

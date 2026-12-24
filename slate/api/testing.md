@@ -106,7 +106,7 @@ expectValidCommands : fun
     $Rg: Region
     glyphs: ptr Rg slice ShapedGlyph
 -> ()
-    with [/ctrl/Err, /mem/Read Rc, /mem/Read Rg]
+    with [/ctrl/Err, /mem/Read Rc]
 ```
 
 Assert that all `scissor_push`/`scissor_pop` pairs balance and all `GlyphRunCmd` ranges are valid.

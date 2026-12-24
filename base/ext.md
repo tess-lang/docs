@@ -209,7 +209,7 @@ Capability policy rule entry inside a `PolicySpec R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CapRule R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this rule. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CapRule R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this rule. |
 
 ### `CapabilityInfo`
 
@@ -257,7 +257,7 @@ Metadata for a guest-defined Wasm linear memory declared in `.tess-abi.json`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (DefinedMemoryInfo R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (DefinedMemoryInfo R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
 
 ### `EmbeddedShaderEntry`
 
@@ -301,7 +301,7 @@ Metadata for an exported Wasm function declared in `.tess-abi.json`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ExportFuncInfo R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned buffers in this exported function descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ExportFuncInfo R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned buffers in this exported function descriptor. |
 
 ### `FuncSigSpec`
 
@@ -324,7 +324,7 @@ Expected WebAssembly function signature for a host-provided import `(module, sym
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (FuncSigSpec R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned buffers for this function signature expectation. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (FuncSigSpec R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned buffers for this function signature expectation. |
 
 ### `HookDropFn`
 
@@ -482,7 +482,7 @@ Metadata for an imported Wasm function declared in `.tess-abi.json`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ImportFuncInfo R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned buffers in this imported function descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ImportFuncInfo R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned buffers in this imported function descriptor. |
 
 ### `ImportedMemoryInfo`
 
@@ -509,7 +509,7 @@ Metadata for an imported Wasm linear memory declared in `.tess-abi.json`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ImportedMemoryInfo R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ImportedMemoryInfo R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
 
 ### `LifecycleHooks`
 
@@ -571,7 +571,7 @@ Imported linear memory policy rule entry inside a `PolicySpec R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (MemRule R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this memory rule. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (MemRule R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this memory rule. |
 
 ### `ParamMemoryMap`
 
@@ -594,7 +594,7 @@ Maps a capability operation parameter or result pointer/slice to its Wasm memory
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ParamMemoryMap R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release the owned memory name buffer. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ParamMemoryMap R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release the owned memory name buffer. |
 
 ### `PolicySpec`
 
@@ -658,7 +658,7 @@ Host expectation for a shared composite type's layout hash, size, and alignment.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (TypeExpectation R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned type name buffer. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (TypeExpectation R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned type name buffer. |
 
 ### `TypeInfo`
 
@@ -682,7 +682,7 @@ Layout reflection metadata for a reachable composite type in `.tess-abi.json`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (TypeInfo R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (TypeInfo R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release all owned byte buffers in this descriptor. |
 
 ### `ValType`
 
@@ -724,7 +724,7 @@ Single structured diagnostic entry inside a `ValidationReport R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ValidationIssue R) -> () with [/mem/Read R, /mem/Write R, /mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this issue. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ValidationIssue R) -> () with [/mem/Write Rs, /mem/Read Rs, Alloc R]` | Release owned string buffers for this issue. |
 
 ### `ValidationIssueKind`
 

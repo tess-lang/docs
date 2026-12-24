@@ -41,7 +41,7 @@ C heap allocator (`malloc` / `free`) discharging `/mem/Alloc R`.
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `allocRaw` | `fun self: CAllocator R, byte_len: USize, alignment: USize -> opt str R with [/host/Interop]` | Allocate `byte_len` bytes with power-of-two `alignment`, returning `null` on failure. |
-| `resizeRaw` | `fun self: CAllocator R, buf: str R, alignment: USize, new_len: USize -> Bool with [/host/Interop]` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
+| `resizeRaw` | `fun self: CAllocator R, buf: str R, _alignment: USize, new_len: USize -> Bool` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
 | `freeRaw` | `fun self: CAllocator R, buf: str R, alignment: USize -> () with [/host/Interop]` | Release a byte slice previously allocated with `alignment`. |
 | `run` | `fun self: CAllocator R, $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `/mem/Alloc R` discharged by this C allocator. |
 

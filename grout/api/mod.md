@@ -135,7 +135,7 @@ to an upstream provider mod's Wasm export or native capability handler.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (CrossGuestRoute R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all owned buffers in this route descriptor. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (CrossGuestRoute R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release all owned buffers in this route descriptor. |
 
 ### `HookPointAnchor`
 
@@ -157,7 +157,7 @@ Tracks the primary `RegisteredHook` entity for a hook point so subsequent hooks 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (HookPointAnchor RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release the owned name buffer. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (HookPointAnchor RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release the owned name buffer. |
 
 ### `HostRefs`
 
@@ -196,7 +196,7 @@ Owned runtime mod dependency entry inside a `ModManifest R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ModDep R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release all owned string buffers in this dependency entry. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ModDep R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release all owned string buffers in this dependency entry. |
 | `clone` | `fun $Rs: Region, self: ptr Rs (ModDep R) -> ModDep R with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R]` | Deep-copy this dependency entry into region `R`. |
 | `idSlice` | `fun $Rs: Region, self: ptr Rs (ModDep R) -> str R with [/mem/Read Rs]` | Borrow the dependency mod identifier as a UTF-8 slice. |
 | `versionReqSlice` | `fun $Rs: Region, self: ptr Rs (ModDep R) -> str R with [/mem/Read Rs]` | Borrow the raw SemVer requirement text as a UTF-8 slice. |
@@ -237,7 +237,7 @@ Single structured diagnostic recorded in an `OrchestratorReport R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ModDiag R) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release owned string buffers for this diagnostic. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ModDiag R) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release owned string buffers for this diagnostic. |
 
 ### `ModDiagKind`
 
@@ -386,7 +386,7 @@ Two-tier mod orchestrator coordinating Tier-1 DAG resolution & ABI wiring, Tier-
 | `modWirePlan` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), $Ri: Region, id: str Ri -> opt ptr RM (AbiWirePlan RM) with [/mem/Read RM, /mem/Read Rs, /mem/Read Ri]` | Borrow the resolved Tier-1 `AbiWirePlan` for active Wasm mod `id`, or `null`. |
 | `modPolicy` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), $Ri: Region, id: str Ri -> opt struct { .owner_id: U32 = 0, .default_policy: enum [Attr backing U8] { .allow = 0, .deny = 1, .mock = 2, .attenuate = 3 } = .deny, .allow_fs_read: Bool = false, .allow_fs_write: Bool = false, .allow_net: Bool = false, .allow_ecs_write: Bool = true, .allow_gpu: Bool = false, .policy_hash: U64 = 0 } with [/mem/Read RM, /mem/Read Rs, /mem/Read Ri]` | Return the `PermissionPolicy` attached to active mod `id`, or `null`. |
 | `modAbiManifest` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), $Ri: Region, id: str Ri -> opt ptr RM (AbiManifest RM) with [/mem/Read RM, /mem/Read Rs, /mem/Read Ri]` | Borrow the parsed Schema v2 `AbiManifest` for active Wasm mod `id`, or `null`. |
-| `setRegistriesSealed` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), sealed: Bool -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs]` | Toggle the Tier-2 registry-sealed flag (used by `/grout/reload` around single-mod `declare`/`wire`). |
+| `setRegistriesSealed` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), sealed: Bool -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM]` | Toggle the Tier-2 registry-sealed flag (used by `/grout/reload` around single-mod `declare`/`wire`). |
 | `detachOwnerForReload` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), host: struct { .meta: ptr RM (MetaWorld RM), .hooks: ptr RM (HookRegistry RM), .assets: ptr RM (AssetServer RM) }, $Ri: Region, mod_id: str Ri -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ri, Alloc RM]` | Detach an active mod's Layer 1 hooks, Meta-World `RegisteredHook` entities, and Tier-2 services in preparation for hot reload while preserving its Meta-World mod entity, `DependsOn` edges, and mounted packs. |
 | `commitWasmReload` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), host: struct { .meta: ptr RM (MetaWorld RM), .hooks: ptr RM (HookRegistry RM), .assets: ptr RM (AssetServer RM) }, $Ri: Region, mod_id: str Ri, new_guest_id: U32, $Rw: Region, new_wasm_bytes: str Rw, new_abi_in: AbiManifest RM -> () with [/ctrl/Err, /mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, /mem/Read Ri, Alloc RM, /mem/Read Rw]` | Commit a hot-reloaded Wasm instance, binary, and parsed `AbiManifest` into an active mod record. |
 | `findModPhaseExport` | `fun $Rs: Region, self: ptr Rs (ModOrchestrator RM), $Ri: Region, mod_id: str Ri, primary: str 'Constant, fallback: str 'Constant -> opt str 'Constant with [/mem/Read RM, /mem/Read Rs, /mem/Read Ri]` | Find a phase export name (`primary` or `fallback`) on an active Wasm mod's `AbiManifest`. |
@@ -507,7 +507,7 @@ Lightweight non-recursive summary of one registered mod exposed to `ModPhaseCtx`
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ModSummary RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release the owned identifier buffer. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ModSummary RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release the owned identifier buffer. |
 
 ### `NativeExtensionDesc`
 
@@ -630,7 +630,7 @@ Tier-2 late-bound service descriptor published during Phase 1 (`declare`) and qu
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (ServiceEntry RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release owned string buffers for this service entry. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (ServiceEntry RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release owned string buffers for this service entry. |
 
 ### `ServiceKind`
 

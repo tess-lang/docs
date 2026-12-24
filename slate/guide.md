@@ -1,6 +1,6 @@
 # Slate Developer Guide
 
-**`slate`** is Tess's standalone, freestanding (`base/`-only) immediate-mode UI framework ([`tess-lang/slate`](https://github.com/tess-lang/slate)). Inspired by Clay's deterministic multi-pass layout model and designed specifically around Tess's capability regions and algebraic effects, Slate delivers full Unicode 18.0.0 BiDi/LineBreak layout, pure-Tess OpenType shaping, analytical scanline font rasterization, single-class theming, and starter widgets with zero C/C++ dependencies.
+**`slate`** is Tess's standalone, freestanding (`base/`-only) immediate-mode UI framework ([`tess-lang/slate`](https://github.com/tess-lang/slate)). Inspired by Clay's deterministic multi-pass layout model and designed specifically around Tess's capability regions and algebraic effects, Slate provides full Unicode 18.0.0 BiDi/LineBreak layout, pure-Tess OpenType shaping, analytical scanline font rasterization, single-class theming, and starter widgets with zero C/C++ dependencies.
 
 See also the **[Slate Quick Reference](reference.md)**, the **[Slate API Reference](api/index.md)**, the **[Slate Architectural Design Document](design.md)**, and the **[Live Interactive Web Demo](demo/)**.
 
@@ -8,7 +8,7 @@ See also the **[Slate Quick Reference](reference.md)**, the **[Slate API Referen
 
 ## 1. Architecture & Layering
 
-Slate compiles identically across **native desktops** (`x86_64` / `aarch64`) and **WebAssembly** (`wasm32`) and separates layout/interaction cleanly from GPU rendering:
+Slate compiles identically across **native desktops** (`x86_64` / `aarch64`) and **WebAssembly** (`wasm32`) and separates layout and interaction from GPU rendering:
 
 ```text
 GPU Backends (outside `slate/`):
@@ -36,7 +36,7 @@ Optional Companion Package (`slate-fonts/`):
 1. **Zero Per-Frame Heap Churn:** After warmup, `UiContext R` reuses its flat per-frame node, inline-flow, hit-test, and `RenderCommand` arenas with zero per-frame allocations.
 2. **Region Polymorphism & Determinism:** All runtime storage is parameterized by caller memory region `R` and uses deterministic `/math` floating-point operations so layouts match bit-for-bit across `x86_64`, `aarch64`, and `wasm32`.
 3. **Full BiDi & Complex Scripts:** Logical LTR/RTL flex rows, separated UI layout direction vs. per-paragraph UAX #9 P2/P3 `Direction.auto` base direction (with `layout_dir` tie-breaking for neutral/numeric strings), mixed-direction `.inline_flow` paragraphs with inline-block widgets (`U+FFFC`), UAX #9 L1/L2 visual line reordering, and OpenType shaping across Latin, Greek, Cyrillic, Arabic, Syriac, Hebrew, Indic, USE, CJK, and emoji scripts.
-4. **Bundled Out-of-the-Box Typography & Global Font Pack:** `/slate/font/bundled` embeds the SIL OFL 1.1 **Noto Sans / Noto Mono** core family (`NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoMono-Regular.ttf`) via `/comptime/embedFile`, while the companion **`slate-fonts`** package (`/slate_fonts`) provides opt-in global script, 10-face Pan-CJK (`.ttc`), and full-color emoji (`NotoColorEmoji.ttf`) packs registered zero-copy from `'Constant` memory. Binaries that do not import `/slate/font/bundled` pay zero binary size overhead and can still use the tiny 768-byte 8×8 bitmap fallback (`DefaultFontStorage`).
+4. **Bundled Typography & Global Font Pack:** `/slate/font/bundled` embeds the SIL OFL 1.1 **Noto Sans / Noto Mono** core family (`NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoMono-Regular.ttf`) via `/comptime/embedFile`, while the companion **`slate-fonts`** package (`/slate_fonts`) provides opt-in global script, 10-face Pan-CJK (`.ttc`), and full-color emoji (`NotoColorEmoji.ttf`) packs registered zero-copy from `'Constant` memory. Binaries that do not import `/slate/font/bundled` pay zero binary size overhead and can still use the tiny 768-byte 8×8 bitmap fallback (`DefaultFontStorage`).
 
 ---
 
@@ -97,18 +97,18 @@ Each frame:
 
 Slate's 6-pass solver supports Clay-style axis sizing along both axes independently:
 
-- `sc/fit ()`, `sc/fitMin px`, `sc/fitMax px`, `sc/fitRange lo hi` — shrink-wrap to children.
-- `sc/grow ()`, `sc/growWeight w`, `sc/growRange lo hi` — share remaining parent space.
-- `sc/fixed px` — exact logical pixel extent.
-- `sc/percent frac` — fraction (`0.0..=1.0`) of the parent's inner extent.
+- `sc/fit ()`, `sc/fitMin px`, `sc/fitMax px`, `sc/fitRange lo hi`: shrink-wrap to children.
+- `sc/grow ()`, `sc/growWeight w`, `sc/growRange lo hi`: share remaining parent space.
+- `sc/fixed px`: exact logical pixel extent.
+- `sc/percent frac`: fraction (`0.0..=1.0`) of the parent's inner extent.
 - Convenience pairs: `sc/sizing w h`, `sc/grow2 ()`, `sc/growW ()`, `sc/growH ()`, `sc/fixed2 w h`.
 
 ### Layout Modes
 
-- `sc/row` (`.row`) — logical horizontal flex row (reverses automatically under `.rtl`).
-- `sc/col` (`.col`) — vertical flex column.
-- `sc/box` — general container supporting `.row_ltr`, `.row_rtl`, `.wrap = true` (flex-wrap), `justify`, `align_items`, `clip` (`scroll_x`/`scroll_y`), and `floating`.
-- `sc/flow` (`.inline_flow`) — rich BiDi inline formatting context mixing styled `sc/span` text runs, `sc/inlineBox` (`U+FFFC` inline-block widgets such as badges or chips), and explicit `sc/lineBreak ()`:
+- `sc/row` (`.row`): logical horizontal flex row (reverses automatically under `.rtl`).
+- `sc/col` (`.col`): vertical flex column.
+- `sc/box`: general container supporting `.row_ltr`, `.row_rtl`, `.wrap = true` (flex-wrap), `justify`, `align_items`, `clip` (`scroll_x`/`scroll_y`), and `floating`.
+- `sc/flow` (`.inline_flow`): BiDi inline formatting context mixing styled `sc/span` text runs, `sc/inlineBox` (`U+FFFC` inline-block widgets such as badges or chips), and explicit `sc/lineBreak ()`:
 
 ```tess noplay
 sc/flow { .sizing = sc/growW () } fun.
@@ -152,7 +152,7 @@ Every element selects at most **one** semantic `StyleClassId` (`sc/class_card`, 
 Slate ships four typography tiers with zero C/C++ dependencies:
 
 1. **Bundled Noto Sans / Noto Mono core family (`/slate/font/bundled`):**
-   - `sans_regular_ttf` (`NotoSans-Regular.ttf`, ~501 KiB, SIL OFL 1.1 — Latin, Greek, Cyrillic)
+   - `sans_regular_ttf` (`NotoSans-Regular.ttf`, ~501 KiB, SIL OFL 1.1; Latin, Greek, Cyrillic)
    - `sans_bold_ttf` (`NotoSans-Bold.ttf`, ~504 KiB, SIL OFL 1.1)
    - `mono_regular_ttf` (`NotoMono-Regular.ttf`, ~106 KiB, SIL OFL 1.1)
    - Load zero-copy in GPU backends via `renderer.loadBundledSans ()`, `renderer.loadBundledBold ()`, or `renderer.loadBundledMono ()`, or parse directly from `'Constant` memory with `sf/bundled/parseSansRegular ()`.
@@ -178,12 +178,12 @@ Slate itself produces flat, backend-agnostic `RenderCommand`s (`.rect`, `.image`
 
 ### Why Grout UI Supports Both WebGPU and WebGL2
 
-WebGL2 (OpenGL ES 3.0) does not support shader storage buffers (SSBOs). By packing up to `128` `UiQuadInstance` records (`16 + 128 × 96 = 12,304` bytes) inside a `std140` uniform block (`UiQuadBatchUniform`, safely beneath WebGL2's mandatory 16 KiB `MAX_UNIFORM_BLOCK_SIZE`), `/grout/ui`'s single inline `.spirv32` shader compiles cleanly through `naga.wasm` to:
+WebGL2 (OpenGL ES 3.0) does not support shader storage buffers (SSBOs). By packing up to `128` `UiQuadInstance` records (`16 + 128 × 96 = 12,304` bytes) inside a `std140` uniform block (`UiQuadBatchUniform`, safely beneath WebGL2's mandatory 16 KiB `MAX_UNIFORM_BLOCK_SIZE`), `/grout/ui`'s single inline `.spirv32` shader compiles through `naga.wasm` to:
 
 - **WGSL** on WebGPU (`WebGpuGfxHost`), and
 - **GLSL ES 300** on WebGL2 (`WebGl2GfxHost`, using core WebGL2 `R8` textures, `WebGLSampler`, `bindBufferRange` UBO offsets, bottom-left Y-flipped hardware `gl.scissor`, premultiplied alpha blending, and `drawArraysInstanced`).
 
-Browsers automatically select WebGPU when available and seamlessly fall back to WebGL2 everywhere else (pass `?backend=webgl2` on the **[Live Demo](demo/)** to test WebGL2 explicitly).
+Browsers automatically select WebGPU when available and fall back to WebGL2 everywhere else (pass `?backend=webgl2` on the **[Live Demo](demo/)** to test WebGL2 explicitly).
 
 ---
 

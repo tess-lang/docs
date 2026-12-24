@@ -57,7 +57,7 @@ Output returned by `compileModule` / `finishModule`, living purely in caller reg
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `CompileOutput R` |  |
-| `deinit` | `fun $R2: Region, self: ptr R2 (CompileOutput R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
+| `deinit` | `fun $R2: Region, self: ptr R2 (CompileOutput R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `isOk` | `fun $R2: Region, self: ptr R2 (CompileOutput R) -> Bool with [/mem/Read R2]` |  |
 
 ### `CompiledFunc`
@@ -101,8 +101,8 @@ Self-contained machine code, relocations, jump tables, and unwind metadata for o
 | --- | --- | --- |
 | `empty` | `CompiledFunc R` | Constructs an empty `CompiledFunc`. |
 | `codeLen` | `fun $R2: Region, self: ptr R2 (CompiledFunc R) -> U32 with [/mem/Read R2]` | Returns the function's machine-code byte length (valid even after `releaseCodeBuffers`). |
-| `releaseCodeBuffers` | `fun $R2: Region, self: ptr R2 (CompiledFunc R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Releases machine code, relocation, jump-table, and register-range buffers once merged into `ObjFile`, preserving `code_size`, `pc_locs`, `var_locs`, and `frame_notes` for subsequent debug-info emission. |
-| `deinit` | `fun $R2: Region, self: ptr R2 (CompiledFunc R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Releases all owned buffers. |
+| `releaseCodeBuffers` | `fun $R2: Region, self: ptr R2 (CompiledFunc R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Releases machine code, relocation, jump-table, and register-range buffers once merged into `ObjFile`, preserving `code_size`, `pc_locs`, `var_locs`, and `frame_notes` for subsequent debug-info emission. |
+| `deinit` | `fun $R2: Region, self: ptr R2 (CompiledFunc R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Releases all owned buffers. |
 
 ### `PrepareResult`
 
@@ -180,8 +180,8 @@ compileFuncAt : fun
         /mem/Read Rprep
         /mem/Read Rp
         /mem/Write Rs
-        /mem/Write Rm
         Alloc Rs
+        /mem/Write Rm
         Alloc Rm
     ]
 ```
@@ -208,7 +208,6 @@ compileModule : fun
         /mem/Read Rm
         Alloc R
         /mem/Write Rm
-        /mem/Write Rmod
         Alloc Rm
     ]
 ```

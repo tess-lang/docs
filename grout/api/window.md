@@ -274,9 +274,9 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `create` | `fun cfg: WindowConfig -> GlfwWindow with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Affinity 'Main]` | Create a new client-API-free (`GLFW_NO_API`) desktop window on the main thread. |
-| `destroy` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Affinity 'Main]` | Destroy the underlying GLFW window and any cached cursors on the main thread. |
-| `createVulkanSurfaceRaw` | `fun $R: Region, self: ptr R GlfwWindow, vk_instance: opt ptr 'C Opaque, $Rs: Region, out_surface: ptr Rs opt ptr 'C Opaque -> I32 with [/host/Interop, /mem/Read R, /mem/Write Rs, Affinity 'Main]` | Create a Vulkan `VkSurfaceKHR` via GLFW using opaque handles, returning the raw `VkResult` code. |
+| `create` | `fun cfg: WindowConfig -> GlfwWindow with [/host/Interop, /ctrl/Err, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Create a new client-API-free (`GLFW_NO_API`) desktop window on the main thread. |
+| `destroy` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, /mem/Write R, Alloc 'C, Affinity 'Main]` | Destroy the underlying GLFW window and any cached cursors on the main thread. |
+| `createVulkanSurfaceRaw` | `fun $R: Region, self: ptr R GlfwWindow, vk_instance: opt ptr 'C Opaque, $Rs: Region, out_surface: ptr Rs opt ptr 'C Opaque -> I32 with [/host/Interop, /mem/Read R, /mem/Write Rs, Affinity 'Main]` |  |
 | `nativeHandleU64` | `fun $R: Region, self: ptr R GlfwWindow -> U64 with [/mem/Read R]` | Return an opaque 64-bit integer token representing the native `GLFWwindow*` pointer. |
 | `show` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Make the window visible on the main thread. |
 | `hide` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` | Hide the window on the main thread. |
@@ -292,7 +292,7 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 | `clipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rd: Region, dst: str Rd -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
 | `pollInput` | `fun $R: Region, self: ptr R GlfwWindow, $Ri: Region, dst: ptr Ri InputState -> () with [/host/Interop, /mem/Read R, /mem/Read Ri, /mem/Write Ri, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Sample GLFW keyboard, mouse, scroll, key-repeat, and typed UTF-32 character state into `InputState`. |
 | `syncState` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, dst: ptr Rs WindowState -> () with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Synchronize window dimensions, DPI scale, close flag, and native handle into `WindowState`. |
-| `syncMetaWorld` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, state: ptr Rs WindowState, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write Rs, /mem/Read Rm, /mem/Read RM, /mem/Write Rm, /mem/Write RM, Alloc RM]` | Update the `ecs/WindowHandle` component on `entity` inside the Host `MetaWorld`. |
+| `syncMetaWorld` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, state: ptr Rs WindowState, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write Rs, /mem/Read Rm, /mem/Read RM, /mem/Write RM, Alloc RM]` | Update the `ecs/WindowHandle` component on `entity` inside the Host `MetaWorld`. |
 
 ### `InputState`
 

@@ -326,14 +326,14 @@ Freestanding in-memory `GroutGfx` recording and validation backend for native an
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `init` | `fun width: U32, height: U32 -> GfxRecorder RM` | Initialize a new `GfxRecorder` with presentation dimensions `(width, height)`. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> () with [/mem/Read RM, /mem/Read Rs, /mem/Write RM, /mem/Write Rs, Alloc RM]` | Release all recorded lists and buffers. |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc RM]` | Release all recorded lists and buffers. |
 | `clearCommands` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> () with [/mem/Read Rs, /mem/Write Rs]` | Clear recorded commands and frame draw/dispatch counters while preserving GPU resources. |
 | `findShaderPtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), handle: ShaderHandle -> opt ptr RM RecordedShader with [/mem/Read RM, /mem/Read Rs]` | Look up a recorded shader by `handle`. |
 | `findShaderByNamePtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), $Rn: Region, name: str Rn -> opt ptr RM RecordedShader with [/mem/Read RM, /mem/Read Rs, /mem/Read Rn]` | Look up an alive recorded shader by `name`. |
 | `findBufferPtr` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM), handle: BufferHandle -> opt ptr RM RecordedBuffer with [/mem/Read RM, /mem/Read Rs]` | Look up a recorded buffer by `handle`. |
 | `aliveShaderCount` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> U32 with [/mem/Read RM, /mem/Read Rs]` | Return the number of currently alive registered shaders. |
 | `commandCount` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> USize with [/mem/Read Rs]` | Return the total number of recorded commands. |
-| `lastWriteBytes` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> str RM with [/mem/Read RM, /mem/Read Rs]` | Borrow the raw bytes from the most recent `writeBuffer` upload. |
+| `lastWriteBytes` | `fun $Rs: Region, self: ptr Rs (GfxRecorder RM) -> str RM with [/mem/Read Rs]` | Borrow the raw bytes from the most recent `writeBuffer` upload. |
 
 ### `LoadOp`
 

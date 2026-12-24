@@ -166,7 +166,7 @@ public NativeBuildEffects = fun R: Region -> Row.
     ]
 ```
 
-Because `TaskFn R` callbacks are wrapped automatically with `/mem/systemAllocator R`, `/fs/hostFsRead R`, `/fs/hostFsWrite R`, and `/process/hostProcess R`, your step functions have full region-safe filesystem and subprocess capabilities out of the box (and native `build.tess` runners build without requiring `libc` on Linux/Windows).
+Because `TaskFn R` callbacks are wrapped automatically with `/mem/systemAllocator R`, `/fs/hostFsRead R`, `/fs/hostFsWrite R`, and `/process/hostProcess R`, your step functions have full region-safe filesystem and subprocess capabilities by default (and native `build.tess` runners build without requiring `libc` on Linux/Windows).
 
 ---
 
@@ -231,7 +231,7 @@ Because `TaskFn R` callbacks are wrapped automatically with `/mem/systemAllocato
 
 ### 1. Compiling Native, Wasm32, and SPIR-V Targets
 
-*(Tip: for shaders shared directly with CPU/Wasm code, prefer inline `shader.` / `shader [/attr/target .spirv64].` blocks inside `.tess` modules—they compile automatically with the enclosing binary or `.wasm` module and embed SPIR-V + reflection into `'Constant` data and `tess.shaders`. Use standalone `.shader.tess` build steps when emitting separate `.spv` files on disk.)*
+*(Tip: for shaders shared directly with CPU/Wasm code, prefer inline `shader.` / `shader [/attr/target .spirv64].` blocks inside `.tess` modules: they compile automatically with the enclosing binary or `.wasm` module and embed SPIR-V + reflection into `'Constant` data and `tess.shaders`. Use standalone `.shader.tess` build steps when emitting separate `.spv` files on disk.)*
 
 ```tess noplay
 private buildShader = fun ctx: ptr $R (/build/BuildCtx R) -> () with (/build/NativeBuildEffects R).

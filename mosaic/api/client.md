@@ -32,8 +32,8 @@ Client = newtype struct { .inst: opt ptr 'C Instance = null, .device: opt ptr 'C
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun config: Config -> Client with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Affinity 'Main]` |  |
-| `deinit` | `fun $R: Region, self: ptr R Client -> () with [/host/Interop, /mem/Read R, /mem/Write R, /mem/Read 'C, /mem/Write 'C, Alloc 'C, Affinity 'Main]` |  |
+| `init` | `fun config: Config -> Client with [/host/Interop, /ctrl/Err, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` |  |
+| `deinit` | `fun $R: Region, self: ptr R Client -> () with [/host/Interop, /mem/Read R, /mem/Write R, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` |  |
 | `pollEvents` | `fun $R: Region, self: ptr R Client -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |
 | `getCommandBuffer` | `fun $R: Region, self: ptr R Client, frame_id: U32 -> ptr 'C CommandBuffer with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` |  |
 | `validationErrors` | `fun $R: Region, self: ptr R Client -> U32 with [/mem/Read R, /mem/Read 'C]` |  |

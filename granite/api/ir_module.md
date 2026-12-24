@@ -109,7 +109,7 @@ Basic block owning SSA block parameters and an intrusive doubly-linked instructi
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `Block R` |  |
-| `deinit` | `fun $R2: Region, self: ptr R2 (Block R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
+| `deinit` | `fun $R2: Region, self: ptr R2 (Block R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` |  |
 
 ### `CallSig`
 
@@ -365,14 +365,14 @@ Defined SSA function body living in region `R`.
 | `valueCount` | `fun $R2: Region, self: ptr R2 (Function R) -> USize with [/mem/Read R2]` |  |
 | `valueType` | `fun $R2: Region, self: ptr R2 (Function R), v: StrId -> Type with [/mem/Read R, /mem/Read R2]` |  |
 | `getInst` | `fun $R2: Region, self: ptr R2 (Function R), id: StrId -> Inst with [/mem/Read R, /mem/Read R2]` |  |
-| `getInstPtr` | `fun $R2: Region, self: ptr R2 (Function R), id: StrId -> ptr R Inst with [/mem/Read R, /mem/Read R2]` |  |
-| `getBlockPtr` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId -> ptr R (Block R) with [/mem/Read R, /mem/Read R2]` |  |
+| `getInstPtr` | `fun $R2: Region, self: ptr R2 (Function R), id: StrId -> ptr R Inst with [/mem/Read R2]` |  |
+| `getBlockPtr` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId -> ptr R (Block R) with [/mem/Read R2]` |  |
 | `blockParams` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId -> ptr R slice StrId with [/mem/Read R, /mem/Read R2]` |  |
-| `instArgs` | `fun $R2: Region, self: ptr R2 (Function R), ix: Inst -> ptr R slice StrId with [/mem/Read R, /mem/Read R2]` |  |
+| `instArgs` | `fun $R2: Region, self: ptr R2 (Function R), ix: Inst -> ptr R slice StrId with [/mem/Read R2]` |  |
 | `jtTargets` | `fun $R2: Region, self: ptr R2 (Function R), jtid: StrId -> ptr R slice StrId with [/mem/Read R, /mem/Read R2]` |  |
 | `addInlineAsm` | `fun $R2: Region, self: ptr R2 (Function R), $Rt: Region, template: str Rt, $Rop: Region, ops: ptr Rop slice AsmOperand, $Rsy: Region, syms: ptr Rsy slice AsmSymRef, clobber_gpr_mask: U64, clobber_fpr_mask: U64, clobbers_mem: Bool, is_volatile: Bool -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rt, Alloc R, /mem/Read Rop, /mem/Read Rsy]` |  |
 | `pushAsmName` | `fun $R2: Region, self: ptr R2 (Function R), $Rn: Region, name: str Rn -> struct { .start: U32, .len: U32 } with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rn, Alloc R]` |  |
-| `asmBytes` | `fun $R2: Region, self: ptr R2 (Function R), start: U32, len: U32 -> str R with [/mem/Read R, /mem/Read R2]` |  |
+| `asmBytes` | `fun $R2: Region, self: ptr R2 (Function R), start: U32, len: U32 -> str R with [/mem/Read R2]` |  |
 | `asmOperands` | `fun $R2: Region, self: ptr R2 (Function R), asm_idx: U32 -> ptr R slice AsmOperand with [/mem/Read R, /mem/Read R2]` |  |
 | `asmSyms` | `fun $R2: Region, self: ptr R2 (Function R), asm_idx: U32 -> ptr R slice AsmSymRef with [/mem/Read R, /mem/Read R2]` |  |
 | `createBlock` | `fun $R2: Region, self: ptr R2 (Function R) -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
@@ -383,12 +383,12 @@ Defined SSA function body living in region `R`.
 | `addJumpTable` | `fun $R2: Region, self: ptr R2 (Function R), default_blk: StrId, $Rt: Region, targets: ptr Rt slice StrId -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rt, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `pushArgs` | `fun $R2: Region, self: ptr R2 (Function R), $Rx: Region, xs: ptr Rx slice StrId -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rx, Alloc R]` |  |
 | `allocInst` | `fun $R2: Region, self: ptr R2 (Function R), proto: Inst -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Allocates a new `Inst` (and its result `ValueId`s if non-void) without linking it into a block. |
-| `appendInst` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Appends an unlinked instruction to the end of block `bid`. |
-| `insertInstBefore` | `fun $R2: Region, self: ptr R2 (Function R), before_id: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Inserts unlinked instruction `iid` immediately before `before_id`. |
-| `insertInstAfter` | `fun $R2: Region, self: ptr R2 (Function R), after_id: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Inserts unlinked instruction `iid` immediately after `after_id`. |
-| `removeInst` | `fun $R2: Region, self: ptr R2 (Function R), iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Unlinks `iid` from its basic block and marks it removed. |
-| `replaceAllUses` | `fun $R2: Region, self: ptr R2 (Function R), old_v: StrId, new_v: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Replaces every operand use of `old_v` with `new_v` across all live instructions. |
-| `applyValueRemap` | `fun $R2: Region, self: ptr R2 (Function R), $Rm: Region, remap: ptr Rm slice StrId -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rm, /mem/Write Rm]` | Applies a batch value remapping table across all live blocks in one linear O(n_insts) pass. |
+| `appendInst` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Appends an unlinked instruction to the end of block `bid`. |
+| `insertInstBefore` | `fun $R2: Region, self: ptr R2 (Function R), before_id: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Inserts unlinked instruction `iid` immediately before `before_id`. |
+| `insertInstAfter` | `fun $R2: Region, self: ptr R2 (Function R), after_id: StrId, iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Inserts unlinked instruction `iid` immediately after `after_id`. |
+| `removeInst` | `fun $R2: Region, self: ptr R2 (Function R), iid: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Unlinks `iid` from its basic block and marks it removed. |
+| `replaceAllUses` | `fun $R2: Region, self: ptr R2 (Function R), old_v: StrId, new_v: StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Replaces every operand use of `old_v` with `new_v` across all live instructions. |
+| `applyValueRemap` | `fun $R2: Region, self: ptr R2 (Function R), $Rm: Region, remap: ptr Rm slice StrId -> () with [/mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read Rm, /mem/Write Rm]` | Applies a batch value remapping table across all live blocks in one linear O(n_insts) pass. |
 
 ### `InlineAsmDesc`
 

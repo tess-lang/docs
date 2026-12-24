@@ -163,10 +163,10 @@ Chained-slab arena allocator over region `R` backed by ambient `/mem/Alloc R`.
 | --- | --- | --- |
 | `empty` | `ArenaAllocator R` | Empty arena allocator with no allocated slabs. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R) -> () with [/mem/Read R, /mem/Write R2, /mem/Read R2, Alloc R]` | Free every slab in the chain via ambient `/mem/Alloc R`. |
-| `reset` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Free all extra slabs and rewind the first slab for reuse. |
+| `reset` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R) -> () with [/mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` | Free all extra slabs and rewind the first slab for reuse. |
 | `allocRaw` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), byte_len: USize, alignment: USize -> opt str R with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Bump-allocate `byte_len` bytes aligned to `alignment`, allocating a new slab when needed. |
-| `resizeRaw` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), buf: str R, alignment: USize, new_len: USize -> Bool with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Resize `buf` in place when it is at the end of the active slab or when shrinking. |
-| `freeRaw` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), buf: str R, alignment: USize -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation in the active slab. |
+| `resizeRaw` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), buf: str R, _alignment: USize, new_len: USize -> Bool with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Resize `buf` in place when it is at the end of the active slab or when shrinking. |
+| `freeRaw` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), buf: str R, _alignment: USize -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation in the active slab. |
 | `run` | `fun $R2: Region, self: ptr R2 (ArenaAllocator R), $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R, ...Rest]` | Execute `body` with ambient `Alloc R` handled by this arena allocator. |
 
 ### `ArrayList`
@@ -232,16 +232,16 @@ Growable dense bitset backed by `ArrayList R U64`.
 | `empty` | `BitSet R` | Empty bitset with zero allocated words. |
 | `initCapacity` | `fun n_bits: USize -> BitSet R with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R]` | Create a cleared bitset pre-sized to hold at least `n_bits` bits. |
 | `deinit` | `fun $R2: Region, self: ptr R2 (BitSet R) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Free the underlying word storage via ambient `/mem/Alloc R`. |
-| `clear` | `fun $R2: Region, self: ptr R2 (BitSet R) -> () with [/mem/Write R, /mem/Write R2, /mem/Read R2]` | Clear all bits to zero while retaining allocated capacity. |
+| `clear` | `fun $R2: Region, self: ptr R2 (BitSet R) -> () with [/mem/Write R, /mem/Read R2]` | Clear all bits to zero while retaining allocated capacity. |
 | `bitCapacity` | `fun $R2: Region, self: ptr R2 (BitSet R) -> USize with [/mem/Read R2]` | Return the number of bits currently addressable without growing. |
 | `ensureBits` | `fun $R2: Region, self: ptr R2 (BitSet R), n_bits: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Grow word storage with zeroed words to hold at least `n_bits` bits. |
 | `isSet` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> Bool with [/mem/Read R, /mem/Read R2]` | Return `true` if bit `bit` is set. |
 | `set` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Set bit `bit` to `1`, growing the bitset if needed. |
-| `unset` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Clear bit `bit` to `0` if within current capacity. |
+| `unset` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Clear bit `bit` to `0` if within current capacity. |
 | `toggle` | `fun $R2: Region, self: ptr R2 (BitSet R), bit: USize -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Flip bit `bit`, growing the bitset if needed. |
 | `count` | `fun $R2: Region, self: ptr R2 (BitSet R) -> USize with [/mem/Read R, /mem/Read R2]` | Return the total number of set bits (population count). |
 | `unionWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R3, Alloc R]` | Update this bitset in place to the bitwise union with `other`. |
-| `intersectWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read R3]` | Update this bitset in place to the bitwise intersection with `other`. |
+| `intersectWith` | `fun $R2: Region, self: ptr R2 (BitSet R), $R3: Region, other: ptr R3 (BitSet R) -> () with [/mem/Read R, /mem/Write R, /mem/Read R2, /mem/Read R3]` | Update this bitset in place to the bitwise intersection with `other`. |
 
 ### `BoundedArray`
 
@@ -298,8 +298,8 @@ Bump allocator over a caller-provided byte slice `ptr RBuf slice U8`.
 | `save` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf) -> USize with [/mem/Read R2]` | Return the current bump offset as a rollback checkpoint. |
 | `restore` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), mark: USize -> () with [/mem/Write R2]` | Rewind the bump offset to a previously saved checkpoint `mark`. |
 | `allocRaw` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), byte_len: USize, alignment: USize -> opt str RBuf with [/mem/Write R2, /mem/Read R2]` | Bump-allocate `byte_len` bytes aligned to `alignment`, returning `null` if insufficient space. |
-| `resizeRaw` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), buf: str RBuf, alignment: USize, new_len: USize -> Bool with [/mem/Write R2, /mem/Read R2]` | Resize `buf` in place when it is the most recent allocation or when shrinking. |
-| `freeRaw` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), buf: str RBuf, alignment: USize -> () with [/mem/Write R2, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation at the top of the buffer. |
+| `resizeRaw` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), buf: str RBuf, _alignment: USize, new_len: USize -> Bool with [/mem/Write R2, /mem/Read R2]` | Resize `buf` in place when it is the most recent allocation or when shrinking. |
+| `freeRaw` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), buf: str RBuf, _alignment: USize -> () with [/mem/Write R2, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation at the top of the buffer. |
 | `run` | `fun $R2: Region, self: ptr R2 (FixedBufferAllocator RBuf), $O: Type, $Rest: Row, body: (fun -> O with [Alloc RBuf, ...Rest]) -> O with [/mem/Write R2, /mem/Read R2, ...Rest]` | Execute `body` with ambient `Alloc RBuf` handled by this bump allocator. |
 
 ### `FreeListAllocator`
@@ -341,8 +341,8 @@ Block layout (16-byte aligned, minimum block size 32 bytes):
 | `initSlice` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), buf: str R -> Bool with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Convenience initializer over a caller-provided byte slice `ptr R slice U8`. |
 | `extendRegion` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), new_end_addr: USize -> Bool with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Extend the managed contiguous range from `self.heap_end` to `new_end_addr` (16-byte aligned). |
 | `allocRaw` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), byte_len: USize, alignment: USize -> opt str R with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Allocate `byte_len` bytes aligned to `alignment`, returning `null` when no fitting block exists. |
-| `resizeRaw` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), buf: str R, alignment: USize, new_len: USize -> Bool with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Resize `buf` in place by shrinking or absorbing an immediately following free block. |
-| `freeRaw` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), buf: str R, alignment: USize -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Free a previously allocated slice and coalesce it with adjacent free blocks. |
+| `resizeRaw` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), buf: str R, _alignment: USize, new_len: USize -> Bool with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Resize `buf` in place by shrinking or absorbing an immediately following free block. |
+| `freeRaw` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), buf: str R, _alignment: USize -> () with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Free a previously allocated slice and coalesce it with adjacent free blocks. |
 | `run` | `fun $R2: Region, self: ptr R2 (FreeListAllocator R), $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, ...Rest]` | Execute `body` with ambient `Alloc R` handled by this free-list allocator. |
 
 ### `HashMap`
@@ -490,7 +490,7 @@ Generational slot pool in region `R` storing values of type `T` with O(1) slot r
 | `deinit` | `fun $R2: Region, self: ptr R2 (SlotMap R T) -> () with [/mem/Write R2, /mem/Read R2, Alloc R]` | Release backing slot and freelist allocations via ambient `/mem/Alloc R`. |
 | `reserveSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), max_cap: opt U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Reserve an unused slot index (up to optional `max_cap`) without yet marking it live. |
 | `releaseUnusedSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32 -> () with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Return a previously reserved but uncommitted slot index back to the freelist. |
-| `commitSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, value: T -> SlotHandle with [/mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2]` | Populate a reserved slot `idx` with `value`, mark it live, and return its `SlotHandle`. |
+| `commitSlot` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, value: T -> SlotHandle with [/mem/Read R, /mem/Write R, /mem/Read R2]` | Populate a reserved slot `idx` with `value`, mark it live, and return its `SlotHandle`. |
 | `insert` | `fun $R2: Region, self: ptr R2 (SlotMap R T), value: T -> SlotHandle with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` | Insert `value` into a free or newly appended slot and return its `SlotHandle`. |
 | `getPtr` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, gen: U32 -> ptr R T with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Borrow a pointer to the live value at `(idx, gen)`, unwinding `'UseAfterFree` if stale. |
 | `get` | `fun $R2: Region, self: ptr R2 (SlotMap R T), idx: U32, gen: U32 -> T with [/ctrl/Err, /mem/Read R, /mem/Read R2]` | Read a copy of the live value at `(idx, gen)`, unwinding `'UseAfterFree` if stale. |
@@ -541,7 +541,7 @@ Backed by `tess_rt_alloc`/`tess_rt_free` (direct `mmap` slab/large allocator on 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `allocRaw` | `fun self: SystemAllocator R, byte_len: USize, alignment: USize -> opt str R with [/host/Interop]` | Allocate `byte_len` bytes with power-of-two `alignment`, returning `null` on failure. |
-| `resizeRaw` | `fun self: SystemAllocator R, buf: str R, alignment: USize, new_len: USize -> Bool with [/host/Interop]` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
+| `resizeRaw` | `fun self: SystemAllocator R, buf: str R, _alignment: USize, new_len: USize -> Bool` | Attempt to resize an allocation in place (succeeds when shrinking `new_len <= buf.len`). |
 | `freeRaw` | `fun self: SystemAllocator R, buf: str R, alignment: USize -> () with [/host/Interop]` | Release a byte slice previously allocated with `alignment`. |
 | `run` | `fun self: SystemAllocator R, $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/host/Interop, ...Rest]` | Execute `body` with `/mem/Alloc R` discharged by this freestanding system allocator. |
 
@@ -576,8 +576,8 @@ Virtual-memory backed bump arena mapped into region `R`.
 | `reset` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity) -> () with [/mem/Write R2]` | Reset the bump offset to zero while keeping committed pages. |
 | `ensureCapacity` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), req_cap: USize -> Bool with [/mem/Write R2, /mem/Read R2]` | Reserve and commit enough virtual memory pages to cover at least `req_cap` bytes. |
 | `allocRaw` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), byte_len: USize, alignment: USize -> opt str R with [/mem/Write R2, /mem/Read R2]` | Bump-allocate `byte_len` bytes aligned to `alignment`, committing pages as needed. |
-| `resizeRaw` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), buf: str R, alignment: USize, new_len: USize -> Bool with [/mem/Write R2, /mem/Read R2]` | Resize `buf` in place when it is the top allocation or when shrinking. |
-| `freeRaw` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), buf: str R, alignment: USize -> () with [/mem/Write R2, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation at the top of the arena. |
+| `resizeRaw` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), buf: str R, _alignment: USize, new_len: USize -> Bool with [/mem/Write R2, /mem/Read R2]` | Resize `buf` in place when it is the top allocation or when shrinking. |
+| `freeRaw` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), buf: str R, _alignment: USize -> () with [/mem/Write R2, /mem/Read R2]` | Reclaim `buf` if it is the most recent allocation at the top of the arena. |
 | `run` | `fun $R2: Region, self: ptr R2 (VArena R max_capacity initial_capacity), $O: Type, $Rest: Row, body: (fun -> O with [Alloc R, ...Rest]) -> O with [/mem/Write R2, /mem/Read R2, ...Rest]` | Execute `body` with ambient `Alloc R` handled by this virtual-memory arena. |
 
 ### `VArenaDefault`

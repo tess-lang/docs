@@ -1,6 +1,6 @@
 # Mosaic Engine Architecture & Vulkan Sub-Allocator
 
-This guide explains how Mosaic structures resource ownership, initializes and tears down Vulkan 1.3 cleanly, sub-allocates GPU memory with its pure-Tess TLSF allocator (`mosaic/src/gpu/alloc.tess`), and shares ECS linear memory with sandboxed Wasm32 plugins.
+This guide explains how Mosaic structures resource ownership, initializes and tears down Vulkan 1.3 deterministically, sub-allocates GPU memory with its pure-Tess TLSF allocator (`mosaic/src/gpu/alloc.tess`), and shares ECS linear memory with sandboxed Wasm32 plugins.
 
 ## Engine Ownership and Lifecycle
 
@@ -34,7 +34,7 @@ On `Client.deinit ()`, `gpu.waitDeviceIdle ()` drains in-flight work first, and 
 
 ## Required Vulkan 1.3 Capabilities
 
-Mosaic targets a modern Vulkan 1.3 baseline so shaders and host code stay concise without legacy render-pass or descriptor-set fallbacks. `Instance.pickPhysicalDevice` verifies each capability upfront:
+Mosaic targets a Vulkan 1.3 baseline so shaders and host code stay concise without Vulkan 1.0 render-pass or per-material descriptor-set fallbacks. `Instance.pickPhysicalDevice` verifies each capability upfront:
 
 | Feature / Extension | Requirement | Purpose |
 |---|---|---|
