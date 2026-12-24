@@ -375,7 +375,7 @@ Return `true` when `policy` permits capability namespace `cap` (not denied and p
 
 ```tess
 readCallerMem0 : fun caller: opt ptr 'C Opaque, ptr_off: U32, len: U32 -> str 'C
-    with [/host/Interop, /ctrl/Err, /mem/Read 'C, /mem/Write 'C]
+    with [/host/Interop, /ctrl/Err]
 ```
 
 Borrow a bounds-checked slice from the active Wasm caller's default Memory 0.
