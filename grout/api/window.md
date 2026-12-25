@@ -1189,7 +1189,7 @@ runWindowOnMainThread : fun
     state: ptr Rw WindowState
     $Out: Type
     $Rest: Row
-    body: (fun -> Out with [GroutWindow, GroutInput, Affinity 'Main, ...Rest])
+    body: (fun -> Out with [Affinity 'Main, GroutWindow, GroutInput, ...Rest])
 -> Out
     with [/mem/Read Rw, /mem/Write Rw, Affinity 'Main, ...Rest]
 ```

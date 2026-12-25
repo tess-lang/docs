@@ -3,6 +3,7 @@
 | Module | Summary |
 | --- | --- |
 | [`/mosaic/api`](api.md) | Engine versioning and top-level configuration types bridged directly to Layer 2 `/grout`. |
+| [`/mosaic/audio`](audio.md) | Mosaic Layer 3 audio facade (`/mosaic/audio`) built directly on Layer 2 `/grout/audio`. |
 | [`/mosaic/client`](client.md) | Main entry point for realtime Mosaic clients: manages `/grout/window/GlfwRuntime` (vendored GLFW 3.4), Vulkan Instance, Device, Gpu, primary Window/SwapChain, and per-frame CommandBuffers in strict dependency order. |
 | [`/mosaic/events`](events.md) | Unified Mosaic event facade (`/mosaic/events`) and portable engine/lifecycle event types. |
 | [`/mosaic/frame`](frame.md) | frame lifetime and double-buffered in-flight slot utilities |

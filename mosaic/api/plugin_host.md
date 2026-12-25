@@ -53,6 +53,7 @@ and automatic `EngineEvents` lifecycle & input dispatch.
 | `hostContext` | `fun $R: Region, self: ptr R PluginHost -> ptr 'C WasmHostContext with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` |  |
 | `time` | `fun $R: Region, self: ptr R PluginHost -> ptr 'C FrameTime with [/ctrl/Err, /mem/Read R]` |  |
 | `input` | `fun $R: Region, self: ptr R PluginHost -> ptr 'C InputState with [/ctrl/Err, /mem/Read R]` |  |
+| `attachAudio` | `fun $R: Region, self: ptr R PluginHost, engine: opt ptr 'C (AudioEngine 'C) -> () with [/ctrl/Err, /mem/Read R, /mem/Read 'C, /mem/Write 'C]` | Attach (or detach with `null`) a host-owned `/grout/audio/AudioEngine 'C` to bridge `"grout.audio"` for Wasm plugins. |
 | `renderQueue` | `fun $R: Region, self: ptr R PluginHost -> ptr 'C RenderQueue with [/ctrl/Err, /mem/Read R]` |  |
 | `engineEvents` | `fun $R: Region, self: ptr R PluginHost -> EngineEvents with [/ctrl/Err, /mem/Read R, /mem/Read 'C]` | Return the pre-registered built-in Mosaic `EngineEvents` handle bundle. |
 | `sendEvent` | `fun $R: Region, self: ptr R PluginHost, $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read R, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Enqueue a typed event onto the active simulation world's double-buffered queue. |

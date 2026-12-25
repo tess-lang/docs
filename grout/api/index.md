@@ -4,6 +4,7 @@
 | --- | --- |
 | [`/grout/app`](app.md) | Public `/grout/app` facade exporting concrete realtime application schedules (`startup`, `fixed_update`, `frame_update`, `render`, `reload`, `shutdown`), `App RM RSlab`, and `FrameTime` / `GroutTime`. |
 | [`/grout/asset`](asset.md) | Public `/grout/asset` facade exporting the Layer 2 `AssetServer` resource and mount metadata. |
+| [`/grout/audio`](audio.md) | Layer 2 portable audio module (`/grout/audio`). |
 | [`/grout/ecs`](ecs.md) | Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, and `"grout.ecs"` / `"grout.ecs.slab"` / `"grout.events"` SDKs. |
 | [`/grout/gfx`](gfx.md) | Layer 2 portable GPU shader and resource loader contract (`/grout/gfx`). |
 | [`/grout/host`](host.md) | Opt-in Layer 2 native Wasmtime and `/tess/embed` host module (`/grout/host`). |
