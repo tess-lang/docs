@@ -8,6 +8,7 @@
 | [`/mosaic/events`](events.md) | Unified Mosaic event facade (`/mosaic/events`) and portable engine/lifecycle event types. |
 | [`/mosaic/frame`](frame.md) | frame lifetime and double-buffered in-flight slot utilities |
 | [`/mosaic/gpu`](gpu.md) | Public `/mosaic/gpu` facade exporting Mosaic's pure-Tess Vulkan 1.3 sub-allocator, bindless GPU context, typed BDA buffers, images, samplers, staging buffers, command buffers, pipelines, inline shader reflection, swapchain, and `/grout/gfx` backend. |
+| [`/mosaic/image`](image.md) | Mosaic Layer 3 image facade (`/mosaic/image`) built directly on Layer 2 `/grout/image`. |
 | [`/mosaic/plugin/host`](plugin_host.md) | Mosaic Layer 3 `PluginHost` wrapping Layer 2 `/grout/host/WasmHost` with Mosaic's 2D `"mosaic.render"` Wasm capability callbacks, native `Render` discharge, and policy presets. |
 | [`/mosaic/render2d`](render2d.md) | Public `/mosaic/render2d` facade exporting the single-draw-call bindless `Renderer2D`, `Camera2D`, declarative `SpriteAtlas`, pure-Tess TGA codec, inline SPIR-V 2D shader, and hot-reloadable native `.so` `HotRenderPass`. |
 | [`/mosaic/sdk/render`](sdk_render.md) | Dual-target compiler-lowered `Render` SDK effect (`effect [/attr/abi "mosaic.render"]`), portable 2D instanced quad command queue, and native `runRender` handler. |

@@ -46,7 +46,8 @@ Bindless Vulkan 1.3 Slate UI renderer parameterized by CPU staging region `R`.
 | `.color_atlas_img` | `Image` | Bindless `VK_FORMAT_R8G8B8A8_UNORM` GPU texture backing `color_atlas`. |
 | `.has_color_atlas_img` | `Bool` | `true` while `color_atlas_img` is live. |
 | `.color_atlas_gpu_gen` | `U32` | Last uploaded `color_atlas.generation` to detect color atlas resizes. |
-| `.linear_samp` | `Sampler` | Clamp-to-edge linear sampler used for TTF glyphs, color glyphs, and images. |
+| `.linear_samp` | `Sampler` | Clamp-to-edge trilinear sampler used for TTF glyphs, color glyphs, and non-tiled images. |
+| `.repeat_linear_samp` | `Sampler` | Repeat trilinear sampler used for tiled UI images (`uv` outside `[0, 1]`). |
 | `.nearest_samp` | `Sampler` | Clamp-to-edge nearest sampler used for crisp pixel bitmap fonts. |
 | `.atlas` | `GlyphAtlas R` | CPU skyline `R8` glyph atlas with dirty-rect tracking. |
 | `.color_atlas` | `GlyphAtlas R` | CPU skyline `RGBA8` color-glyph atlas with dirty-rect tracking. |
@@ -64,7 +65,7 @@ Bindless Vulkan 1.3 Slate UI renderer parameterized by CPU staging region `R`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `init` | `fun $RG: Region, gpu: ptr RG Gpu, $RC: Region, init_cmd: ptr RC CommandBuffer, format: enum { .unknown, .r8_unorm, .r8g8b8a8_unorm, .r8g8b8a8_srgb, .b8g8r8a8_unorm, .b8g8r8a8_srgb, .r16g16b16a16_sfloat, .d32_sfloat, .d24_unorm_s8_uint }, max_quads: U32 -> MosaicUiRenderer R with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read RG, /mem/Read RC, /mem/Write RC, /mem/Write R, /mem/Write RG, Alloc R, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Initialize Vulkan 1.3 SDF UI pipeline, BDA ring buffers, `R8_UNORM` glyph atlas, and default font. |
+| `init` | `fun $RG: Region, gpu: ptr RG Gpu, $RC: Region, init_cmd: ptr RC CommandBuffer, format: enum { .unknown, .r8_unorm, .r8g8_unorm, .r8g8b8a8_unorm, .r8g8b8a8_srgb, .b8g8r8a8_unorm, .b8g8r8a8_srgb, .r16g16b16a16_sfloat, .r32g32b32a32_sfloat, .bc1_rgba_unorm, .bc1_rgba_srgb, .bc3_unorm, .bc3_srgb, .bc4_unorm, .bc5_unorm, .bc7_unorm, .bc7_srgb, .d32_sfloat, .d24_unorm_s8_uint }, max_quads: U32 -> MosaicUiRenderer R with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read RG, /mem/Read RC, /mem/Write RC, /mem/Write R, /mem/Write RG, Alloc R, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Initialize Vulkan 1.3 SDF UI pipeline, BDA ring buffers, `R8_UNORM` glyph atlas, and default font. |
 | `deinit` | `fun $RS: Region, self: ptr RS (MosaicUiRenderer R), $RG: Region, gpu: ptr RG Gpu -> () with [/host/Interop, /mem/Read R, /mem/Read RS, /mem/Read RG, /mem/Write RG, /mem/Write R, /mem/Write RS, Alloc R, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Destroy all GPU pipelines, ring buffers, images, and CPU pools owned by this renderer. |
 | `loadTtfBytesFace` | `fun $RS: Region, self: ptr RS (MosaicUiRenderer R), $Rb: Region, ttf_bytes: str Rb, face_index: U32 -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read RS, /mem/Read Rb, /mem/Write R, /mem/Write RS, Alloc R]` | Copy `ttf_bytes` into owned storage, parse face `face_index` (supporting `.ttc` collections), and register it. |
 | `loadTtfBytes` | `fun $RS: Region, self: ptr RS (MosaicUiRenderer R), $Rb: Region, ttf_bytes: str Rb -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read RS, /mem/Read Rb, /mem/Write R, /mem/Write RS, Alloc R]` | Copy `ttf_bytes` into owned storage, parse the TrueType/OpenType face, and register it. |

@@ -134,8 +134,8 @@ jobs:
           trap 'rm -rf "$tmp_kit"' EXIT
           tess doc --manifest grout/package.tess --stdlib-root base --title "Grout API Reference" --index-base-url /docs/grout/api/ -o "$tmp_kit" \
             grout/src/app.tess grout/src/asset.tess grout/src/audio.tess grout/src/ecs.tess \
-            grout/src/gfx.tess grout/src/host.tess grout/src/mod.tess grout/src/reload.tess \
-            grout/src/ui.tess grout/src/window.tess
+            grout/src/gfx.tess grout/src/host.tess grout/src/image.tess grout/src/mod.tess \
+            grout/src/reload.tess grout/src/ui.tess grout/src/window.tess
           diff -ruN docs/grout/api "$tmp_kit"
 
       - name: Verify docs/mica/api/ matches tess doc
@@ -167,7 +167,7 @@ jobs:
           trap 'rm -rf "$tmp_mosaic"' EXIT
           tess doc --manifest mosaic/package.tess --stdlib-root base --title "Mosaic API Reference" --index-base-url https://mosaic-engine.dev/api/ -o "$tmp_mosaic" \
             mosaic/src/api.tess mosaic/src/audio.tess mosaic/src/client.tess mosaic/src/events.tess \
-            mosaic/src/frame.tess mosaic/src/gpu.tess mosaic/src/plugin/host.tess \
+            mosaic/src/frame.tess mosaic/src/gpu.tess mosaic/src/image.tess mosaic/src/plugin/host.tess \
             mosaic/src/render2d.tess mosaic/src/sdk/render.tess mosaic/src/ui.tess \
             mosaic/src/window.tess
           diff -ruN docs/mosaic/api "$tmp_mosaic"

@@ -100,6 +100,7 @@ Compiler-lowered boundary effect (`"grout.gfx"`) exposing portable inline-shader
 | `createTexture` | `fun TextureDesc -> TextureHandle` | Allocate a 2D GPU texture matching `desc`. |
 | `writeTexture` | `fun TextureHandle, U32, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload tightly packed RGBA/texel `pixels` into `handle`. |
 | `writeTextureRegion` | `fun TextureHandle, U32, U32, U32, U32, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload a sub-rectangle `(x, y, width, height)` of texel `pixels` with row stride `bytes_per_row` into `handle`. |
+| `writeTextureMip` | `fun TextureHandle, U32, U32, U32, U32, $R: Region, str R -> () with [/mem/Read R]` | Upload a full mipmap level `mip_level` (`width`, `height`, row stride `bytes_per_row`) into `handle`. |
 | `destroyTexture` | `fun TextureHandle -> ()` | Release a GPU texture handle. |
 | `createSampler` | `fun SamplerDesc -> SamplerHandle` | Create a GPU texture sampler matching `desc`. |
 | `destroySampler` | `fun SamplerHandle -> ()` | Release a GPU sampler handle. |
@@ -311,7 +312,9 @@ Freestanding in-memory `GroutGfx` recording and validation backend for native an
 | `.next_pipeline_id` | `U32` |  |
 | `.next_bind_group_id` | `U32` |  |
 | `.textures_created` | `U32` | Aggregate resource and pass counters. |
+| `.last_texture_mip_levels` | `U32` |  |
 | `.texture_region_writes` | `U32` |  |
+| `.texture_mip_writes` | `U32` |  |
 | `.texture_bytes_written` | `U64` |  |
 | `.samplers_created` | `U32` |  |
 | `.bind_groups_created` | `U32` |  |
@@ -674,6 +677,15 @@ Portable pixel format supported across Vulkan 1.3 and WebGPU backends.
 | `.depth32_float` | `7` | 32-bit floating-point depth buffer (`depth32float`). |
 | `.depth24_plus_stencil8` | `8` | 24-bit depth + 8-bit stencil buffer (`depth24plus-stencil8`). |
 | `.surface_preferred` | `9` | Backend-preferred presentation swapchain format (resolved by host at pipeline creation). |
+| `.rg8_unorm` | `10` | Two-channel 8-bit unsigned normalized red-green (`rg8unorm`). |
+| `.bc1_rgba_unorm` | `11` | Block-compressed BC1 / DXT1 4x4 RGBA unsigned normalized (`bc1-rgba-unorm`). |
+| `.bc1_rgba_srgb` | `12` | Block-compressed BC1 / DXT1 4x4 RGBA sRGB (`bc1-rgba-unorm-srgb`). |
+| `.bc3_rgba_unorm` | `13` | Block-compressed BC3 / DXT5 4x4 RGBA unsigned normalized (`bc3-rgba-unorm`). |
+| `.bc3_rgba_srgb` | `14` | Block-compressed BC3 / DXT5 4x4 RGBA sRGB (`bc3-rgba-unorm-srgb`). |
+| `.bc4_r_unorm` | `15` | Block-compressed BC4 / RGTC1 4x4 red unsigned normalized (`bc4-r-unorm`). |
+| `.bc5_rg_unorm` | `16` | Block-compressed BC5 / RGTC2 4x4 red-green unsigned normalized (`bc5-rg-unorm`). |
+| `.bc7_rgba_unorm` | `17` | Block-compressed BC7 / BPTC 4x4 RGBA unsigned normalized (`bc7-rgba-unorm`). |
+| `.bc7_rgba_srgb` | `18` | Block-compressed BC7 / BPTC 4x4 RGBA sRGB (`bc7-rgba-unorm-srgb`). |
 
 ### `TextureHandle`
 

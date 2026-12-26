@@ -14,6 +14,7 @@ Generated with `tess doc --base`.
 | [`/bits`](bits.md) | Polymorphic bit manipulation, alignment, endian, LEB128, and byte-cursor utilities (`/bits/*`). |
 | [`/build`](build.md) | Tess build system API (`/build/*`) for native cached DAG `build.tess` scripts and sandboxed Wasmtime builds. |
 | [`/c`](c.md) | Standard C FFI memory, string, and pointer interop utilities (`/c/*`). |
+| [`/compress`](compress.md) | Freestanding pure-Tess CRC-32, Adler-32, DEFLATE (RFC 1951), and zlib (RFC 1950) compression (`/compress/*`). |
 | [`/comptime`](comptime.md) | Compile-time type constructors (`bitInt`, `bitFloat`, `rangeInt`, `rangeFloat`). |
 | [`/ctrl`](ctrl.md) | Standard control-flow, error-handling, pattern-extraction, and algebraic-effect utilities (`/ctrl/*`). |
 | [`/ext`](ext.md) | Layer 1 extension ABI manifest parser, declarative capability policy validator, and deterministic cross-boundary Hook Chains (`/ext/*`). |
