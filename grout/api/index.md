@@ -7,6 +7,7 @@
 | [`/grout/audio`](audio.md) | Layer 2 portable audio module (`/grout/audio`). |
 | [`/grout/ecs`](ecs.md) | Public `/grout/ecs` facade exporting the Multi-World ECS, Meta-World, schemas, and `"grout.ecs"` / `"grout.ecs.slab"` / `"grout.events"` SDKs. |
 | [`/grout/gfx`](gfx.md) | Layer 2 portable GPU shader and resource loader contract (`/grout/gfx`). |
+| [`/grout/gltf`](gltf.md) | Layer 2 freestanding glTF 2.0 and GLB v2 parsing, geometry processing, scene/skin/animation evaluation, writing, and multi-host boundary module (`/grout/gltf`). |
 | [`/grout/host`](host.md) | Opt-in Layer 2 native Wasmtime and `/tess/embed` host module (`/grout/host`). |
 | [`/grout/image`](image.md) | Layer 2 freestanding image read/write, mipmap, and pluggable codec module (`/grout/image`). |
 | [`/grout/mod`](mod.md) | Public `/grout/mod` facade exporting pure-Tess mod manifests, SemVer constraints, and the two-tier `ModOrchestrator` (`declare` -> `wire` -> `ready`). |

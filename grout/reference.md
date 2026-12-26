@@ -20,6 +20,9 @@ Every cross-boundary Layer 2 capability is declared as an `effect [/attr/abi "..
 | `GroutGfx` | `"grout.gfx"` | [`/grout/gfx`](api/gfx.md) | `runWithGfxRecorder` / engine Vulkan or WebGPU backend |
 | `GroutWindow` | `"grout.window"` | [`/grout/window`](api/window.md) | `runWithWindowState`, `runWindowOnMainThread`, `runGlfwWindow` |
 | `GroutInput` | `"grout.input"` | [`/grout/window`](api/window.md) | `runWithInputState`, `runWithWindowState`, `runGlfwWindow`, `NativeHostRunner` |
+| `GroutAudio` | `"grout.audio"` | [`/grout/audio`](api/audio.md) | `runWithAudioEngine`, `WasmHost` (`attachAudio`) |
+| `GroutImage` | `"grout.image"` | [`/grout/image`](api/image.md) | `runWithImageStore`, `WasmHost` (`attachImages`) |
+| `GroutGltf` | `"grout.gltf"` | [`/grout/gltf`](api/gltf.md) | `runWithGltfStore`, `WasmHost` (`attachGltfs`) |
 
 *(Layer 1's re-entrant `HookNext` uses `"tess.hook"` from `/ext`, and shared ECS linear memory uses `EcsMem = external "grout"/"ecs" Region`.)*
 
@@ -201,6 +204,20 @@ Generated API: [`/grout/window`](api/window.md) · Source: [`src/window.tess`](h
 | **Helpers & Handlers** | `windowSize`, `framebufferSize`, `mousePos`, `isKeyDown`, `isKeyPressed`, `isMouseDown`, `scrollY`, `runWithInputState`, `runWithWindowState`, `runWindowOnMainThread` (`with [/thread/Affinity 'Main]`) |
 | **Native GLFW 3.4 Backend** | `GlfwVersion`, `GlfwRuntime` (including `requiredVulkanExtensions`), `GlfwWindow`, `runGlfwWindow` (all `with [/thread/Affinity 'Main]`, backed by vendored `grout/deps/glfw/`) |
 | **Browser Backend Helpers** | `WebCanvasConfig`, `BrowserSurfaceInfo`, `computeCanvasSurface`, `applyBrowserResize`, `domCodeToKeyCode`, `domButtonToMouseButton` |
+
+---
+
+## `/grout/gltf` — Freestanding glTF 2.0 & GLB v2 Subsystem
+
+Generated API: [`/grout/gltf`](api/gltf.md) · Source: [`src/gltf.tess`](https://github.com/tess-lang/grout/blob/main/src/gltf.tess).
+
+| Category | Exports |
+|---|---|
+| **Document & Handles** | `GltfId`, `GltfDocument R`, `GltfNode`, `GltfMesh`, `GltfPrimitive`, `GltfMaterial`, `GltfPbrMetallicRoughness`, `GltfTexture`, `GltfImage`, `GltfSampler`, `GltfSkin`, `GltfAnimation`, `GltfCamera`, `GltfScene`, `GltfAabb` |
+| **Parsing & Writing** | `isGlb`, `parseGlb`, `parseGltf`, `parseGltfWithResolver`, `parseAuto`, `GltfBuilder R`, `encodeGlb`, `encodeGltfJson`, `base64Encode`, `base64Decode`, `parseDataUri` |
+| **Accessors & Geometry** | `readScalarF32Array`, `readVec2Array`, `readVec3Array`, `readVec4Array`, `readMat4Array`, `readIndicesU32`, `readJointsU16`, `extractPrimitiveGeometry`, `generateNormals`, `generateTangents`, `applyMorphTargets`, `applySkinning`, `packVertex`, `evaluateSceneBounds`, `GltfMeshData R`, `GltfVertex`, `GltfPackedVertex`, `GltfMaterialPacked` |
+| **Scene, Skinning & Animation** | `composeTrsMat4`, `decomposeMat4`, `mat4Inverse`, `quatSlerp`, `evaluateSceneTransforms`, `cameraProjectionMat4`, `evaluateSkinMatrices`, `animationDuration`, `sampleAnimation`, `GltfPose R`, `GltfSkinPalette R` |
+| **Grout Bridges & Store** | `inferImageColorSpace`, `decodeGltfImage` (`/grout/image`), `registerGltfComponents`, `spawnSceneIntoWorld`, `syncGltfWorldTransforms` (`/grout/ecs`), `GltfStore R` (`loadFromAssetServer`), `GroutGltf` (`"grout.gltf"`), `runWithGltfStore`, `gltf_pbr_shader`, `GltfDrawHeader`, `GltfBatchVertex`, `GltfDrawBatchUniform`, `uploadHostGltfImageToGfx` |
 
 ---
 

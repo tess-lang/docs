@@ -7,6 +7,7 @@
 | [`/mosaic/client`](client.md) | Main entry point for realtime Mosaic clients: manages `/grout/window/GlfwRuntime` (vendored GLFW 3.4), Vulkan Instance, Device, Gpu, primary Window/SwapChain, and per-frame CommandBuffers in strict dependency order. |
 | [`/mosaic/events`](events.md) | Unified Mosaic event facade (`/mosaic/events`) and portable engine/lifecycle event types. |
 | [`/mosaic/frame`](frame.md) | frame lifetime and double-buffered in-flight slot utilities |
+| [`/mosaic/gltf`](gltf.md) | Mosaic Layer 3 glTF 2.0 facade (`/mosaic/gltf`) built directly on Layer 2 `/grout/gltf`. |
 | [`/mosaic/gpu`](gpu.md) | Public `/mosaic/gpu` facade exporting Mosaic's pure-Tess Vulkan 1.3 sub-allocator, bindless GPU context, typed BDA buffers, images, samplers, staging buffers, command buffers, pipelines, inline shader reflection, swapchain, and `/grout/gfx` backend. |
 | [`/mosaic/image`](image.md) | Mosaic Layer 3 image facade (`/mosaic/image`) built directly on Layer 2 `/grout/image`. |
 | [`/mosaic/plugin/host`](plugin_host.md) | Mosaic Layer 3 `PluginHost` wrapping Layer 2 `/grout/host/WasmHost` with Mosaic's 2D `"mosaic.render"` Wasm capability callbacks, native `Render` discharge, and policy presets. |
