@@ -193,8 +193,12 @@ Registry mapping `FontId` handles to loaded font faces, fallback chains, and `ef
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `.fonts` | `ArrayList R union [Attr tag enum { .ttf, .ttf_const, .baked }] { .ttf: FontFace Rsrc, .ttf_const: FontFace 'Constant, .baked: BakedFont Rsrc }` | Registered fonts indexed by `FontId.raw ()`. |
-| `.metas` | `ArrayList R FontEntryMeta` | Per-font fallback classification metadata parallel to `fonts`. |
+| `.slots` | `ArrayList R struct { .kind: enum { .ttf, .ttf_const, .baked } = .baked, .slot: U32 = 0 }` | Compact 8-byte slot index per registered `FontId` avoiding large union copies on lookup. |
+| `.ttf_faces` | `ArrayList R (FontFace Rsrc)` | Runtime-borrowed TrueType/OpenType faces referenced by `.ttf` slots. |
+| `.ttf_const_faces` | `ArrayList R (FontFace 'Constant)` | Zero-copy `'Constant` TrueType/OpenType faces referenced by `.ttf_const` slots. |
+| `.baked_fonts` | `ArrayList R (BakedFont Rsrc)` | Baked bitmap/SDF fonts referenced by `.baked` slots. |
+| `.shape_cache` | `opt ptr R (ShapeCache R)` | Heap-owned shaped-run and OpenType lookup-plan cache (allocated on first registration so `run` stays read-only on `Self`). |
+| `.metas` | `ArrayList R FontEntryMeta` | Per-font fallback classification metadata parallel to `slots`. |
 | `.per_font_fallbacks` | `ArrayList R struct { .primary: FontId = /op/convert FontId 0, .fallback: FontId = /op/convert FontId 0 }` | Explicit per-primary fallback links tried before global fallbacks. |
 | `.script_fallbacks` | `ArrayList R struct { .script: Script = /op/convert Script 0, .fallback: FontId = /op/convert FontId 0 }` | Script-specific fallback links (for example `.arabic`, `.devanagari`, `.han`). |
 | `.lang_fallbacks` | `ArrayList R struct { .language: OtTag = /op/convert OtTag 0, .fallback: FontId = /op/convert FontId 0 }` | Language-specific fallback links (used for Han Unification `JAN `/`ZHS `/`ZHT `/`ZHH `/`KOR `). |
@@ -205,7 +209,7 @@ Registry mapping `FontId` handles to loaded font faces, fallback chains, and `ef
 | Name | Type / Signature | Description |
 | --- | --- | --- |
 | `empty` | `FontRegistry R Rsrc` | Empty font registry. |
-| `deinit` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> () with [/mem/Read Rs, /mem/Write Rs, Alloc R]` | Release registry table memory (does not free borrowed font bytes in `Rsrc`). |
+| `deinit` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release registry table memory (does not free borrowed font bytes in `Rsrc`). |
 | `fontCount` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc) -> USize with [/mem/Read Rs]` | Return the number of registered font faces. |
 | `registerTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace Rsrc -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a parsed TrueType/OpenType `FontFace` and return its assigned `FontId`. |
 | `registerStaticTtf` | `fun $Rs: Region, self: ptr Rs (FontRegistry R Rsrc), face: FontFace 'Constant -> FontId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Register a zero-copy `'Constant` TrueType/OpenType `FontFace` and return its assigned `FontId`. |
