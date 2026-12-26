@@ -904,6 +904,6 @@ And every compilation command supports three clear build modes:
 
 | Mode | Flag | Safety Traps | Optimization |
 |---|---|---:|---|
-| Debug (default) | `--debug` | On (`.safe`) | Off (1-to-1 MIR/codegen) |
-| Release Safe | `--release` | On (`.safe`) | Full MIR + target optimization |
+| Debug | `--debug` | On (`.safe`) | Off (1-to-1 MIR/codegen) |
+| Release Safe (default) | `--release` | On (`.safe`) | Full MIR + target optimization |
 | Release Fast | `--release-fast` | Off (`.unchecked`) | Full + unchecked UB fast paths |

@@ -4961,8 +4961,8 @@ binary next to `tess` → `PATH`) and invokes them targeting `vulkan1.3` (with
 
 | Mode | `SafetyMode` | `--mir-opt` | `EmitOptions.optimize` | `--wasm-opt` | `--spirv-opt` | Native (`SSA` / `C11`) | Export EH Tags |
 |---|---|---|---|---|---|---|---|
-| `debug` (`--debug`, default) | `.safe` | `none` | `false` | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`); `_Static_assert` on | On |
-| `release-safe` (`--release`) | `.safe` | `full` | `true` | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`); `_Static_assert` on | On |
+| `debug` (`--debug`) | `.safe` | `none` | `false` | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`); `_Static_assert` on | On |
+| `release-safe` (`--release`, default) | `.safe` | `full` | `true` | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`); `_Static_assert` on | On |
 | `release-fast` (`--release-fast`) | `.unchecked` | `full` | `true` | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`); `_Static_assert` off | Off |
 
 #### Browser Playground
@@ -5254,8 +5254,8 @@ defines three named **build modes**:
 
 | Mode | Shorthand | `SafetyMode` | `DebugInfo` | MIR Opt | Emitter Opt | `wasm-opt` | `spirv-opt` | Native (`SSA` / `C11`) | MIR Verify | Export EH Tags | Intended Use |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `debug` (default) | `--debug` | `.safe` | `full` | `none` | Off | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/SSA/C debugging |
-| `release-safe` (`--release`) | `--release` | `.safe` | `line` | `full` | On | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`) | On | On | Optimized production binaries with safety traps & stack traces intact |
+| `debug` | `--debug` | `.safe` | `full` | `none` | Off | `none` | `none` | Native SSA `-O0` (or C `-O0 -g`) | On | On | Local development, 1-to-1 MIR/WAT/SSA/C debugging |
+| `release-safe` (`--release`, default) | `--release` | `.safe` | `line` | `full` | On | `O2` | `O` | Native SSA opt + C rt `-O2` (or C `-O2`) | On | On | Optimized default & production binaries with safety traps & stack traces intact |
 | `release-fast` | `--release-fast` | `.unchecked` | `none` | `full` | On | `O3` | `O` | Native SSA opt + C rt `-O3` (or C `-O3`) | On | Off (unless `--export-tags`) | Maximum performance; unchecked arithmetic/bounds UB mode |
 
 - `--mode=<debug|release-safe|release-fast>` sets the mode explicitly.
@@ -6197,7 +6197,7 @@ tess lsp [options]
 | `--frontend-only` | Stop after elaboration/typechecking (skip MIR lowering warnings). |
 | `--no-lint` | Disable live `tess-lint` diagnostics and quick-fixes. |
 | `--target <name>` | Target architecture (default: `wasm32`). |
-| `--mode <mode>` | Build mode: `debug` (default), `release-safe`, `release-fast` (plus `--debug`, `--release`, `--release-fast`). |
+| `--mode <mode>` | Build mode: `release-safe` (default), `debug`, `release-fast` (plus `--debug`, `--release`, `--release-fast`). |
 | `--safety <mode>` | Explicit `SafetyMode` override: `safe` (default) or `unchecked`. |
 | `-V`, `--version` | Print `tess <version>` and exit `0`. |
 | `-h`, `--help` | Print usage to stderr and exit `0`. |

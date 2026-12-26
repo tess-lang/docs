@@ -59,8 +59,8 @@ Once built, run or compile files across targets directly from the CLI:
     - `tess dump <stage> [file]`: inspect `tokens`, `cst`, `ast`, `core`, `mir`, `wat`, `spv`, `ssa`, `c`, `abi`
     - `tess repl` / `tess watch <cmd>` / `tess bindgen` / `tess lsp` / `tess clean`
 * **Build modes & debug info:**
-    - `--debug` (default): `.safe` traps on, unoptimized 1-to-1 MIR/codegen, `--debug-info=full` (DWARF v4 / CodeView+PDB + `.tess_trace` + `.tess_dbg`, Wasm `"name"` + `.wasm.map`)
-    - `--release` (`release-safe`): `.safe` traps on, full MIR/target optimization, `--debug-info=line` (compact `.tess_trace` stack traces + line tables, Wasm `"name"` section)
+    - `--release` (`release-safe`, default): `.safe` traps on, full MIR/target optimization, `--debug-info=line` (compact `.tess_trace` stack traces + line tables, Wasm `"name"` section)
+    - `--debug`: `.safe` traps on, unoptimized 1-to-1 MIR/codegen, `--debug-info=full` (DWARF v4 / CodeView+PDB + `.tess_trace` + `.tess_dbg`, Wasm `"name"` + `.wasm.map`)
     - `--release-fast`: `.unchecked` (overflow/bounds/unreachable become UB), maximum optimization, `--debug-info=none` (zero debug overhead; override with `-g` / `--debug-info=line|full` or strip with `--strip`)
 * **Built-in tests:**
     > ```tess
