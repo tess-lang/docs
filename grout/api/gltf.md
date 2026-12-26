@@ -146,7 +146,7 @@ Provides:
 | [`readMat4Array`](#readmat4array) | Function | Read a `MAT4` accessor into column-major `/math/Mat4` values. |
 | [`readScalarsF32`](#readscalarsf32) | Function | Read a `SCALAR` accessor as `F32` values. |
 | [`readVec2Array`](#readvec2array) | Function | Read a `VEC2` accessor into an `ArrayList R /math/Vec2`. |
-| [`readVec3Array`](#readvec3array) | Function | Read a `VEC3` accessor into tightly packed 12-byte `array 3 F32` triples. |
+| [`readVec3Array`](#readvec3array) | Function | Read a `VEC3` accessor into an `ArrayList R /math/Vec3`. |
 | [`readVec4Array`](#readvec4array) | Function | Read a `VEC4` accessor into an `ArrayList R /math/Vec4`. |
 | [`readWeights`](#readweights) | Function | Read a `WEIGHTS_0` `VEC4` accessor (`F32`, normalized `U8`, or normalized `U16`) and normalize non-zero rows. |
 | [`registerGltfComponents`](#registergltfcomponents) | Function | Register all standard glTF scene components and the exclusive `"ChildOf"` relation on `world`. |
@@ -2389,7 +2389,7 @@ readVec3Array : fun
     $Rdoc: Region
     doc: ptr Rd (GltfDocument Rdoc)
     acc_idx: U32
--> ArrayList R (array 3 F32)
+-> ArrayList R (vec 3 F32)
     with [
         /ctrl/Err
         /mem/Read R
@@ -2400,7 +2400,7 @@ readVec3Array : fun
     ]
 ```
 
-Read a `VEC3` accessor into tightly packed 12-byte `array 3 F32` triples.
+Read a `VEC3` accessor into an `ArrayList R /math/Vec3`.
 
 ### `readVec4Array`
 

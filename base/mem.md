@@ -53,6 +53,7 @@ collect = fun R: Region -> USize
 | [`create`](#create) | Function | Allocate a single value of type `T` in region `R` via `/mem/Alloc R`. |
 | [`createZeroed`](#createzeroed) | Function | Allocate a zero-initialized value of type `T` in region `R` via `/mem/Alloc R`. |
 | [`destroy`](#destroy) | Function | Free a single value previously allocated via `/mem/Alloc R`. |
+| [`elemStride`](#elemstride) | Function | Return the aligned element stride in bytes for `T` (`alignForward (/refl/sizeOf T) (USize (/refl/alignOf T))`). |
 | [`emptySlice`](#emptyslice) | Function | Return a valid empty slice `ptr R slice T` with a properly aligned non-null base pointer. |
 | [`endsWith`](#endswith) | Function | Returns `true` if `haystack` ends with the elements of `suffix`. |
 | [`eql`](#eql) | Function | Returns `true` if `a` and `b` have equal length and element-wise equal contents. |
@@ -790,6 +791,14 @@ destroy : fun $R: Region, $T: Type, p: ptr R T -> () with [Alloc R]
 ```
 
 Free a single value previously allocated via `/mem/Alloc R`.
+
+### `elemStride`
+
+```tess
+elemStride : fun T: Type -> USize
+```
+
+Return the aligned element stride in bytes for `T` (`alignForward (/refl/sizeOf T) (USize (/refl/alignOf T))`).
 
 ### `emptySlice`
 

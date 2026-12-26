@@ -2933,13 +2933,19 @@ Compile-time layout reflection and Runtime MIR compute identical bit-precise
    - `size = alignForward(elem_stride * total_elems, final_align) * 8`,
      `align = final_align`.
 8. **`vec N Attrs Elem`:**
-   - `total_bits = N * elem.size`,
-     `natural_align = vectorAlignment(ceil(total_bits / 8))`.
+   - `total_bits = N * elem.size`, `vec_bytes = ceil(total_bits / 8)`,
+     `natural_align = elem.align` inside `struct [/attr/scalar]`, else
+     `vectorAlignment(vec_bytes)`.
    - `final_align = max(natural_align, Attrs.align ?? 1)`.
-   - `size = alignForward(ceil(total_bits / 8), final_align) * 8` if
-     `final_align > natural_align`, else `total_bits`; `align = final_align`.
+   - `padded_bytes = alignForward(vec_bytes, final_align)`.
+   - `size = padded_bytes * 8` if `padded_bytes > vec_bytes`, else `total_bits`;
+     `align = final_align`. (Thus `vec 3 F32` has `size = 128` bits / `16` bytes
+     and `align = 16` in default/`std140`/`std430` layout, matching its element
+     stride, while packing to `96` bits / `12` bytes with `align = 4` inside
+     `struct [/attr/scalar]`.)
    - Lanes pack contiguously at exact bit offset `lane * elem.size` (including
-     sub-byte `Bool`/`U4` and non-byte-multiple `U12` element widths).
+     sub-byte `Bool`/`U4` and non-byte-multiple `U12` element widths), with any
+     tail padding bytes zero-filled on construction and vector operations.
 9. **`struct Attrs Fields Defaults`:**
    - **Standard:** Each field aligns to `field.align` byte boundary;
      `final_align = max(max_field_align, Attrs.align ?? 1)`;
