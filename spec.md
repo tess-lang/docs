@@ -1353,7 +1353,14 @@ When applying a `Pi` function `f` to explicit arguments:
    - Known-length packs (`variadic([T₀, ..., Tₖ₋₁])`), unit `()` (0 args),
      tuples `(T,)` / `(A, B)` (`n` args), and fixed-length `array`/`vec` values
      may be splatted directly (`f args...`) into both fixed-arity and variadic
-     calls.
+     calls (including functions with implicit/comptime parameters or mixed
+     non-splat arguments). Splatting an unknown-length pack into a fixed-arity
+     function is a compile error.
+   - Materializing a closed pack of arity `n` collapses bijectively to the
+     corresponding `n`-tuple (`[] → ()`, `[T] → (T,)`, `[A, B] → (A, B)`). At
+     monomorphization, concrete pack arguments flatten into fixed-arity
+     parameter lists / tuple returns (and may be captured across nested
+     closures); unspecialized variadic packs cannot survive into Runtime MIR.
 4. **Defaulted trailing parameters (declaration-level):**
    - Function definitions (`fun ... . body`, including module functions, local
      functions, recursive/mutually recursive SCC functions, and `newtype`
@@ -1377,15 +1384,7 @@ When applying a `Pi` function `f` to explicit arguments:
      `()` when zero additional explicit arguments are required and the next
      parameter is not `()`), producing ordinary saturated Core IR applications
      with zero MIR or backend overhead.
-     functions (including functions with implicit/comptime parameters or mixed
-     non-splat arguments). Splatting an unknown-length pack into a fixed-arity
-     function is a compile error.
-   - Materializing a closed pack of arity `n` collapses bijectively to the
-     corresponding `n`-tuple (`[] → ()`, `[T] → (T,)`, `[A, B] → (A, B)`). At
-     monomorphization, concrete pack arguments flatten into fixed-arity
-     parameter lists / tuple returns (and may be captured across nested
-     closures); unspecialized variadic packs cannot survive into Runtime MIR.
-4. **Tuple/unit call sugar:** Calling a 0-explicit-param function as `f ()`
+5. **Tuple/unit call sugar:** Calling a 0-explicit-param function as `f ()`
    unwraps `()`, and calling an `n`-param (`n ≥ 2`) function as `f (a, b)`
    unwraps the `n`-element tuple (explicit 1-tuples `(x,)` are never unwrapped).
    Calling a 1-param method as `x.method ()` passes only the receiver `x`.
@@ -1393,7 +1392,24 @@ When applying a `Pi` function `f` to explicit arguments:
    homogeneous element type `...xs: T` unwraps `f ()` to 0 arguments (`?I := []`)
    and `f (a, b)` (`n ≥ 2`) to multiple arguments (`?I := [A, B]`, unless `T`
    itself expects unit or a tuple of that arity).
-5. **Constraint resolution & effect propagation:** After arguments are checked
+6. **Chained saturated juxtaposition application:**
+   - Although spaced juxtaposition `f a₁ ... aₙ` parses into a flat list-based
+     `.app` node (and under-application does not auto-curry), when a `Pi`
+     callee consumes all of its explicit parameters (or a leading zero-arg `()`
+     invocation marker) and trailing arguments remain in the same `.app`, the
+     elaborator evaluates the saturated call and chains the remaining arguments:
+     - If the result has type `Type` and exactly one trailing argument remains,
+       it applies ordinary type construction/conversion (`MyStruct 'R {}` ≡
+       `(MyStruct 'R) {}`, `ArrayList 'R U8 {}`, `FixedArr 3 U8 [1, 2, 3]`,
+       `Wrap 'R 42`, `ZeroBox () {}`, `Pair args... {}`).
+     - If the result has a callable `Pi` or `ptr R (fun ...)` type, it chains
+       application onto the remaining arguments (`CurriedBox 'R I32 {}`,
+       `pickOp true 10`, `getAdder () 1`).
+     - Zero-explicit-arg callees never auto-invoke without `()` (`ZeroBox {}`
+       and `getAdder 5` fail with `"too many arguments in application"`), and
+       non-callable results or excess trailing arguments after a constructed
+       type likewise fail with `"too many arguments in application"`.
+7. **Constraint resolution & effect propagation:** After arguments are checked
    and metas finalized, `Pi.context` is instantiated. Constraint qualifiers
    (`Interface.kind == .constraint`) resolve against active instances
    ([Interfaces, Instances & Static Dispatch](#interfaces-instances--static-dispatch))

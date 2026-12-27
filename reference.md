@@ -237,7 +237,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 
 ### Value Construction & 3-Tier Conversions
 
-* **Structs:** `Point{ .x = 1, .y = 2 }`, or `Point{ .x = 1, .../refl/defaults }` to fill declared defaults; anonymous `{ .x = 1 }` fills defaults automatically when checked against an expected struct type. Unspaced `Type{ ... }` binds at `120` (`member`), so `.ok Point{ .x = 1 }` and `Point{ .x = 1 }.x` need no outer parentheses.
+* **Structs:** `Point{ .x = 1, .y = 2 }`, `MyStruct 'R { .x = 1 }`, or `Point{ .x = 1, .../refl/defaults }` to fill declared defaults; anonymous `{ .x = 1 }` fills defaults automatically when checked against an expected struct type. Saturated generic type applications chain directly with trailing `{ ... }`, `[ ... ]`, or conversion values (`MyStruct 'R {}` ≡ `(MyStruct 'R) {}`, `ArrayList 'R U8 {}`). Unspaced `Type{ ... }` binds at `120` (`member`), so `.ok Point{ .x = 1 }`, `Point{ .x = 1 }.x`, and `.ok (MyStruct 'R){}` need no outer parentheses.
 * **Unions:** Explicit `Shape{ .circle = 3.0 }` (or `Shape{ .empty }` for unit payloads), or shorthand `.circle 3.0` when checked against an expected union type.
 * **Arrays / vectors:** `[1, 2, 3]` (peer-resolved homogeneous `array`), `vec 4 F32 [1.0, 2.0, 3.0, 4.0]`, or repetition splat `[U8 0] ** 64`.
 * **Conversions:**
@@ -249,7 +249,7 @@ Attributes are first-class `Attr` values composed in unordered `Row`s (`++`, `--
 ## Functions, Calls & Staging
 
 * **Call syntax:**
-    - Use **juxtaposition** (`f a b`; `f ()` for zero-arg calls). Unspaced `{...}` and `(...)` bind tightly at `120` (`member`), so `.ok Foo{}`, `Foo{ .x = 1 }.x`, `.ok f()`, and `buf.appendSlice out.slice()` need no outer parentheses (`f(a, b)` still passes a single 2-tuple `(a, b)`).
+    - Use **juxtaposition** (`f a b`; `f ()` for zero-arg calls). Saturated calls that evaluate to a `Type` or callable chain trailing juxtaposed arguments directly (`MyStruct 'R {}` ≡ `(MyStruct 'R) {}`, `MyZero () {}`, `makeAdder 10 20`; zero-arg callees still require explicit `()`). Unspaced `{...}` and `(...)` bind tightly at `120` (`member`), so `.ok Foo{}`, `Foo{ .x = 1 }.x`, `.ok f()`, and `buf.appendSlice out.slice()` need no outer parentheses (`f(a, b)` still passes a single 2-tuple `(a, b)`).
     - Indented lines act as parenthesized arguments:
         > ```tess noplay
         > f
