@@ -54,6 +54,18 @@ Stateful cursor-based builder inserting instructions into a `Function R`.
 | `icmp` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), cond: IcmpCond, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
 | `fcmp` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), cond: FcmpCond, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
 | `select` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), ty: Type, cond: ValueId, t_val: ValueId, f_val: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vconst` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lo: U64, hi: U64 -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vsplat` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, scalar: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vextract` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, v: ValueId, lane_idx: U32 -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vinsert` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, v: ValueId, scalar: ValueId, lane_idx: U32 -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vunary` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), opc: Opcode, lane: VecLane, a: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vbinary` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), opc: Opcode, lane: VecLane, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vbitwise` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), opc: Opcode, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vnot` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), a: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vicmp` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, cond: IcmpCond, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vfcmp` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, cond: FcmpCond, a: ValueId, b: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vbitselect` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), mask: ValueId, t_val: ValueId, f_val: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
+| `vbitmask` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), lane: VecLane, a: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
 | `slotAddr` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), slot: ValueId, byte_off: U64 -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
 | `symAddr` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), sym: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |
 | `tlsAddr` | `fun $R2: Region, self: ptr R2 (FuncBuilder R), sym: ValueId -> ValueId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read R2, Alloc R]` |  |

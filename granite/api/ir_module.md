@@ -26,6 +26,7 @@ Target-independent SSA IR module, function, basic block, instruction, data, and 
 | [`Module`](#module) | Type | Top-level SSA compilation unit owning symbols, functions, data, aggregate layouts, and source files. |
 | [`StackSlot`](#stackslot) | Type | Function-local stack allocation slot. |
 | [`Symbol`](#symbol) | Type | Module-level symbol table entry. |
+| [`V128Const`](#v128const) | Type | 128-bit vector constant payload stored in `Function.v128_consts`. |
 | [`ValueDef`](#valuedef) | Type | SSA value metadata entry stored in `Function.values`. |
 | [`ValueDefKind`](#valuedefkind) | Type | Origin of an SSA value definition. |
 
@@ -348,6 +349,7 @@ Defined SSA function body living in region `R`.
 | `.asm_ops` | `ArrayList R AsmOperand` |  |
 | `.asm_syms` | `ArrayList R AsmSymRef` |  |
 | `.asm_template_bytes` | `ArrayList R U8` |  |
+| `.v128_consts` | `ArrayList R V128Const` |  |
 | `.debug_vars` | `ArrayList R DebugVar` |  |
 | `.display_name` | `StrId` |  |
 | `.decl_loc` | `SourceLoc` |  |
@@ -379,6 +381,7 @@ Defined SSA function body living in region `R`.
 | `addBlockParam` | `fun $R2: Region, self: ptr R2 (Function R), bid: StrId, ty: Type -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `addStackSlot` | `fun $R2: Region, self: ptr R2 (Function R), size: U32, align: U32, name: StrId -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `addNoEscapeStackSlot` | `fun $R2: Region, self: ptr R2 (Function R), size: U32, align: U32, name: StrId -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
+| `addV128Const` | `fun $R2: Region, self: ptr R2 (Function R), lo: U64, hi: U64 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `addDebugVar` | `fun $R2: Region, self: ptr R2 (Function R), dv: DebugVar -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `addJumpTable` | `fun $R2: Region, self: ptr R2 (Function R), default_blk: StrId, $Rt: Region, targets: ptr Rt slice StrId -> StrId with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Read Rt, /mem/Write R2, /mem/Read R2, Alloc R]` |  |
 | `pushArgs` | `fun $R2: Region, self: ptr R2 (Function R), $Rx: Region, xs: ptr Rx slice StrId -> U32 with [/ctrl/Err, /mem/Read R, /mem/Write R, /mem/Write R2, /mem/Read R2, /mem/Read Rx, Alloc R]` |  |
@@ -563,6 +566,21 @@ Module-level symbol table entry.
 | `.kind` | `SymKind` |  |
 | `.def_id` | `U32` |  |
 | `.is_tls` | `Bool` |  |
+
+### `V128Const`
+
+```tess
+V128Const = V128Const
+```
+
+128-bit vector constant payload stored in `Function.v128_consts`.
+
+**Fields**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.lo` | `U64` |  |
+| `.hi` | `U64` |  |
 
 ### `ValueDef`
 

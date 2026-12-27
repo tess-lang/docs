@@ -165,7 +165,7 @@ server.
     - [Pass 4 — Multi-Memory-Aware Load/Store Forwarding & DSE](#pass-4--multi-memory-aware-loadstore-forwarding--dse)
     - [Pass 5 — Closure Devirtualization & Bottom-Up Inlining](#pass-5--closure-devirtualization--bottom-up-inlining)
     - [Pass 6 — Trivial `try_table` & EH Simplification](#pass-6--trivial-try_table--eh-simplification)
-    - [Pass 7 — Wasm32 SIMD128 Loop Auto-Vectorization](#pass-7--wasm32-simd128-loop-auto-vectorization)
+    - [Pass 7 — SIMD128 Loop Auto-Vectorization](#pass-7--simd128-loop-auto-vectorization)
     - [Pass 8 — Structural MirType Canonicalization & Bisimulation ICF](#pass-8--structural-mirtype-canonicalization--bisimulation-icf)
     - [Pass 9 — Path-Sensitive Interval Narrowing & Relational Bounds-Check Elimination](#pass-9--path-sensitive-interval-narrowing--relational-bounds-check-elimination)
   - [Wasm32 Code Generation](#wasm32-code-generation)
@@ -3942,7 +3942,7 @@ Runtime MIR is a closed, target-aware, structured 3-address IR:
 |---|---|
 | `none` (`0`, `off`) | No-op (module untouched). |
 | `basic` (`1`) | Phantom-throws pruning → per-function local cleanup (`eh_opt` → `const_fold` → `sroa` → `mem_opt` → `interval` → `dce` to fixpoint) + module-level dead-function `dce`. |
-| `full` (`2`) | Phantom-throws pruning → per-function local cleanup → structural `MirType` canonicalization + bisimulation ICF (`merge_funcs`) + `dce` → closure devirtualization & small-function inlining + post-inline local cleanup → Wasm32 SIMD128 loop auto-vectorization + post-vec local cleanup → post-inline `merge_funcs` → module-level dead-function `dce`. |
+| `full` (`2`) | Phantom-throws pruning → per-function local cleanup → structural `MirType` canonicalization + bisimulation ICF (`merge_funcs`) + `dce` → closure devirtualization & small-function inlining + post-inline local cleanup → SIMD128 loop auto-vectorization (Wasm32 and native Granite targets) + post-vec local cleanup → post-inline `merge_funcs` → module-level dead-function `dce`. |
 
 - **Effect classification:** `instEffects` classifies every instruction into
   `reads_mem`, `writes_mem`, `may_throw`, `may_trap`, `control_flow`, and
@@ -4112,24 +4112,42 @@ cleanup at both `basic` and `full` levels:
   `.const_unit`, enabling downstream `dce` and `loop_vec` to clean up or
   vectorize guarded loops.
 
-#### Pass 7 — Wasm32 SIMD128 Loop Auto-Vectorization
+#### Pass 7 — SIMD128 Loop Auto-Vectorization
 
-Enabled at `--mir-opt=full` when `mod.target.arch == .wasm32`, followed by a
-post-vectorization local cleanup:
+Enabled at `--mir-opt=full` for Wasm32 (`wasm32`) and native Granite targets
+(`x86_64` SSE2/SSE4.1 and `aarch64` AdvSIMD/NEON), followed by a
+post-vectorization local cleanup. Explicitly disabled for GPU SPIR-V targets
+(`spirv32`/`spirv64`, which execute SIMT and forbid logical pointer bitcasts)
+and for the portable C11 backend (`--backend=c` / `stage0`, which opts out via
+`OptOptions.enable_loop_vec = false`):
 
-- **Region-based static disjointness:** Exploits Tess's static region /
-  multi-memory isolation (`MemoryId`): writes to one `MemoryId` are statically
-  guaranteed non-aliasing with accesses in any other `MemoryId`, enabling
-  vectorization with zero runtime overlap checks.
-- **Vectorized loop shape (`VF = 4`):** Transforms counted scalar loops (with
-  either `bool_not(lt(iv, trip))` or `ge(iv, trip)` exit headers) over
-  contiguous indexed loads and stores of 4-byte scalars (`F32`, `I32`, `U32`)
-  and homogeneous 1-, 2-, or 4-field byte-aligned `.standard` structs (e.g.
+- **Region-based static disjointness:** Exploits Tess's static region
+  isolation with zero runtime overlap checks. On multi-memory Wasm32, named
+  regions carry distinct `MemoryId`s; on flat-memory native targets (and for
+  lexical `Frame#*` regions in `default_memory`), MIR lowering preserves static
+  region identity on `MirLocal.alias_region` while monomorphization
+  alpha-renames region-parameter equivalence classes (`f 'A 'B` vs `f 'A 'A`),
+  ICF (`merge_funcs`) preserves canonical alias-region partitions, and
+  `inline` remaps callee regions through call-site argument domains. Writes to
+  one non-zero alias domain are statically guaranteed non-aliasing with
+  accesses in any other non-zero domain; `'Shared`, `'Constant`, and same-frame
+  regions conservatively reject vectorization.
+- **Vectorized loop shape (`VF = 4`):** Transforms counted scalar loops over
+  32-bit or 64-bit integer induction variables (with either
+  `bool_not(lt(iv, trip))` or `ge(iv, trip)` exit headers) over contiguous
+  indexed loads and stores of 4-byte scalars (`F32`, `I32`, `U32`) and
+  homogeneous 1-, 2-, or 4-field byte-aligned `.standard` structs (e.g.
   `Position { x: F32, y: F32 }`, `Health { current: I32 }`) into 128-bit `vec 4`
   SIMD main loops plus a scalar tail epilogue for `trip_count % 4`. Because
   Pass 9 (`interval`) eliminates statically proven slice bounds and induction
   counter traps, guarded disjoint-region loops vectorize directly in
   `release-safe` (`.safe`) mode without requiring `.unchecked`.
+- **Hardware SIMD lowering:** On Wasm32, `vec 4` operations lower to Wasm
+  SIMD128 `v128` instructions; on native targets, `tess/src/native/` holds
+  128-bit vector values directly in Granite `.v128` SSA registers and emits
+  hardware SSE2/SSE4.1 (`x86_64`) and AdvSIMD/NEON (`aarch64`) instructions,
+  preserving deterministic IEEE-754 `minimumNumber`/`maximumNumber` semantics
+  for floating-point `min`/`max`.
 - **Supported loop bodies:**
   - Lane-uniform elementwise arithmetic, bitwise, `min`/`max`, and unary
     operations, plus loop-invariant scalar broadcasts.
@@ -4432,7 +4450,7 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
      module-level dead-function `dce`.
    - `.full`: runs the full single-pass `optimizeModule(.full)` pipeline
      (including small-function inlining and post-devirtualization cleanup;
-     `loop_vec` is skipped for non-`wasm32` targets).
+     `loop_vec` is skipped for SPIR-V GPU targets).
    - **Stage interface scalarization (`gpu_io_scalarize`):** Runs unconditionally
      across all optimization levels (`.none`, `.basic`, `.full`) to rewrite
      struct-typed `'Input`/`'Output` globals into per-field scalar/vector/array

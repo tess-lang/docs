@@ -15,8 +15,10 @@ Target-independent SSA opcodes, predicates, symbol linkages, relocations, and de
 | [`Opcode`](#opcode) | Type | Target-independent SSA instruction opcode. |
 | [`SourceLoc`](#sourceloc) | Type | Source location attached to SSA instructions for 1.3 DWARF/CodeView line tables. |
 | [`SymKind`](#symkind) | Type | Symbol target category. |
+| [`VecLane`](#veclane) | Type | Element lane layout for 128-bit SIMD (`v128`) SSA operations. |
 | [`atomicRmwName`](#atomicrmwname) | Function | Returns the canonical text name of an `AtomicRmwOp`. |
 | [`dataKindName`](#datakindname) | Function | Returns the canonical text name of a `DataKind`. |
+| [`decodeVecLane`](#decodeveclane) | Function | Decodes a `VecLane` from the low byte of an instruction's `aux_u32` field. |
 | [`fcmpName`](#fcmpname) | Function | Returns the canonical text name of an `FcmpCond`. |
 | [`frameNoteKindName`](#framenotekindname) | Function | Returns the canonical text name of a `FrameNoteKind`. |
 | [`hasSideEffects`](#hassideeffects) | Function | Returns `true` if `op` has observable side effects or cannot be eliminated when unused. |
@@ -36,6 +38,10 @@ Target-independent SSA opcodes, predicates, symbol linkages, relocations, and de
 | [`parseLinkage`](#parselinkage) | Function | Parses a `Linkage` from its canonical text name. |
 | [`parseMemOrder`](#parsememorder) | Function | Parses a `MemOrder` from its canonical text name. |
 | [`parseOpcode`](#parseopcode) | Function | Parses an `Opcode` from its canonical `.tssa` mnemonic. |
+| [`parseVecLane`](#parseveclane) | Function | Parses a `VecLane` from its canonical `.tssa` text name. |
+| [`vecLaneCount`](#veclanecount) | Function | Returns the number of lanes in `lane`. |
+| [`vecLaneIsFloat`](#veclaneisfloat) | Function | Returns `true` when `lane` has IEEE-754 floating-point elements. |
+| [`vecLaneName`](#veclanename) | Function | Returns the canonical text name of `lane`. |
 
 ## Types
 
@@ -290,6 +296,31 @@ Target-independent SSA instruction opcode.
 | `.frame_addr` | `79` |  |
 | `.return_addr` | `80` |  |
 | `.inline_asm` | `81` |  |
+| `.vconst` | `82` |  |
+| `.vsplat` | `83` |  |
+| `.vextract` | `84` |  |
+| `.vinsert` | `85` |  |
+| `.vadd` | `86` |  |
+| `.vsub` | `87` |  |
+| `.vmul` | `88` |  |
+| `.vdiv` | `89` |  |
+| `.vneg` | `90` |  |
+| `.vabs` | `91` |  |
+| `.vsqrt` | `92` |  |
+| `.vsmin` | `93` |  |
+| `.vsmax` | `94` |  |
+| `.vumin` | `95` |  |
+| `.vumax` | `96` |  |
+| `.vfmin` | `97` |  |
+| `.vfmax` | `98` |  |
+| `.vand` | `99` |  |
+| `.vor` | `100` |  |
+| `.vxor` | `101` |  |
+| `.vnot` | `102` |  |
+| `.vicmp` | `103` |  |
+| `.vfcmp` | `104` |  |
+| `.vbitselect` | `105` |  |
+| `.vbitmask` | `106` |  |
 
 ### `SourceLoc`
 
@@ -323,6 +354,25 @@ Symbol target category.
 | `.func` | `0` |  |
 | `.data` | `1` |  |
 
+### `VecLane`
+
+```tess
+VecLane = VecLane
+```
+
+Element lane layout for 128-bit SIMD (`v128`) SSA operations.
+
+**Variants**
+
+| Name | Type / Signature | Description |
+| --- | --- | --- |
+| `.i8x16` | `0` |  |
+| `.i16x8` | `1` |  |
+| `.i32x4` | `2` |  |
+| `.i64x2` | `3` |  |
+| `.f32x4` | `4` |  |
+| `.f64x2` | `5` |  |
+
 ## Functions
 
 ### `atomicRmwName`
@@ -340,6 +390,14 @@ dataKindName : fun k: DataKind -> str 'Constant
 ```
 
 Returns the canonical text name of a `DataKind`.
+
+### `decodeVecLane`
+
+```tess
+decodeVecLane : fun aux_u32: U32 -> opt VecLane
+```
+
+Decodes a `VecLane` from the low byte of an instruction's `aux_u32` field.
 
 ### `fcmpName`
 
@@ -494,4 +552,36 @@ parseOpcode : fun $Rs: Region, s: str Rs -> opt Opcode with [/mem/Read Rs]
 ```
 
 Parses an `Opcode` from its canonical `.tssa` mnemonic.
+
+### `parseVecLane`
+
+```tess
+parseVecLane : fun $Rs: Region, s: str Rs -> opt VecLane with [/mem/Read Rs]
+```
+
+Parses a `VecLane` from its canonical `.tssa` text name.
+
+### `vecLaneCount`
+
+```tess
+vecLaneCount : fun lane: VecLane -> U32
+```
+
+Returns the number of lanes in `lane`.
+
+### `vecLaneIsFloat`
+
+```tess
+vecLaneIsFloat : fun lane: VecLane -> Bool
+```
+
+Returns `true` when `lane` has IEEE-754 floating-point elements.
+
+### `vecLaneName`
+
+```tess
+vecLaneName : fun lane: VecLane -> str 'Constant
+```
+
+Returns the canonical text name of `lane`.
 
