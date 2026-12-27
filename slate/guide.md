@@ -47,7 +47,7 @@ Add `slate` as a dependency in your project's `package.tess`:
 ```tess noplay
 {
     .name = "my_ui_app"
-    .version = "0.6.0"
+    .version = "0.7.0"
     .src = "src"
     .entry = "src/main.tess"
     .deps = {
