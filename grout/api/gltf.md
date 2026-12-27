@@ -1004,7 +1004,7 @@ Host-side glTF 2.0 store managing generational `GltfId` handles in region `R`.
 | `getPrimitiveDataPtr` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, mesh_idx: U32, prim_idx: U32 -> opt ptr R (GltfMeshData R) with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R]` | Retrieve (or lazily unpack & cache) `GltfMeshData R` for `(id, mesh_idx, prim_idx)`. |
 | `evaluatePose` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, scene_idx: U32, anim_idx: I32, time_sec: F32, looping: Bool -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R]` | Evaluate rest or animated pose (`anim_idx < 0` resets to rest pose) and update world transforms. |
 | `readMaterialPacked` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, mat_idx: U32 -> opt GltfMaterialPacked with [/mem/Read R, /mem/Read Rs]` | Pack `materials[mat_idx]` into fixed C-ABI `GltfMaterialPacked` layout. |
-| `evaluateNodePrimitivePacked` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, node_idx: U32, prim_idx: U32, $Ro: Region, out_packed: ptr Ro (ArrayList R GltfPackedVertex) -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R, /mem/Read Ro, /mem/Write Ro]` | Evaluate skinned (and/or morphed) vertices for `nodes[node_idx]` primitive `prim_idx` into `out_packed`. |
+| `evaluateNodePrimitivePacked` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, node_idx: U32, prim_idx: U32, $Ro: Region, out_packed: ptr Ro (ArrayList R GltfPackedVertex) -> Bool with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R, /mem/Write Ro, /mem/Read Ro]` | Evaluate skinned (and/or morphed) vertices for `nodes[node_idx]` primitive `prim_idx` into `out_packed`. |
 | `imageBytes` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId, img_idx: U32 -> str R with [/mem/Read R, /mem/Read Rs]` | Borrow embedded image bytes for `(id, img_idx)`, or empty slice when invalid/unresolved. |
 | `sceneBounds` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId -> GltfAabb with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, Alloc R]` | Compute world-space bounding box of `id` at its current evaluated pose. |
 | `unload` | `fun $Rs: Region, self: ptr Rs (GltfStore R), id: GltfId -> Bool with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Release the document at `id` and advance its slot generation to invalidate stale handles. |
@@ -2648,8 +2648,8 @@ updateWorldTransforms : fun
         /mem/Read Rdoc
         Alloc RScratch
         /mem/Read Rp
-        /mem/Read R
         /mem/Write R
+        /mem/Read R
     ]
 ```
 

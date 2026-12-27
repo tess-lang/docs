@@ -820,7 +820,7 @@ uploadHostImageToGfx : fun
     id: ImageId
     usage: U32 = /op/convert U32 1 bshl 0 bor /op/convert U32 1 bshl 4
 -> TextureHandle
-    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, GroutGfx, GroutImage]
+    with [/ctrl/Err, /mem/Read R, /mem/Write R, Alloc R, GroutImage, GroutGfx]
 ```
 
 ### `uploadImage`
