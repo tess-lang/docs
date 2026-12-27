@@ -170,5 +170,5 @@ jobs:
             mosaic/src/api.tess mosaic/src/audio.tess mosaic/src/client.tess mosaic/src/events.tess \
             mosaic/src/frame.tess mosaic/src/gltf.tess mosaic/src/gpu.tess mosaic/src/image.tess \
             mosaic/src/net.tess mosaic/src/plugin/host.tess mosaic/src/render2d.tess \
-            mosaic/src/sdk/render.tess mosaic/src/ui.tess mosaic/src/window.tess
+            mosaic/src/sdk/render.tess mosaic/src/server.tess mosaic/src/ui.tess mosaic/src/window.tess
           diff -ruN docs/mosaic/api "$tmp_mosaic"
