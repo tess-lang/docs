@@ -794,7 +794,7 @@ deferred commands, queued event emission, and re-entrant nested event firing wit
 | `send` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, value: E -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Stage emitting a typed queued event into the world's double-buffered `EventQueueStore`. |
 | `readEventCount` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64 -> U32 with [/mem/Read RM, /mem/Read R]` | Return the number of unread queued events for `ev_id` with `seq >= since_seq`. |
 | `readEventAt` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, since_seq: U64, idx: U32, $Ro: Region, out_buf: str Ro -> U64 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write Ro]` | Read the `idx`-th unread queued event (`seq >= since_seq`) into `out_buf`, returning `seq + 1` or `0`. |
-| `fire` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event against `target`, mutating `payload` in place. |
+| `fire` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Write RP, /mem/Read RP]` | Fire a re-entrant nested sub-event against `target`, mutating `payload` in place. |
 | `fireRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: str RP, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested sub-event using an opaque byte slice, mutating it in place. |
 | `fireGlobal` | `fun $R: Region, self: ptr R (EventContext RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event, mutating `payload` in place. |
 | `fireGlobalRaw` | `fun $R: Region, self: ptr R (EventContext RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: str RP -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, /mem/Write RSlab, /mem/Write RP]` | Fire a re-entrant nested global (world-level) event from raw payload bytes, mutating them in place. |
@@ -1984,7 +1984,7 @@ Multi-world archetypal SoA ECS container parameterized over metadata region `RM`
 | `onGlobalEventRawOwned` | `fun $R: Region, self: ptr R (World RM RSlab), event_id: EventId, priority: I32, func: ptr 'Constant (fun ptr RM (EventContext RM RSlab), EntityId, opt ptr RSlab Opaque, ptr RM Opaque, U64 -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read RSlab, /mem/Write RM, /mem/Write RSlab]), user_data: U64, owner_id: U32 -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, Alloc RM]` | Register an erased global event handler tagged with `owner_id`. |
 | `removeHandlersByOwner` | `fun $R: Region, self: ptr R (World RM RSlab), owner_id: U32 -> U32 with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM]` | Deactivate all event handlers belonging to `owner_id`. |
 | `fireRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, target: EntityId, $RP: Region, payload_bytes: str RP, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a raw event synchronously on `target` with propagation `prop`, mutating `payload_bytes` in place. |
-| `fire` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed event synchronously on `target` with propagation `prop`, mutating `payload` in place. |
+| `fire` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, target: EntityId, $RP: Region, payload: ptr RP E, prop: Propagation -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Write RP, /mem/Read RP]` | Fire a typed event synchronously on `target` with propagation `prop`, mutating `payload` in place. |
 | `fireGlobalRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $RP: Region, payload_bytes: str RP -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, /mem/Read RP, Alloc RM, /mem/Write RSlab, /mem/Write RP]` | Fire a raw world-level (global) event synchronously, mutating `payload_bytes` in place. |
 | `fireGlobal` | `fun $R: Region, self: ptr R (World RM RSlab), $E: Type, ev: Event E, $RP: Region, payload: ptr RP E -> EventResult with [/host/Interop, /ctrl/Err, /mem/Read 'Shared, /mem/Write 'Shared, /mem/Read RM, /mem/Read R, /mem/Read RSlab, /mem/Write RM, Alloc RM, /mem/Write RSlab, /mem/Read RP, /mem/Write RP]` | Fire a typed world-level (global) event synchronously, mutating `payload` in place. |
 | `sendRaw` | `fun $R: Region, self: ptr R (World RM RSlab), ev_id: EventId, $Rp: Region, payload: str Rp -> () with [/ctrl/Err, /mem/Read RM, /mem/Read R, /mem/Write RM, /mem/Read Rp, Alloc RM]` | Enqueue raw event bytes onto the double-buffered channel for `ev_id`. |
@@ -3153,8 +3153,8 @@ transferEntity : fun
         Alloc RM
         /mem/Write RSlabA
         /mem/Read Rd
-        /mem/Read RSlabB
         /mem/Write RSlabB
+        /mem/Read RSlabB
     ]
 ```
 
@@ -3183,8 +3183,8 @@ transferSubtree : fun
         Alloc RM
         /mem/Write RSlabA
         /mem/Read Rd
-        /mem/Read RSlabB
         /mem/Write RSlabB
+        /mem/Read RSlabB
     ]
 ```
 
@@ -3216,8 +3216,8 @@ transferSubtreeWithMap : fun
         Alloc RM
         /mem/Write RSlabA
         /mem/Read Rd
-        /mem/Read RSlabB
         /mem/Write RSlabB
+        /mem/Read RSlabB
         /mem/Read RMap
         /mem/Write RMap
     ]

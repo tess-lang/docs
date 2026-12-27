@@ -292,7 +292,7 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 | `clipboardText` | `fun $R: Region, self: ptr R GlfwWindow, $Rd: Region, dst: str Rd -> U32 with [/host/Interop, /mem/Read R, /mem/Write Rd, /mem/Read 'C, Affinity 'Main]` | Read UTF-8 text from the OS clipboard into `dst`, returning the number of bytes written. |
 | `pollInput` | `fun $R: Region, self: ptr R GlfwWindow, $Ri: Region, dst: ptr Ri InputState -> () with [/host/Interop, /mem/Read R, /mem/Read Ri, /mem/Write Ri, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Sample GLFW keyboard, mouse, scroll, key-repeat, and typed UTF-32 character state into `InputState`. |
 | `syncState` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, dst: ptr Rs WindowState -> () with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write Rs]` | Synchronize window dimensions, DPI scale, close flag, and native handle into `WindowState`. |
-| `syncMetaWorld` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, state: ptr Rs WindowState, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write Rs, /mem/Read Rm, /mem/Read RM, /mem/Write RM, Alloc RM]` | Update the `ecs/WindowHandle` component on `entity` inside the Host `MetaWorld`. |
+| `syncMetaWorld` | `fun $R: Region, self: ptr R GlfwWindow, $Rs: Region, state: ptr Rs WindowState, $Rm: Region, $RM: Region, meta: ptr Rm (MetaWorld RM), entity: EntityId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write Rs, /mem/Read Rm, /mem/Write RM, /mem/Read RM, Alloc RM]` | Update the `ecs/WindowHandle` component on `entity` inside the Host `MetaWorld`. |
 
 ### `InputState`
 

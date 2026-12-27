@@ -5573,10 +5573,11 @@ artifacts (`tess check` and `tess build` remain compiler-only).
   - `style`: idiomatic Tess style (`redundant_parens`, `redundant_fun_unit`,
     `redundant_trailing_dot_fun`, `prefer_unless`, `prefer_guard_clause`,
     `negated_equality`, `bool_comparison`, `collapsible_when`,
-    `prefer_str_shorthand`, `unused_import`, `unused_binding`, `unused_param`)
+    `prefer_str_shorthand`, `unused_import`, `unused_binding`, `unused_param`,
+    `item_order`, `parenthesized_do`)
   - `correctness`: likely bugs and dead code (`self_comparison`,
     `self_assignment`, `duplicate_branch`, `constant_condition`,
-    `unreachable_code`, `unnecessary_local`, `empty_catch`,
+    `unreachable_code`, `unnecessary_local`, `empty_catch` [default `warn`],
     `unknown_lint_directive`)
   - `hygiene`: effect and region hygiene (`redundant_read_write`,
     `redundant_unwind_error`, `broad_read_write`, `unused_effect`,
@@ -6080,9 +6081,12 @@ definitions (`x = ...`, `newtype`, `interface`, `instance`, `use`, etc.):
   tight type-table construction (`Type { ... }` → `Type{ ... }` and
   `(TypeArgs) { ... }` → `(TypeArgs){ ... }`) with automatic stripping of
   redundant grouping parentheses (including single-line and aligned multiline
-  `Type{ ... }` arguments and tight `f()`/`f(x)` arguments), consistent
-  layout-block alignment, trailing newline, and preservation of `;;` / `;;;` doc
-  comments.
+  `Type{ ... }` arguments and tight `f()`/`f(x)` arguments), blank lines
+  separating multi-line indented blocks and control-flow statements/groups from
+  surrounding siblings at the same indentation level (keeping single-line
+  `defer` tight to preceding setup lines and grouping consecutive single-line
+  `using`/`when`/`defer`), consistent layout-block alignment, trailing newline,
+  and preservation of `;;` / `;;;` doc comments.
 - **Modes:**
   - `tess fmt` (in a project): formats all `.tess` files in `package.tess`,
     `src/`, and `test/` in place.

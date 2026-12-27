@@ -792,8 +792,8 @@ syncAssetRegistry : fun
         /mem/Read Ra
         /mem/Write RM
         Alloc RM
-        /mem/Read Re
         /mem/Write Re
+        /mem/Read Re
     ]
 ```
 
