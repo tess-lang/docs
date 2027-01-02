@@ -61,7 +61,7 @@ Provides:
 | [`native_backend`](#native_backend) | Constant | Multi-threaded native `miniaudio` playback device backend submodule. |
 | [`parseQoaHeader`](#parseqoaheader) | Function | Validate a QOA byte slice and return its header metadata without decoding samples. |
 | [`playClip`](#playclip) | Function | Start playing a 2D sound effect clip on `BusId.sfx` at unity gain via `GroutAudio`. |
-| [`playWithParams`](#playwithparams) | Function | Start playing a clip with a structured `PlayParams` configuration via `GroutAudio`. |
+| [`playWithParams`](#playwithparams) | Function |  |
 | [`ring`](#ring) | Constant | Lock-free SPSC command ring buffer submodule. |
 | [`runWithAudioEngine`](#runwithaudioengine) | Function | Discharge `GroutAudio` directly against a freestanding `AudioEngine Rm` (zero `/host/Interop`). |
 | [`runWithNativeAudioEngine`](#runwithnativeaudioengine) | Function | Discharge `GroutAudio` against a live multi-threaded native `AudioEngine Rm` using hardware atomics. |
@@ -288,8 +288,8 @@ Host-side audio engine owning the pure-Tess `AudioMixer`, SPSC `AudioCmdRing`, a
 | `loadAssetBytes` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), $Rm: Region, view: AssetBytes Rm -> ClipId with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rm, Alloc R]` | Load an audio clip directly from a Layer 2 `AssetBytes RM` view (auto-detecting format). |
 | `unloadClip` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId -> () with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Unload `clip_id`, retiring its backing storage safely after the audio thread drains. |
 | `unloadClipAtomic` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Unload `clip_id` with atomic command submission for multi-threaded native audio. |
-| `playWithParams` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId, params: PlayParams -> VoiceId with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs]` | Enqueue a voice start command in freestanding mode and return its generational `VoiceId`. |
-| `playWithParamsAtomic` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId, params: PlayParams -> VoiceId with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs]` | Enqueue a voice start command with hardware atomics (native multi-threaded). |
+| `playWithParams` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId, $Rp: Region, params: ptr Rp PlayParams -> VoiceId with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rp]` | Enqueue a voice start command in freestanding mode and return its generational `VoiceId`. |
+| `playWithParamsAtomic` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), clip_id: ClipId, $Rp: Region, params: ptr Rp PlayParams -> VoiceId with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rp]` | Enqueue a voice start command with hardware atomics (native multi-threaded). |
 | `renderFrames` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), $Ro: Region, out: ptr Ro slice F32, frame_count: U32 -> () with [/mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Ro]` | Render `frame_count` interleaved stereo `F32` frames directly into `out` (freestanding). |
 | `renderFramesAtomic` | `fun $Rs: Region, self: ptr Rs (AudioEngine R), $Ro: Region, out: ptr Ro slice F32, frame_count: U32 -> () with [/host/Interop, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Ro]` | Render `frame_count` stereo frames with atomic ring synchronization (native OS audio callback). |
 | `stats` | `fun $Rs: Region, self: ptr Rs (AudioEngine R) -> AudioStats with [/mem/Read R, /mem/Read Rs]` | Snapshot current mixer telemetry and peak meters. |
@@ -869,8 +869,6 @@ playWithParams : fun
 -> VoiceId
     with [GroutAudio]
 ```
-
-Start playing a clip with a structured `PlayParams` configuration via `GroutAudio`.
 
 ### `runWithAudioEngine`
 

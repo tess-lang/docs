@@ -102,6 +102,11 @@ Target-neutral object relocation kind mapped to ELF64 / Mach-O / COFF codes duri
 | `.macho_x64_tlv` | `19` |  |
 | `.macho_arm64_tlvp_page21` | `20` |  |
 | `.macho_arm64_tlvp_pageoff12` | `21` |  |
+| `.tlsgd` | `22` |  |
+| `.arm64_tlsdesc_adr_page21` | `23` |  |
+| `.arm64_tlsdesc_ld64_lo12` | `24` |  |
+| `.arm64_tlsdesc_add_lo12` | `25` |  |
+| `.arm64_tlsdesc_call` | `26` |  |
 
 ### `ObjSection`
 

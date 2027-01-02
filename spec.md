@@ -3588,7 +3588,7 @@ Defined in `base/asset.tess` (freestanding across `x86_64`, `aarch64`, and `wasm
 
 Defined in `base/gpu.tess` for standalone and inline `spirv32` / `spirv64` shaders (vector types, constructors `vec2`..`uvec4`, and vector math live directly in `/math/*`):
 
-- **Synchronization, pointers & textures:** `workgroupBarrier`, `storageBarrier`, `DevicePtr`, `DeviceBuf`, `Image2D`, `Sampler`, `sample2d`.
+- **Synchronization, pointers, textures, storage images & atomics:** `workgroupBarrier`, `storageBarrier`, `DevicePtr`, `DeviceBuf`, `Image2D`, `StorageImage2D`, `Sampler`, `sample2d`, `sample2dLod`, `imageLoad`, `imageStore`, `atomicAdd`, `atomicMin`, `atomicMax`, `atomicExchange`, `atomicCAS`.
 - **Inline shader reflection & erasure:** `ShaderTarget`, `ShaderStage`, `BindingKind`, `StageDesc`, `BindingDesc`, `PushConstantDesc`, runtime `ShaderBlob` (`name`, `target`, `spirv: ptr 'Constant slice U32`, `stages`, `bindings`, `push_constant`, `manifest_json`, `spv_hash`), and comptime-typed `Shader PC BindingTypeFn HasBindingFn HasStageFn` (`PushConstant`, `bindingType set bind`, `hasBinding set bind`, `hasStage stage`, `.blob`, plus implicit `Shader <: ShaderBlob`).
 - **Inline `shader [attrs].` units:** Hard keyword `shader` (auto-degrades after `.`, `'`, `/`) opens a lexical child scope inheriting enclosing pure structs/constants/helpers while rejecting CPU/Wasm runtime captures. Defaults to `.spirv32` (opt-in `[/attr/target .spirv64]`), lowers through the GPU pipeline (`optimizeForGpu` → `verify_gpu` → `spv/emitter` → `spv/manifest`) with original source spans, materializes 4-byte-aligned SPIR-V words and reflection tables as `'Constant` data segments, and registers public/named inline shaders in the `tess.shaders` (`TSSH` v1) Wasm custom section and `.tess-abi.json` `"shaders"` summary.
 
@@ -4428,13 +4428,13 @@ without mandatory sidecar JSON files:
     Tess's `/refl/*` offsets match emitted SPIR-V `Offset` and `ArrayStride`
     decorations).
 - **GPU standard library (`/gpu/*`):** Provides
-  vector constructors (`vec2`–`vec4`, `ivec2`–`ivec4`, `uvec2`–`uvec4`),
-  component-wise math helpers (`sqrt`, `rsqrt`, `exp`, `exp2`, `log`, `log2`,
-  `sin`, `cos`, `tan`, `floor`, `ceil`, `round`, `trunc`, `abs`, `fract`,
-  `clamp`, `mix`, `step`, `smoothstep`, `pow`), 2D/3D/4D vector math
-  (`dot2`–`dot4`, `cross`, `length2`–`length4`, `normalize2`–`normalize4`,
-  `mix3`, `reflect3`, `refract3`), and compute barriers (`workgroupBarrier`,
-  `storageBarrier`).
+  compute barriers (`workgroupBarrier`, `storageBarrier`), physical device
+  buffer pointers (`DevicePtr`, `DeviceBuf`), sampled & storage images
+  (`Image2D`, `StorageImage2D`, `Sampler`, `sample2d`, `sample2dLod`,
+  `imageLoad`, `imageStore`), and 32-bit integer compute atomics (`atomicAdd`,
+  `atomicMin`, `atomicMax`, `atomicExchange`, `atomicCAS` over `'Device`,
+  `'Storage`, and `'Workgroup` pointers); vector types, constructors, and math
+  helpers live directly in `/math/*`.
 
 #### GPU Optimization & Legality Verification
 
@@ -4521,9 +4521,16 @@ Before SPIR-V emission, GPU targets run a mandatory two-stage pipeline:
     `ptr_index`) to typed `OpAccessChain` / `OpPtrAccessChain` chains.
   - Lowers transcendental and math intrinsics (`sqrt`, `rsqrt`, `sin`, `cos`,
     `tan`, `exp`, `exp2`, `log`, `log2`, `floor`, `ceil`, `round`, `trunc`,
-    `abs`, `min`, `max`, `pow`) to `GLSL.std.450` `OpExtInst`, and compute
-    barriers to `OpControlBarrier` (`workgroupBarrier`) and `OpMemoryBarrier`
-    (`storageBarrier`).
+    `abs`, `min`, `max`, `pow`) to `GLSL.std.450` `OpExtInst`, compute barriers
+    to `OpControlBarrier` (`workgroupBarrier`) and `OpMemoryBarrier`
+    (`storageBarrier`), texture & storage image operations to
+    `OpImageSampleImplicitLod` (`sample2d`), `OpImageSampleExplicitLod`
+    (`sample2dLod`), `OpImageRead` (`imageLoad`), and `OpImageWrite`
+    (`imageStore`, emitting `StorageImageReadWithoutFormat` /
+    `StorageImageWriteWithoutFormat` / `StorageImageArrayNonUniformIndexing` on
+    demand), and 32-bit GPU atomics to `OpAtomicIAdd`, `OpAtomicSMin`/`UMin`,
+    `OpAtomicSMax`/`UMax`, `OpAtomicExchange`, and `OpAtomicCompareExchange`
+    scoped to `Workgroup` or `Device`.
 
 #### Inline Shaders (`shader [attrs].`)
 

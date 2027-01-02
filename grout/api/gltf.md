@@ -614,7 +614,7 @@ Ergonomic builder for programmatically constructing glTF 2.0 scenes and exportin
 | `addImageBytes` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, $Rm: Region, mime_type: str Rm, $Rb: Region, bytes: str Rb -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R, /mem/Read Rb, /mem/Read Rm]` | Embed encoded image bytes (`"image/png"`, `"image/jpeg"`, `"image/ktx2"`) and return its image index. |
 | `addSampler` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), samp: Sampler -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Add a texture sampler and return its sampler index. |
 | `addTexture` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), image_idx: U32, sampler_idx: opt U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, Alloc R]` | Add a texture referencing `image_idx` and optional `sampler_idx`, returning its texture index. |
-| `addMaterial` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, mat: Material -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R]` | Add a PBR `Material` with `name`, returning its material index. |
+| `addMaterial` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, $Rm: Region, mat: ptr Rm Material -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R, /mem/Read Rm]` | Add a PBR `Material` with `name`, returning its material index. |
 | `addCamera` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, cam: Camera -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R]` | Add a `Camera` with `name`, returning its camera index. |
 | `addNodeWithChildren` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, trs: NodeTrs, mesh: opt U32, camera: opt U32, skin: opt U32, $Rc: Region, children: ptr Rc slice U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R, /mem/Read Rc]` | Add a scene node with `name`, local `trs`, optional `mesh`/`camera`/`skin`, and child indices. |
 | `addNode` | `fun $Rs: Region, self: ptr Rs (GltfBuilder R), $Rn: Region, name: str Rn, trs: NodeTrs, mesh: opt U32, camera: opt U32, skin: opt U32 -> U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs, /mem/Write R, /mem/Write Rs, /mem/Read Rn, Alloc R]` | Add a leaf scene node with `name`, local `trs`, and optional `mesh`/`camera`/`skin`. |
@@ -700,7 +700,7 @@ Flat, single-deinit parsed glTF 2.0 document allocated in region `R`.
 | `findPrimitiveAttr` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), prim: MeshPrimitive, sem: AttributeSemantic -> opt U32 with [/mem/Read R, /mem/Read Rs]` | Look up the accessor index for a standard `AttributeSemantic` on `prim`, or `null` if absent. |
 | `primitiveMorphTargets` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), prim: MeshPrimitive -> ptr R slice MorphTarget with [/mem/Read Rs]` | Borrow the morph target descriptors of `prim`. |
 | `morphTargetAttrs` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), mt: MorphTarget -> ptr R slice PrimitiveAttribute with [/mem/Read Rs]` | Borrow the attribute bindings of a `MorphTarget`. |
-| `nodeChildren` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), node: Node -> ptr R slice U32 with [/mem/Read Rs]` | Borrow the child node index slice for `node`. |
+| `nodeChildren` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), $Rn: Region, node: ptr Rn Node -> ptr R slice U32 with [/mem/Read Rs, /mem/Read Rn]` | Borrow the child node index slice for `node`. |
 | `sceneNodes` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), scene_idx: U32 -> ptr R slice U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs]` | Borrow the root node index slice for `scenes[scene_idx]`. |
 | `skinJoints` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), skin_idx: U32 -> ptr R slice U32 with [/ctrl/Err, /mem/Read R, /mem/Read Rs]` | Borrow the joint node index slice for `skins[skin_idx]`. |
 | `animationSamplers` | `fun $Rs: Region, self: ptr Rs (GltfDocument R), anim_idx: U32 -> ptr R slice AnimationSampler with [/ctrl/Err, /mem/Read R, /mem/Read Rs]` | Borrow the samplers slice for `animations[anim_idx]`. |
@@ -2110,7 +2110,8 @@ Convert a column-major `/math/Mat4` into `array 4 (vec 4 F32)` for `GltfDrawHead
 ### `packVertex`
 
 ```tess
-packVertex : fun v: GltfVertex -> GltfPackedVertex
+packVertex : fun $Rv: Region, v: ptr Rv GltfVertex -> GltfPackedVertex
+    with [/mem/Read Rv]
 ```
 
 Pack a `GltfVertex` into the compact 64-byte C-ABI `GltfPackedVertex` layout.

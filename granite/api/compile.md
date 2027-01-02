@@ -82,7 +82,7 @@ Self-contained machine code, relocations, jump tables, and unwind metadata for o
 | `.frame_size` | `U32` | Frame allocation size in bytes. |
 | `.spill_base` | `U32` | Byte offset below FP where spill slots begin. |
 | `.text_bytes` | `ArrayList R U8` | Function machine-code bytes starting at local offset 0 (intra-function branches resolved). |
-| `.text_relocs` | `ArrayList R struct { .offset: U64 = 0, .sym_idx: U32 = 0, .addend: I64 = 0, .kind: enum [Attr backing U8] { .abs64 = 0, .pc32 = 1, .plt32 = 2, .gotpcrel = 3, .tpoff32 = 4, .gottpoff = 5, .arm64_call26 = 6, .arm64_jump26 = 7, .arm64_adr_prel_pg_hi21 = 8, .arm64_add_abs_lo12_nc = 9, .arm64_adr_got_page = 10, .arm64_ld64_got_lo12_nc = 11, .arm64_tlsle_hi12 = 12, .arm64_tlsle_lo12 = 13, .coff_rel32 = 14, .coff_addr32nb = 15, .coff_secrel = 16, .abs32 = 17, .coff_section = 18, .macho_x64_tlv = 19, .macho_arm64_tlvp_page21 = 20, .macho_arm64_tlvp_pageoff12 = 21 } = .abs64 }` | Relocations inside `.text_bytes` with offsets relative to function start (0). |
+| `.text_relocs` | `ArrayList R struct { .offset: U64 = 0, .sym_idx: U32 = 0, .addend: I64 = 0, .kind: enum [Attr backing U8] { .abs64 = 0, .pc32 = 1, .plt32 = 2, .gotpcrel = 3, .tpoff32 = 4, .gottpoff = 5, .arm64_call26 = 6, .arm64_jump26 = 7, .arm64_adr_prel_pg_hi21 = 8, .arm64_add_abs_lo12_nc = 9, .arm64_adr_got_page = 10, .arm64_ld64_got_lo12_nc = 11, .arm64_tlsle_hi12 = 12, .arm64_tlsle_lo12 = 13, .coff_rel32 = 14, .coff_addr32nb = 15, .coff_secrel = 16, .abs32 = 17, .coff_section = 18, .macho_x64_tlv = 19, .macho_arm64_tlvp_page21 = 20, .macho_arm64_tlvp_pageoff12 = 21, .tlsgd = 22, .arm64_tlsdesc_adr_page21 = 23, .arm64_tlsdesc_ld64_lo12 = 24, .arm64_tlsdesc_add_lo12 = 25, .arm64_tlsdesc_call = 26 } = .abs64 }` | Relocations inside `.text_bytes` with offsets relative to function start (0). |
 | `.jt_tables` | `ArrayList R struct { .jt_idx: U32 = 0, .entries_start: U32 = 0, .entries_len: U32 = 0 }` | Function-local switch jump tables to append to `.rodata` during merge. |
 | `.jt_text_relocs` | `ArrayList R struct { .text_reloc_idx: U32 = 0, .jt_idx: U32 = 0 }` | `.text_relocs` entries referencing local jump tables by index. |
 | `.jt_x86_addends` | `ArrayList R I64` | `x86_64` per-entry target offsets relative to function start for `.rodata` `.pc32` relocs. |
@@ -144,6 +144,7 @@ Re-exported staged compilation types for external/parallel drivers.
 | `.rodata_idx` | `U32` | `.rodata` section index used for per-function switch jump tables. |
 | `.sym_to_obj` | `ArrayList R U32` | Mapping from SSA `SymId` index to `ObjFile.syms` index. |
 | `.tls_index_sym` | `U32` | Win64 `_tls_index` symbol index (`0xFFFFFFFF` when unused). |
+| `.tls_get_addr_sym` | `U32` | Linux ELF `x86_64` PIC `__tls_get_addr` symbol index (`0xFFFFFFFF` when unused). |
 
 **Methods & Associates**
 

@@ -20,7 +20,16 @@ Generic vector types, constructors, and linear algebra (`Vec2`â€“`Vec4`, `vec2`â
 | [`ShaderStage`](#shaderstage) | Type | GPU pipeline stage of a shader entry point. |
 | [`ShaderTarget`](#shadertarget) | Type | SPIR-V compilation target selected for an inline `shader` unit. |
 | [`StageDesc`](#stagedesc) | Type | Reflected metadata for one shader entry point. |
+| [`StorageImage2D`](#storageimage2d) | Type | Opaque 2D GPU storage-image descriptor handle (read/write in compute shaders). |
+| [`atomicAdd`](#atomicadd) | Constant | Atomically add `val` to a 32-bit integer at `p` (`'Device`, `'Storage`, or `'Workgroup`), returning the previous value. |
+| [`atomicCAS`](#atomiccas) | Constant | Atomically compare `*p` with `expected`, replace with `desired` if equal, and return the previous value. |
+| [`atomicExchange`](#atomicexchange) | Constant | Atomically replace `*p` with `val` (`U32` or `I32`), returning the previous value. |
+| [`atomicMax`](#atomicmax) | Constant | Atomically replace `*p` with `max(*p, val)` (`U32` or `I32`), returning the previous value. |
+| [`atomicMin`](#atomicmin) | Constant | Atomically replace `*p` with `min(*p, val)` (`U32` or `I32`), returning the previous value. |
+| [`imageLoad`](#imageload) | Function | Read a texel from a 2D storage image `img` at unsigned integer pixel coordinates `coord`. |
+| [`imageStore`](#imagestore) | Function | Write `value` into a 2D storage image `img` at unsigned integer pixel coordinates `coord`. |
 | [`sample2d`](#sample2d) | Function | Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv`. |
+| [`sample2dLod`](#sample2dlod) | Function | Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv` and explicit mip level `lod`. |
 | [`storageBarrier`](#storagebarrier) | Function | Compute storage-buffer memory visibility barrier. |
 | [`workgroupBarrier`](#workgroupbarrier) | Function | Compute workgroup execution and shared-memory synchronization barrier. |
 
@@ -69,6 +78,8 @@ Descriptor binding classification reflected from a SPIR-V shader.
 | `.sampler_array` | `5` | Unsized bindless sampler array (`'UniformConstant` `buffer Sampler`). |
 | `.uniform_constant` | `6` | Generic uniform constant descriptor. |
 | `.uniform_constant_array` | `7` | Generic unsized uniform constant array descriptor. |
+| `.storage_image` | `8` | Single 2D storage image (`'UniformConstant` `StorageImage2D`). |
+| `.storage_image_array` | `9` | Unsized bindless 2D storage image array (`'UniformConstant` `buffer StorageImage2D`). |
 
 ### `DeviceBuf`
 
@@ -220,7 +231,73 @@ Reflected metadata for one shader entry point.
 | `.stage` | `ShaderStage` | Pipeline stage of the entry point. |
 | `.workgroup_size` | `array 3 U32` | Compute workgroup dimensions `(X, Y, Z)` (defaults to `[1, 1, 1]` for non-compute stages). |
 
+### `StorageImage2D`
+
+```tess
+StorageImage2D = StorageImage2D
+```
+
+Opaque 2D GPU storage-image descriptor handle (read/write in compute shaders).
+
+## Constants
+
+### `atomicAdd`
+
+```tess
+atomicAdd : Any
+```
+
+Atomically add `val` to a 32-bit integer at `p` (`'Device`, `'Storage`, or `'Workgroup`), returning the previous value.
+
+### `atomicCAS`
+
+```tess
+atomicCAS : Any
+```
+
+Atomically compare `*p` with `expected`, replace with `desired` if equal, and return the previous value.
+
+### `atomicExchange`
+
+```tess
+atomicExchange : Any
+```
+
+Atomically replace `*p` with `val` (`U32` or `I32`), returning the previous value.
+
+### `atomicMax`
+
+```tess
+atomicMax : Any
+```
+
+Atomically replace `*p` with `max(*p, val)` (`U32` or `I32`), returning the previous value.
+
+### `atomicMin`
+
+```tess
+atomicMin : Any
+```
+
+Atomically replace `*p` with `min(*p, val)` (`U32` or `I32`), returning the previous value.
+
 ## Functions
+
+### `imageLoad`
+
+```tess
+imageLoad : fun img: StorageImage2D, coord: vec 2 U32 -> vec 4 F32
+```
+
+Read a texel from a 2D storage image `img` at unsigned integer pixel coordinates `coord`.
+
+### `imageStore`
+
+```tess
+imageStore : fun img: StorageImage2D, coord: vec 2 U32, value: vec 4 F32 -> ()
+```
+
+Write `value` into a 2D storage image `img` at unsigned integer pixel coordinates `coord`.
 
 ### `sample2d`
 
@@ -229,6 +306,19 @@ sample2d : fun img: Image2D, samp: Sampler, uv: vec 2 F32 -> vec 4 F32
 ```
 
 Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv`.
+
+### `sample2dLod`
+
+```tess
+sample2dLod : fun
+    img: Image2D
+    samp: Sampler
+    uv: vec 2 F32
+    lod: F32
+-> vec 4 F32
+```
+
+Sample a 2D texture `img` using sampler `samp` at normalized coordinates `uv` and explicit mip level `lod`.
 
 ### `storageBarrier`
 

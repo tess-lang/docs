@@ -274,7 +274,7 @@ Native desktop GLFW 3.4 window wrapper enforcing `/thread/Affinity 'Main`.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `create` | `fun cfg: WindowConfig -> GlfwWindow with [/host/Interop, /ctrl/Err, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Create a new client-API-free (`GLFW_NO_API`) desktop window on the main thread. |
+| `create` | `fun cfg: WindowConfig -> GlfwWindow with [/host/Interop, /ctrl/Err, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` |  |
 | `destroy` | `fun $R: Region, self: ptr R GlfwWindow -> () with [/host/Interop, /mem/Read R, /mem/Write R, Alloc 'C, Affinity 'Main]` | Destroy the underlying GLFW window and any cached cursors on the main thread. |
 | `createVulkanSurfaceRaw` | `fun $R: Region, self: ptr R GlfwWindow, vk_instance: opt ptr 'C Opaque, $Rs: Region, out_surface: ptr Rs opt ptr 'C Opaque -> I32 with [/host/Interop, /mem/Read R, /mem/Write Rs, Affinity 'Main]` |  |
 | `nativeHandleU64` | `fun $R: Region, self: ptr R GlfwWindow -> U64 with [/mem/Read R]` | Return an opaque 64-bit integer token representing the native `GLFWwindow*` pointer. |
@@ -498,7 +498,7 @@ Portable runtime state snapshot of a window and its input device state.
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `fromConfig` | `fun cfg: WindowConfig -> WindowState` | Construct a `WindowState` initialized from `cfg`. |
+| `fromConfig` | `fun cfg: WindowConfig -> WindowState` |  |
 | `setSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update logical window dimensions. |
 | `setFramebufferSize` | `fun $R: Region, self: ptr R WindowState, w: U32, h: U32 -> () with [/mem/Write R]` | Update physical framebuffer dimensions. |
 | `setTitle` | `fun $R: Region, self: ptr R WindowState, $Rt: Region, title: str Rt -> () with [/mem/Write R, /mem/Read Rt]` | Update the stored window title. |

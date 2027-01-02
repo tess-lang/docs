@@ -54,16 +54,16 @@ Provides:
 | [`buf_usage_uniform`](#buf_usage_uniform) | Constant | Buffer usage flag: uniform buffer (`'Uniform`). |
 | [`buf_usage_vertex`](#buf_usage_vertex) | Constant | Buffer usage flag: vertex attribute input buffer. |
 | [`contract`](#contract) | Constant | Core portable GPU handles, descriptors, `GroutGfx` boundary effect, and `GfxRecorder` submodule. |
-| [`invokeTrustedFrame`](#invoketrustedframe) | Function | Invoke `plugin.on_frame dt` natively inside `ctx`, returning `0` when `on_frame == null`. |
-| [`invokeTrustedLoad`](#invoketrustedload) | Function | Invoke `plugin.on_load` natively inside `ctx` (no-op when `on_load == null`). |
-| [`invokeTrustedRender`](#invoketrustedrender) | Function | Invoke `plugin.on_render time_s` natively inside `ctx` (no-op when `on_render == null`). |
-| [`invokeTrustedUnload`](#invoketrustedunload) | Function | Invoke `plugin.on_unload` natively inside `ctx` (no-op when `on_unload == null`). |
+| [`invokeTrustedFrame`](#invoketrustedframe) | Function |  |
+| [`invokeTrustedLoad`](#invoketrustedload) | Function |  |
+| [`invokeTrustedRender`](#invoketrustedrender) | Function |  |
+| [`invokeTrustedUnload`](#invoketrustedunload) | Function |  |
 | [`makeDualModeExtension`](#makedualmodeextension) | Function | Build a `/grout/reload/DualModeExtension RM` pairing a trusted native `NativeExtensionDesc RM` (used when `dev_mode == false`) with a hot-reloadable Wasm source entry (used when `dev_mode == true`). |
 | [`makeHostContext`](#makehostcontext) | Function | Construct a `TrustedHostContext` inferring all pointer regions automatically. |
 | [`module_version`](#module_version) | Constant | Version tag of the `/grout/gfx` module contract. |
 | [`pushConstants`](#pushconstants) | Function | Upload a typed push-constant value `value` at byte `offset`. |
 | [`registerEmbeddedShader`](#registerembeddedshader) | Function | Register a decoded `tess.shaders` Wasm custom-section entry through `GroutGfx`. |
-| [`registerShaderBlob`](#registershaderblob) | Function | Register an inline `shader.` or `/gpu/ShaderBlob` through `GroutGfx` (zero-copy over SPIR-V words). |
+| [`registerShaderBlob`](#registershaderblob) | Function |  |
 | [`runPluginHost`](#runpluginhost) | Function | Discharge `PluginEffects` (`GroutEcs`, `GroutGfx`, `GroutWindow`, `GroutInput`) natively via zero-overhead `where` handlers. |
 | [`runRecorderShaderSwapper`](#runrecordershaderswapper) | Function | Discharge `/grout/reload/ShaderPipelineSwapper RM` against a live `GfxRecorder RM`, replacing existing shaders in place or registering new inline shaders discovered during hot reload. |
 | [`runWithGfxRecorder`](#runwithgfxrecorder) | Function | Discharge `GroutGfx` against a freestanding `GfxRecorder RM` via a zero-overhead `where` handler. |
@@ -898,8 +898,6 @@ invokeTrustedFrame : fun
     ]
 ```
 
-Invoke `plugin.on_frame dt` natively inside `ctx`, returning `0` when `on_frame == null`.
-
 ### `invokeTrustedLoad`
 
 ```tess
@@ -928,8 +926,6 @@ invokeTrustedLoad : fun
         /mem/Write Rg
     ]
 ```
-
-Invoke `plugin.on_load` natively inside `ctx` (no-op when `on_load == null`).
 
 ### `invokeTrustedRender`
 
@@ -961,8 +957,6 @@ invokeTrustedRender : fun
     ]
 ```
 
-Invoke `plugin.on_render time_s` natively inside `ctx` (no-op when `on_render == null`).
-
 ### `invokeTrustedUnload`
 
 ```tess
@@ -991,8 +985,6 @@ invokeTrustedUnload : fun
         /mem/Write Rg
     ]
 ```
-
-Invoke `plugin.on_unload` natively inside `ctx` (no-op when `on_unload == null`).
 
 ### `makeDualModeExtension`
 
@@ -1051,8 +1043,6 @@ Register a decoded `tess.shaders` Wasm custom-section entry through `GroutGfx`.
 ```tess
 registerShaderBlob : fun blob: /gpu/ShaderBlob -> ShaderHandle with [GroutGfx]
 ```
-
-Register an inline `shader.` or `/gpu/ShaderBlob` through `GroutGfx` (zero-copy over SPIR-V words).
 
 ### `runPluginHost`
 

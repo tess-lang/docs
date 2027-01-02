@@ -6,6 +6,7 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | --- | --- | --- |
 | [`Image2D`](#image2d) | Type | Opaque 2D sampled image descriptor handle (SPIR-V `OpTypeImage` 2D). |
 | [`Sampler`](#sampler) | Type | Opaque GPU texture sampler descriptor handle (SPIR-V `OpTypeSampler`). |
+| [`StorageImage2D`](#storageimage2d) | Type | Opaque 2D storage image descriptor handle (SPIR-V `OpTypeImage` 2D, Sampled=2). |
 | [`abs`](#abs) | Function | Computes the absolute value of `a` of type `T`. |
 | [`add`](#add) | Function | Adds `a` and `b` of type `T`, trapping on overflow in safe mode. |
 | [`addChecked`](#addchecked) | Function | Adds `a` and `b` of type `T`, unwinding with `/ctrl/Reject` on overflow. |
@@ -37,6 +38,13 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`floatToIntSat`](#floattointsat) | Function | Saturating conversion from a floating-point value to integer type `T`. |
 | [`floor`](#floor) | Function | Rounds floating-point `a` down toward negative infinity. |
 | [`frameAddress`](#frameaddress) | Function | Returns the current function's hardware frame pointer (`rbp` / `x29`) as a `USize`. |
+| [`gpuAtomicAdd`](#gpuatomicadd) | Constant | Atomically adds `val` to a 32-bit integer in GPU `'Device`, `'Storage`, or `'Workgroup` memory. |
+| [`gpuAtomicCAS`](#gpuatomiccas) | Constant | Atomically compares `*p` with `expected`, swaps in `desired` on match, and returns the previous value. |
+| [`gpuAtomicExchange`](#gpuatomicexchange) | Constant | Atomically exchanges `*p` with `val` in GPU `'Device`, `'Storage`, or `'Workgroup` memory. |
+| [`gpuAtomicMax`](#gpuatomicmax) | Constant | Atomically computes `max(*p, val)` in GPU `'Device`, `'Storage`, or `'Workgroup` memory. |
+| [`gpuAtomicMin`](#gpuatomicmin) | Constant | Atomically computes `min(*p, val)` in GPU `'Device`, `'Storage`, or `'Workgroup` memory. |
+| [`imageLoad`](#imageload) | Function | Reads a texel from a 2D storage image at unsigned integer pixel coordinates `coord`. |
+| [`imageStore`](#imagestore) | Function | Writes a texel into a 2D storage image at unsigned integer pixel coordinates `coord`. |
 | [`intToFloat`](#inttofloat) | Function | Converts an integer to floating-point type `T`. |
 | [`log`](#log) | Function | Computes the natural logarithm `ln(a)`. |
 | [`log2`](#log2) | Function | Computes the base-2 logarithm `log2(a)`. |
@@ -60,6 +68,7 @@ Low-level checked, wrapping, saturating, bitwise, and floating-point scalar/vect
 | [`round`](#round) | Function | Rounds floating-point `a` to the nearest integer. |
 | [`rsqrt`](#rsqrt) | Function | Computes the reciprocal square root `1 / sqrt(a)`. |
 | [`sample2d`](#sample2d) | Function | Samples a 2D texture using a separate image and sampler at normalized coordinates `uv`. |
+| [`sample2dLod`](#sample2dlod) | Function | Samples a 2D texture at normalized coordinates `uv` and explicit mip level `lod`. |
 | [`shl`](#shl) | Function | Shifts `a` left by `b` bits, trapping if the shift count is out of range. |
 | [`shlChecked`](#shlchecked) | Function | Shifts `a` left by `b` bits, unwinding with `/ctrl/Reject` if the shift count is out of range. |
 | [`shlWrap`](#shlwrap) | Function | Shifts `a` left by `b` bits modulo the bit width of `T`. |
@@ -99,6 +108,14 @@ Sampler = Sampler
 ```
 
 Opaque GPU texture sampler descriptor handle (SPIR-V `OpTypeSampler`).
+
+### `StorageImage2D`
+
+```tess
+StorageImage2D = StorageImage2D
+```
+
+Opaque 2D storage image descriptor handle (SPIR-V `OpTypeImage` 2D, Sampled=2).
 
 ## Constants
 
@@ -141,6 +158,46 @@ atomicXchg : Any
 ```
 
 Atomically exchanges a scalar integer of type `T` at pointer `p` with `v`, returning the previous value.
+
+### `gpuAtomicAdd`
+
+```tess
+gpuAtomicAdd : Any
+```
+
+Atomically adds `val` to a 32-bit integer in GPU `'Device`, `'Storage`, or `'Workgroup` memory.
+
+### `gpuAtomicCAS`
+
+```tess
+gpuAtomicCAS : Any
+```
+
+Atomically compares `*p` with `expected`, swaps in `desired` on match, and returns the previous value.
+
+### `gpuAtomicExchange`
+
+```tess
+gpuAtomicExchange : Any
+```
+
+Atomically exchanges `*p` with `val` in GPU `'Device`, `'Storage`, or `'Workgroup` memory.
+
+### `gpuAtomicMax`
+
+```tess
+gpuAtomicMax : Any
+```
+
+Atomically computes `max(*p, val)` in GPU `'Device`, `'Storage`, or `'Workgroup` memory.
+
+### `gpuAtomicMin`
+
+```tess
+gpuAtomicMin : Any
+```
+
+Atomically computes `min(*p, val)` in GPU `'Device`, `'Storage`, or `'Workgroup` memory.
 
 ## Functions
 
@@ -352,6 +409,22 @@ frameAddress : fun () -> USize
 
 Returns the current function's hardware frame pointer (`rbp` / `x29`) as a `USize`.
 
+### `imageLoad`
+
+```tess
+imageLoad : fun StorageImage2D, vec 2 U32 -> vec 4 F32
+```
+
+Reads a texel from a 2D storage image at unsigned integer pixel coordinates `coord`.
+
+### `imageStore`
+
+```tess
+imageStore : fun StorageImage2D, vec 2 U32, vec 4 F32 -> ()
+```
+
+Writes a texel into a 2D storage image at unsigned integer pixel coordinates `coord`.
+
 ### `intToFloat`
 
 ```tess
@@ -535,6 +608,14 @@ sample2d : fun Image2D, Sampler, vec 2 F32 -> vec 4 F32
 ```
 
 Samples a 2D texture using a separate image and sampler at normalized coordinates `uv`.
+
+### `sample2dLod`
+
+```tess
+sample2dLod : fun Image2D, Sampler, vec 2 F32, F32 -> vec 4 F32
+```
+
+Samples a 2D texture at normalized coordinates `uv` and explicit mip level `lod`.
 
 ### `shl`
 

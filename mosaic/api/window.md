@@ -45,10 +45,10 @@ Window = newtype struct { .gpu: opt ptr 'C Gpu = null, .grout_win: GlfwWindow = 
 
 | Name | Type / Signature | Description |
 | --- | --- | --- |
-| `beginPreinit` | `fun $RI: Region, inst: ptr RI Instance, config: WindowConfig -> Window with [/host/Interop, /ctrl/Err, /mem/Read RI, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Pre-device initialization: creates the vendored GLFW 3.4 window via `/grout/window/GlfwWindow` and its `VkSurfaceKHR` before logical device creation. |
+| `beginPreinit` | `fun $RI: Region, inst: ptr RI Instance, config: WindowConfig -> Window with [/host/Interop, /ctrl/Err, /mem/Read RI, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` |  |
 | `finalizePreinit` | `fun $R: Region, self: ptr R Window, $RG: Region, gpu: ptr RG Gpu -> () with [/host/Interop, /ctrl/Err, /mem/Read R, /mem/Read RG, /mem/Write R, Alloc 'C, /mem/Read 'C, /mem/Write 'C]` | Post-device initialization: attaches the `Gpu` and creates the initial `SwapChain`. |
 | `destroyPreinit` | `fun $R: Region, self: ptr R Window, $RI: Region, inst: ptr RI Instance -> () with [/host/Interop, /mem/Read R, /mem/Read RI, /mem/Write R, Alloc 'C, Affinity 'Main]` | Destroys the Vulkan surface and GLFW window created by `beginPreinit`. |
-| `init` | `fun $RG: Region, gpu: ptr RG Gpu, config: WindowConfig -> Window with [/host/Interop, /ctrl/Err, /mem/Read RG, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` | Convenience one-shot initialization for windows created after `Gpu` already exists. |
+| `init` | `fun $RG: Region, gpu: ptr RG Gpu, config: WindowConfig -> Window with [/host/Interop, /ctrl/Err, /mem/Read RG, Alloc 'C, /mem/Read 'C, /mem/Write 'C, Affinity 'Main]` |  |
 | `deinit` | `fun $R: Region, self: ptr R Window -> () with [/host/Interop, /mem/Read R, /mem/Write R, Alloc 'C, /mem/Read 'C, Affinity 'Main]` | Full teardown: destroys swapchain, Vulkan surface, and GLFW window. |
 | `show` | `fun $R: Region, self: ptr R Window -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |
 | `hide` | `fun $R: Region, self: ptr R Window -> () with [/host/Interop, /mem/Read R, Affinity 'Main]` |  |

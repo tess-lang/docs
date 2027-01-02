@@ -141,6 +141,7 @@ Shared object file state prepared once before per-function compilation.
 | `.rodata_idx` | `U32` | `.rodata` section index used for per-function switch jump tables. |
 | `.sym_to_obj` | `ArrayList R U32` | Mapping from SSA `SymId` index to `ObjFile.syms` index. |
 | `.tls_index_sym` | `U32` | Win64 `_tls_index` symbol index (`0xFFFFFFFF` when unused). |
+| `.tls_get_addr_sym` | `U32` | Linux ELF `x86_64` PIC `__tls_get_addr` symbol index (`0xFFFFFFFF` when unused). |
 
 **Methods & Associates**
 

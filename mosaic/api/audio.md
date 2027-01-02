@@ -171,8 +171,8 @@ AudioEngine : fun R: Region -> Type
 | `loadAssetBytes` | `fun $Rs: Region, self: ptr Rs @1.1, $Rm: Region, view: AssetBytes Rm -> ClipId with [/ctrl/Err, /mem/Read Rs, /mem/Read Rm, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0, Alloc @1.0]` |  |
 | `unloadClip` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId -> () with [/ctrl/Err, /mem/Read Rs, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0, Alloc @1.0]` |  |
 | `unloadClipAtomic` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId -> () with [/host/Interop, /ctrl/Err, /mem/Read Rs, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0, Alloc @1.0]` |  |
-| `playWithParams` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId, params: PlayParams -> VoiceId with [/mem/Read Rs, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0]` |  |
-| `playWithParamsAtomic` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId, params: PlayParams -> VoiceId with [/host/Interop, /mem/Read Rs, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0]` |  |
+| `playWithParams` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId, $Rp: Region, params: ptr Rp PlayParams -> VoiceId with [/mem/Read Rs, /mem/Read Rp, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0]` |  |
+| `playWithParamsAtomic` | `fun $Rs: Region, self: ptr Rs @1.1, clip_id: ClipId, $Rp: Region, params: ptr Rp PlayParams -> VoiceId with [/host/Interop, /mem/Read Rs, /mem/Read Rp, /mem/Write Rs, /mem/Read @1.0, /mem/Write @1.0]` |  |
 | `renderFrames` | `fun $Rs: Region, self: ptr Rs @2.1, $Ro: Region, out: ptr Ro slice F32, frame_count: U32 -> () with [/mem/Read Rs, /mem/Write Ro, /mem/Read @2.0, /mem/Write @2.0]` |  |
 | `renderFramesAtomic` | `fun $Rs: Region, self: ptr Rs @2.1, $Ro: Region, out: ptr Ro slice F32, frame_count: U32 -> () with [/host/Interop, /mem/Read Rs, /mem/Write Ro, /mem/Read @2.0, /mem/Write @2.0]` |  |
 | `stats` | `fun $Rs: Region, self: ptr Rs @1.1 -> AudioStats with [/mem/Read Rs, /mem/Read @1.0]` |  |
